@@ -17,6 +17,7 @@ import { CONTRACT, FILES, validateManifest, canonical, sha256 } from '../contrac
 import { SUPPLEMENT_CONTRACT, validateSupplement, citationsOf, CITATION } from '../contract/supplement.js';
 import * as Q from './decisions.js';
 import * as WS from './workingset.js';
+import * as PJ from './placementjobs.js';
 
 const DECISIONS = ['accept name', 'other name', 'reject as reference', 'unresolved'];
 const VOUCHER = ['yes', 'no', 'unknown'];
@@ -40,7 +41,9 @@ async function accessKeys(env) {
   certCache = { at: Date.now(), domain: env.ACCESS_TEAM_DOMAIN, keys: (await r.json()).keys };
   return certCache.keys;
 }
-export async function verifyAccessJwt(token, env) {
+// Verifies an Access token and returns its payload. A person's token carries an e-mail; a service token (used by
+// the analysis computer, see placementjobs.js) carries common_name, the token's Client ID, and no e-mail.
+export async function verifyAccessPayload(token, env) {
   const [h, p, s] = String(token).split('.');
   if (!h || !p || !s) throw new Error('malformed token');
   const header = JSON.parse(new TextDecoder().decode(b64url(h)));
@@ -56,6 +59,10 @@ export async function verifyAccessJwt(token, env) {
   if (!payload.exp || payload.exp < t) throw new Error('token expired');
   if (payload.nbf && payload.nbf > t + 60) throw new Error('token not yet valid');
   if (env.ACCESS_TEAM_DOMAIN && payload.iss && payload.iss !== `https://${env.ACCESS_TEAM_DOMAIN}`) throw new Error('wrong issuer');
+  return payload;
+}
+export async function verifyAccessJwt(token, env) {
+  const payload = await verifyAccessPayload(token, env);
   if (!payload.email) throw new Error('no e-mail in token');
   return lower(payload.email);
 }
@@ -205,13 +212,16 @@ export async function onRequest(context) {
   const parts = url.pathname.replace(/^\/api\/explorer\/?/, '').replace(/\/$/, '').split('/').filter(Boolean).map(decodeURIComponent);
   const M = request.method;
   if (!env.DB) return err(503, 'the Explorer database is not bound (D1 binding "DB")');
+  if (parts[0] === 'worker') return PJ.workerRequest(request, env, parts.slice(1), { json, err, raw, auditStmt, verifyAccessPayload, migrated });
   let who;
   try { who = await identify(request, env); } catch (e) { return err(401, 'sign-in could not be verified', String(e.message || e)); }
   if (!who) return err(401, 'sign-in required (Cloudflare Access)');
   if (M !== 'GET') {
     const origin = request.headers.get('Origin');
     if (!origin || origin !== url.origin) return err(403, 'cross-origin requests are refused');
-    if (!(request.headers.get('content-type') || '').startsWith('application/json')) return err(415, 'requests must be JSON');
+    const upload = M === 'PUT' && parts[0] === 'sources' && parts.length === 1;     // the one raw-file upload (owner)
+    if (!(request.headers.get('content-type') || '').startsWith(upload ? 'application/octet-stream' : 'application/json'))
+      return err(415, upload ? 'uploads must be sent as application/octet-stream' : 'requests must be JSON');
   }
   const applied = await migrated(env);
   try {
@@ -348,6 +358,12 @@ export async function onRequest(context) {
     if (M === 'GET' && parts[0] === 'working-sets' && parts.length === 3 && parts[2] === 'changes') return WS.getChanges(env, parts[1], H);
     if (M === 'GET' && parts[0] === 'working-sets' && parts.length === 3 && (parts[2] === 'fasta' || parts[2] === 'csv'))
       return WS.exportWorkingSet(env, me, parts[1], parts[2], (url.searchParams.get('roles') || '').split(',').filter(Boolean), H);
+
+    // ---- placement jobs and paper files (placementjobs.js)
+    const pjReady = applied.some(m => m.id === '0007_placement_jobs');
+    if (!pjReady && (parts[0] === 'placement' || parts[0] === 'sources'))
+      return err(503, 'the database needs the placement update; the owner applies it on the set-up page');
+    if (parts[0] === 'placement' || parts[0] === 'sources') return PJ.reviewerRequest(request, env, me, parts, url, { ...H, raw });
 
     // ---- owner only
     if (me.role !== 'owner') return err(403, 'only the owner can do this');

@@ -1,0 +1,36 @@
+---
+import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
+---
+<ExplorerLayout title="Placement" active="placement">
+  <p class="ds-label">Placement tool · provisional species on curated reference trees</p>
+  <h1>Placement</h1>
+  <p class="lead">Paste one or more ITS sequences of provisional species. The analysis computer places them on the genus's reference tree and checks them with identity, mPTP and ASAP, then says for each one whether it <strong>matches a known species</strong>, is <strong>the same as another provisional</strong>, looks <strong>possibly new</strong>, or <strong>cannot be told yet</strong>. Every verdict shows the evidence behind it and where each reference name comes from.</p>
+  <div class="xp-msg info small" id="engine-note"><strong>Early version.</strong> Jobs are kept here until the analysis computer collects them. It checks for new work about once a minute while it is switched on; a job can wait longer if it is off. Results never change once written: to try different options, submit the job again.</div>
+
+  <div class="xp-panel" id="new-job">
+    <h2>New job</h2>
+    <div class="xp-filters">
+      <div><label for="genus">Genus</label><input style="width:100%" id="genus" list="genera" value="Clitocybula" autocomplete="off" /><datalist id="genera"></datalist></div>
+      <div class="wide"><label for="title">Title (optional)</label><input style="width:100%" id="title" maxlength="200" placeholder="for example: Akron 2026 plate 4" /></div>
+    </div>
+    <label for="seqs">Sequences (FASTA, or one plain sequence; up to 50)</label>
+    <textarea id="seqs" rows="8" spellcheck="false" autocomplete="off" style="width:100%;font-family:monospace" placeholder=">MG-365930723&#10;ACGT..."></textarea>
+    <details class="small"><summary><strong>Options</strong> (the defaults match MycoBLAST)</summary>
+      <p><label><input type="checkbox" id="opt-boundary" /> Count a substitution between two repeated runs as a difference</label><br />
+        <span class="muted">MycoBLAST forgives it (for example CC|T against C|TT). The number forgiven is always reported either way. <a href="https://github.com/donnbialik/mycoview-placement/blob/main/docs/identity-parity.md" rel="noopener">What this means</a></span></p>
+      <p><label><input type="checkbox" id="opt-learn" /> Learn mode: show each step with an explanation</label></p>
+    </details>
+    <p><button id="submit" type="button">Submit the job</button> <span id="smsg" class="small" aria-live="polite"></span></p>
+  </div>
+
+  <div class="xp-panel">
+    <h2>Jobs</h2>
+    <p class="small" id="all-wrap" hidden><label><input type="checkbox" id="all" /> Show everyone's jobs (owner)</label></p>
+    <div class="xp-scroll"><table><thead><tr><th>Job</th><th>Genus</th><th>Sequences</th><th>Submitted</th><th>Status</th></tr></thead><tbody id="jobs"><tr><td colspan="5" class="muted">Loading.</td></tr></tbody></table></div>
+  </div>
+
+  <div class="xp-panel" id="detail" hidden></div>
+</ExplorerLayout>
+<script>
+import '../../../scripts/explorer/placementjobs.js';
+</script>

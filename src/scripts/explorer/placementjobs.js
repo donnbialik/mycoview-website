@@ -1,0 +1,82 @@
+// Client code of the placement page (a data-free shell; jobs and results come only from the authenticated API).
+import { api, post, esc, $, whoami, showError } from './common.js';
+import { VERDICTS, parseQueries } from '../../../explorer/contract/placement.js';
+
+const STATUS = { waiting: ['', 'Waiting for the analysis computer'], claimed: ['test', 'Collected by the analysis computer'], running: ['test', 'Running'],
+  done: ['agree', 'Done'], failed: ['conflict', 'Failed'], cancelled: ['na', 'Cancelled'] };
+const pillFor = s => `<span class="pill ${STATUS[s]?.[0] ?? ''}" title="${esc(STATUS[s]?.[1] ?? s)}">${esc(s)}</span>`;
+const PROV = { type_material: 'type specimen', published: 'published study', expert_vouchered: 'expert, with voucher', expert_unvouchered: 'expert, no voucher',
+  sequence_derived: 'name came from the sequence itself', unknown: 'unknown' };
+const when = t => new Date(t).toLocaleString();
+let me = null, timer = null;
+
+async function loadJobs() {
+  const all = $('all').checked;
+  const { jobs } = await api('placement/jobs' + (all ? '?all=1' : ''));
+  $('jobs').innerHTML = jobs.map(j => `<tr><td><a href="#job-${j.id}">#${j.id}</a> ${esc(j.title || '')}${all ? `<div class="muted small">${esc(j.submitted_by)}</div>` : ''}</td>
+    <td><em>${esc(j.genus)}</em></td><td>${j.queries}</td><td>${esc(when(j.submitted_at))}</td><td>${pillFor(j.status)}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">No jobs yet.</td></tr>';
+  // keep the list fresh while anything is still waiting or running
+  clearTimeout(timer);
+  if (jobs.some(j => ['waiting', 'claimed', 'running'].includes(j.status))) timer = setTimeout(() => loadJobs().catch(showError), 30000);
+}
+
+function resultHtml(r) {
+  const credits = r.methods.map(m => `<li>${esc(m.name)} ${esc(m.version)}: ${esc(m.citation)}</li>`).join('');
+  const q = r.queries.map(x => `<div class="xp-card">
+      <h3>${esc(x.label)}: ${esc(VERDICTS[x.verdict] || x.verdict)}</h3>
+      <p>${esc(x.verdict_reason)}</p>
+      <p class="small"><strong>Evidence</strong></p>
+      <ul class="small">${x.evidence.map(e => `<li><strong>${esc(e.method)}</strong>: ${esc(e.result)}${e.explanation_url ? ` <a href="${esc(e.explanation_url)}">what this means</a>` : ''}</li>`).join('')}</ul>
+      ${x.nearest.length ? `<p class="small"><strong>Nearest reference names</strong> (only names backed by independent evidence count as support)</p>
+      <table class="small"><thead><tr><th>Name</th><th>Record</th><th>Where the name comes from</th><th>Counts as support</th></tr></thead><tbody>
+      ${x.nearest.map(n => `<tr><td><em>${esc(n.name)}</em></td><td>${esc(n.accession)}</td><td>${esc(PROV[n.provenance] || n.provenance)}</td><td>${n.counts_as_support ? 'yes' : 'no'}</td></tr>`).join('')}</tbody></table>` : ''}
+    </div>`).join('');
+  return `<p class="small">Engine ${esc(r.engine.name)} ${esc(r.engine.version)} · reference set ${esc(r.reference_set.genus)} ${esc(r.reference_set.version)} · result fingerprint <code>${esc(r.sha256.slice(0, 16))}</code></p>
+    ${q}<details class="small"><summary><strong>Methods and programs used</strong></summary><ul>${credits}</ul></details>`;
+}
+
+async function showJob(id) {
+  const box = $('detail');
+  if (!id) { box.hidden = true; return; }
+  const j = await api('placement/jobs/' + id);
+  const canCancel = ['waiting', 'claimed', 'running'].includes(j.status);
+  box.innerHTML = `<h2>Job #${j.id} ${esc(j.job.title || '')} ${pillFor(j.status)}</h2>
+    <p class="small"><em>${esc(j.job.genus)}</em> · ${j.job.queries.length} sequence${j.job.queries.length === 1 ? '' : 's'} (${j.job.queries.map(q => esc(q.label)).join(', ')}) · submitted ${esc(when(j.submitted_at))}
+    · options: repeat substitutions ${j.job.options.count_boundary_substitutions ? 'counted' : 'forgiven (MycoBLAST default)'}${j.job.options.learn_mode ? ', learn mode' : ''}</p>
+    <ul class="small">${j.events.map(e => `<li>${esc(when(e.at))}: ${esc(e.status)}${e.detail?.reason ? ` (${esc(e.detail.reason)})` : ''}${e.detail?.note ? ` (${esc(e.detail.note)})` : ''}</li>`).join('') || '<li>Waiting for the analysis computer to collect it.</li>'}</ul>
+    ${canCancel ? '<p><button type="button" class="secondary" id="cancel">Cancel this job</button></p>' : ''}
+    ${j.result ? resultHtml(j.result) : ''}`;
+  box.hidden = false;
+  if (canCancel) $('cancel').addEventListener('click', async () => {
+    try { await post(`placement/jobs/${j.id}/cancel`, {}); await Promise.all([showJob(j.id), loadJobs()]); } catch (e) { showError(e); }
+  });
+}
+const route = () => showJob((location.hash.match(/^#job-(\d+)$/) || [])[1]).catch(showError);
+
+$('seqs').addEventListener('input', () => {
+  const t = $('seqs').value.trim(); if (!t) { $('smsg').textContent = ''; return; }
+  const { queries, errors } = parseQueries(t);
+  $('smsg').textContent = errors.length ? errors.slice(0, 3).join('; ') : `${queries.length} sequence${queries.length === 1 ? '' : 's'} ready`;
+});
+$('submit').addEventListener('click', async () => {
+  $('submit').disabled = true;
+  try {
+    const r = await post('placement/jobs', { genus: $('genus').value.trim(), title: $('title').value.trim() || null, sequences_text: $('seqs').value,
+      options: { count_boundary_substitutions: $('opt-boundary').checked, learn_mode: $('opt-learn').checked } });
+    $('smsg').textContent = `Submitted as job #${r.id}.`; $('seqs').value = '';
+    await loadJobs(); location.hash = 'job-' + r.id;
+  } catch (e) { $('smsg').textContent = e.message + (Array.isArray(e.detail) ? ': ' + e.detail.join('; ') : ''); }
+  finally { $('submit').disabled = false; }
+});
+$('all').addEventListener('change', () => loadJobs().catch(showError));
+window.addEventListener('hashchange', route);
+
+try {
+  me = await api('me'); whoami(me);
+  if (me.role === 'owner') $('all-wrap').hidden = false;
+  if (me.role === 'observer') $('new-job').hidden = true;
+  api('working-sets').then(l => { $('genera').innerHTML = (l.working_sets || []).map(w => `<option value="${esc(w.genus)}">`).join(''); }).catch(() => {});
+  $('xp-release').innerHTML = '<strong>Research tool, not an identification service.</strong> A verdict is a computed suggestion with its evidence; it is not reviewed by a person and does not rename anything.';
+  await loadJobs(); await route();
+} catch (e) { showError(e); }

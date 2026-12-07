@@ -62,6 +62,12 @@ generated into `dist/`**; `npm run explorer:scan` fails the build check if one i
   chosen, nothing stored; the method is stated on the page. Distances are plain pairwise distances and can differ
   slightly from the engine's.
 
+## Placement tool and paper files
+
+The full placement tool (`/explorer/placement/`, jobs run by the placement engine on the analysis computer) and the
+library of files from published studies (`/explorer/sources/`) are described in [PLACEMENT.md](PLACEMENT.md), with
+the one-time Cloudflare set-up.
+
 ## Genus decisions (question sets and the decision ledger)
 
 A genus review report (engine: `harness/genus/genus_report.py`) raises questions: which sequence fixes what a name means

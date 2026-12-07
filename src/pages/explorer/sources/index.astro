@@ -1,0 +1,35 @@
+---
+import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
+---
+<ExplorerLayout title="Paper files" active="sources">
+  <p class="ds-label">Library · files from published studies</p>
+  <h1>Paper files</h1>
+  <p class="lead">Trees, alignments and specimen tables taken from published papers, each kept with its citation. The placement tool uses them for the genus they are about, and every result names the files it used. Files are never edited or deleted: a wrong one is <strong>withdrawn</strong> with a reason and stays listed.</p>
+
+  <div class="xp-panel" id="upload" hidden>
+    <h2>Add a file (owner)</h2>
+    <div class="xp-filters">
+      <div><label for="kind">What it is</label><select id="kind"></select></div>
+      <div><label for="genus">Genus</label><input style="width:100%" id="genus" value="Clitocybula" autocomplete="off" /></div>
+      <div class="wide"><label for="file">File (up to 50 MB)</label><input type="file" id="file" /></div>
+    </div>
+    <div class="xp-filters">
+      <div class="wide"><label for="citation">Citation (required)</label><input style="width:100%" id="citation" placeholder="Na Q, et al. 2024. MycoKeys 105: 49-96" /></div>
+      <div><label for="doi">DOI</label><input style="width:100%" id="doi" placeholder="10.3897/mycokeys.105.119201" /></div>
+      <div class="wide"><label for="url">Where you found the file (link)</label><input style="width:100%" id="url" placeholder="https://… supplementary material" /></div>
+    </div>
+    <label for="notes">Notes (optional): which figure or table, anything odd about it</label>
+    <textarea id="notes" rows="2" style="width:100%"></textarea>
+    <p><button id="add" type="button">Add to the library</button> <span id="amsg" class="small" aria-live="polite"></span></p>
+    <p class="muted small">Before it is saved, the file gets a fingerprint (SHA-256) in your browser; the website checks it on arrival, so a file that changed on the way is refused, and the same file can't be added twice.</p>
+  </div>
+
+  <div class="xp-panel">
+    <h2>Library</h2>
+    <p class="small" id="storage"></p>
+    <div class="xp-scroll"><table><thead><tr><th>File</th><th>Genus</th><th>Kind</th><th>What is inside</th><th>From</th><th></th></tr></thead><tbody id="files"><tr><td colspan="6" class="muted">Loading.</td></tr></tbody></table></div>
+  </div>
+</ExplorerLayout>
+<script>
+import '../../../scripts/explorer/sources.js';
+</script>
