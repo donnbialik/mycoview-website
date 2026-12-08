@@ -85,8 +85,10 @@ In `tests/fixtures/atlas/` (public, so others can reproduce; the engine pins the
 | Fixture | Role | Status |
 |---|---|---|
 | `empirical/parmelina` (Del-Prado et al. 2026) | Parity test: reproduces the published threshold analysis | All published numbers reproduced from the authors' GTR+Γ method (7 Dec 2026) |
-| `empirical/hebeloma` (Eberhardt et al. 2015) | Grade-b labels, shared barcodes, phased copies, partial types, singleton | Built 7 Dec 2026; labels not yet re-checked against the paper's specimen table |
+| `empirical/hebeloma` (Eberhardt et al. 2015) | Grade-b labels, shared barcodes, phased copies, partial types, singleton | 255 records; labels checked against the paper's specimen lists (226 agree, none conflicts, 29 unconfirmable) |
 | synthetic fixtures | Guardrails for cases with no empirical example | Phase 1, to do |
+
+The engine's parity harness (`harness/atlas/parity_parmelina.py` in barcode-reliability-explorer) reads these fixtures by hash; its last run passed all 9 checks and found that the species-level optimum depends on the pair weighting (0.0068 per haplotype pair, 0.0045 per specimen pair, 0.0114 per species pair).
 
 Parmelina is a parity test run beside *Hebeloma*, not the sole first acceptance test (decision 7 Dec 2026): its labels
 are partly ITS-derived and no haplotype is shared between species.
