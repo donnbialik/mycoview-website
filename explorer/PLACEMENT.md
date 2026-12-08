@@ -50,15 +50,20 @@ Access application, so no new sign-in rule is needed for people.
 3. **Connect it to the website.** Workers & Pages → `mycogeeky-website` → Settings → Bindings → Add → R2 bucket →
    variable name `FILES`, bucket `mycoview-paper-files`. Do this for Production (and Preview if you test there).
    Then Deployments → the latest deployment → Retry, so the binding takes effect.
-4. **Make a machine login for the Mac** (only when the engine is ready to collect jobs). Zero Trust → Access →
+4. **Make a machine login for the Mac** (only when the engine is ready to collect jobs). Zero Trust → Access controls →
    Service credentials → Service Tokens → Create → name `mycoview-mac-studio`. Copy the **Client ID** and the
    **Client Secret** right away (the secret is shown once). Keep them on the Mac only, never in a repository.
-5. **Let that login through to the worker addresses.** Zero Trust → Access → Applications → the Explorer application
-   → Policies → Add a policy: action **Service Auth**, include **Service Token** `mycoview-mac-studio`, and limit it
-   to the path `mycoview.com/api/explorer/worker`. (If the application covers several paths, add the policy so
-   it applies there; people's email policy stays as it is.)
+5. **Let that login through.** Zero Trust → Access controls → Applications → the Explorer application (the one
+   covering `/explorer` and `/api/explorer`) → Policies → add a policy: action **Service Auth**, include **Service
+   Token** `mycoview-mac-studio`. People's email policy stays as it is. An Access policy can't be limited to a path
+   inside its application, and it doesn't need to be: the Function accepts the token only on
+   `/api/explorer/worker/*`, and every people endpoint refuses a token without an e-mail. (A separate Access
+   application for the worker path would not work: its tokens carry a different audience tag than `ACCESS_AUD`.)
 6. **Tell the website which login is the Mac.** Workers & Pages → `mycogeeky-website` → Settings → Variables and
    Secrets → Add → `WORKER_CLIENT_ID` = the Client ID from step 4. Retry the deployment.
+
+On the Mac: `bash ~/mycoview/mycoview-placement/scripts/install_worker_mac.sh` asks for the Client ID and Secret and
+checks the sign-in (engine repository, `docs/worker.md`).
 
 Until steps 2-3 are done, the library page says storage is not switched on and uploads are refused. Until steps 4-6
 are done, jobs simply wait.
