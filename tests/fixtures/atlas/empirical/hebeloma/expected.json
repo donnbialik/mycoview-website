@@ -1,17 +1,65 @@
 {
   "fixture": "hebeloma-denudata-eberhardt2015",
-  "counts": {"records": 242, "labels": 14, "type_records": 12, "label_changes": 5},
+  "counts": {
+    "records": 255,
+    "labels": 15,
+    "type_records": 12,
+    "label_changes": 5
+  },
   "label_grade": "b",
-  "singletons": ["Hebeloma perexiguum"],
-  "genotype_copies": {"records": 61, "a": 31, "b": 30, "collections_with_both": 30, "collection_with_a_only": "L:WBS9671"},
+  "singletons": [
+    "Hebeloma perexiguum"
+  ],
+  "genotype_copies": {
+    "records": 61,
+    "a": 31,
+    "b": 30,
+    "collections_with_both": 30,
+    "collection_with_a_only": "L:WBS9671"
+  },
   "shared_barcode": {
     "rule": "gap-free identity over the whole overlap of at least 500 bases, between different labels",
     "pairs": [
-      ["KM390650.1", "KM390773.1"], ["KM390651.1", "KM390773.1"], ["KM390658.1", "KM390773.1"],
-      ["KM390659.1", "KM390773.1"], ["KM390661.1", "KM390773.1"], ["KM390694.1", "KM390773.1"]
+      [
+        "KM390650.1",
+        "KM390773.1"
+      ],
+      [
+        "KM390651.1",
+        "KM390773.1"
+      ],
+      [
+        "KM390658.1",
+        "KM390773.1"
+      ],
+      [
+        "KM390659.1",
+        "KM390773.1"
+      ],
+      [
+        "KM390661.1",
+        "KM390773.1"
+      ],
+      [
+        "KM390694.1",
+        "KM390773.1"
+      ]
     ],
-    "labels": ["Hebeloma alpinum", "Hebeloma eburneum"],
+    "labels": [
+      "Hebeloma alpinum",
+      "Hebeloma eburneum"
+    ],
     "note": "all six pairs involve KM390773; a record problem is a competing explanation"
   },
-  "partial_type_reads": {"KM390768.1": 324, "KM390578.1": 366}
+  "partial_type_reads": {
+    "KM390768.1": 324,
+    "KM390578.1": 366
+  },
+  "paper_check": {
+    "agrees": 226,
+    "no HJB number": 16,
+    "not in the lists": 9,
+    "also cited under another species": 4,
+    "listed under another species": 0
+  }
 }
