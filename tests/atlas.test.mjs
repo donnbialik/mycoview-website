@@ -27,12 +27,11 @@ const assessment = JSON.parse(read('assessment.json'));
 function optimise(pairs, sameKey, rule = '<=') {
   const ths = []; for (let i = 0; i <= 600; i++) ths.push(Math.round(i) / 10000);
   const inter = pairs.filter(p => !p[sameKey]).map(p => p.d), intra = pairs.filter(p => p[sameKey]).map(p => p.d);
-  let best = Infinity, low = null, high = null, fn = 0, fp = 0;
-  for (const t of ths) {
-    const a = inter.filter(d => (rule === '<=' ? d <= t : d < t)).length, b = intra.filter(d => (rule === '<=' ? d > t : d >= t)).length;
-    if (a + b < best) { best = a + b; low = high = t; fn = a; fp = b; } else if (a + b === best) high = t;
-  }
-  return { errors: best, between_at_or_below: fn, within_above: fp, low, high };
+  const E = ths.map(t => { const a = inter.filter(d => (rule === '<=' ? d <= t : d < t)).length, b = intra.filter(d => (rule === '<=' ? d > t : d >= t)).length; return [a + b, a, b]; });
+  const best = Math.min(...E.map(e => e[0])), tied = E.map((e, k) => e[0] === best ? k : -1).filter(k => k >= 0);
+  const intervals = []; let start = tied[0];
+  for (let i = 0; i < tied.length; i++) if (i === tied.length - 1 || tied[i + 1] !== tied[i] + 1) { intervals.push([ths[start], ths[tied[i]]]); start = tied[i + 1]; }
+  return { errors: best, between_at_or_below: E[tied[0]][1], within_above: E[tied[0]][2], low: ths[tied[0]], high: ths[tied.at(-1)], intervals };
 }
 const AGG = new Set(expected.method.aggregate);
 function pairsFrom(rows, col) {
@@ -119,11 +118,13 @@ for (const [model, col] of [['gtrG6', 'd_gtrG6_pairwise'], ['tn93_deposited', 'd
   test(`Parmelina fixture: published threshold analysis under ${model}`, () => {
     const E = expected[model], all = pairsFrom(csv(read('pairwise_gtrG6_recomputed.csv')), col), noagg = all.filter(p => !p.agg);
     const pick = o => ({ errors: o.errors, between_at_or_below: o.between_at_or_below, within_above: o.within_above, low: o.low, high: o.high });
+    const opt = (P, k) => pick(optimise(P, k));
     const exp = k => pick(E[k]);
-    assert.deepEqual(optimise(all, 'sp'), exp('species'));
-    assert.deepEqual(optimise(all, 'sub'), exp('subclade'));
-    assert.deepEqual(optimise(noagg, 'sp'), exp('noagg_species'));
-    assert.deepEqual(optimise(noagg, 'sub'), exp('noagg_subclade'));
+    assert.deepEqual(opt(all, 'sp'), exp('species'));
+    assert.deepEqual(opt(all, 'sub'), exp('subclade'));
+    assert.deepEqual(opt(noagg, 'sp'), exp('noagg_species'));
+    assert.deepEqual(opt(noagg, 'sub'), exp('noagg_subclade'));
+    assert.equal(optimise(noagg, 'sub').intervals.length, 1, 'the Parmelina plateau is one range');
     const f = E['fixed_0.015_species'];
     assert.equal(all.filter(p => !p.sp && p.d < 0.015).length, f.between_below);
     assert.equal(all.filter(p => p.sp && p.d > 0.015).length, f.within_above);
@@ -205,3 +206,98 @@ test('Hebeloma fixture: shared barcodes between accepted species', () => {
     if (lab.get(acc[i]) !== lab.get(acc[j]) && overlap(hseq.get(acc[i]), hseq.get(acc[j])) >= 500) found.push([acc[i], acc[j]].sort());
   assert.deepEqual(found.sort(), hexp.shared_barcode.pairs.map(p => [...p].sort()).sort());
 });
+
+// ---- Synthetic cases (made up for situations with no real example) -----------------------------------------------
+import vm from 'node:vm';
+const SYN = JSON.parse(readFileSync(new URL('./fixtures/atlas/synthetic/cases.json', import.meta.url), 'utf8'));
+const syn = id => SYN.cases.find(c => c.id === id);
+const comparatorCore = (() => {
+  const html = readFileSync(new URL('../public/investigate/its-bin-comparator/index.html', import.meta.url), 'utf8');
+  const ctx = vm.createContext({});
+  vm.runInContext(html.slice(html.indexOf('/*CORE-START*/'), html.indexOf('/*CORE-END*/')) + ';globalThis.C={align,compareAln};', ctx);
+  return ctx.C;
+})();
+const differences = (x, y, ambMode = 'compatible') => { const C = comparatorCore, A = { work: x, wreg: null }, B = { work: y, wreg: null }, al = C.align(x, y); return C.compareAln(al.a, al.b, A, B, { ambMode, indelMode: 'events', ignoreHP: true }).d; };
+
+test('synthetic fixtures: regenerating them gives the committed file', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const before = readFileSync(new URL('./fixtures/atlas/synthetic/cases.json', import.meta.url), 'utf8');
+  execFileSync(process.execPath, [new URL('../scripts/atlas/build_synthetic_fixtures.mjs', import.meta.url).pathname]);
+  assert.equal(readFileSync(new URL('./fixtures/atlas/synthetic/cases.json', import.meta.url), 'utf8'), before);
+});
+
+test('synthetic: stated differences hold under the comparator\'s own counting', () => {
+  const S1 = syn('type-uncommon-variant'), by = (c, f) => c.seqs.filter(f).map(x => x.seq);
+  const typ = S1.seqs.find(x => x.type).seq, alpha = by(S1, x => x.group === 'Synthia alpha' && !x.type), beta = by(S1, x => x.group === 'Synthia beta');
+  assert.equal(differences(typ, alpha[0]), S1.expected.type_to_sample_differences);
+  assert.equal(differences(alpha[0], beta[0]), S1.expected.alpha_beta_differences);
+  assert.deepEqual([S1.seqs.filter(x => x.group === 'Synthia alpha' && x.seq === typ).length, S1.seqs.filter(x => x.group === 'Synthia alpha').length], S1.expected.type_variant_sample_frequency);
+  const S2 = syn('missing-sister'), g = n => by(S2, x => x.group === n), min = (A, B) => Math.min(...A.flatMap(a => B.map(b => differences(a, b))));
+  assert.equal(Math.max(...g('Synthia prima').flatMap(a => g('Synthia prima').map(b => differences(a, b)))), S2.expected.prima_within_max_differences);
+  assert.equal(min(g('Synthia prima'), g('Synthia secunda')), S2.expected.prima_to_secunda_min_differences);
+  assert.equal(min(g('Synthia prima'), g('Synthia tertia')), S2.expected.prima_to_tertia_min_differences);
+  const S7 = syn('out-of-reference'), q = S7.seqs.find(x => x.group === 'query').seq;
+  assert.equal(Math.min(...S7.seqs.filter(x => x.group !== 'query').map(x => differences(q, x.seq))), S7.expected.query_min_differences_to_any_reference);
+});
+
+test('synthetic merged consensus: the copies differ, and the consensus matches each copy only because of its ambiguity codes', () => {
+  const S = syn('merged-consensus'), v = k => S.seqs.find(x => x.variant === k).seq;
+  assert.equal(differences(v('a'), v('b')), S.expected.copy_a_vs_copy_b_differences);
+  assert.equal([...v('consensus')].filter(c => !'ACGT'.includes(c)).length, S.expected.consensus_ambiguity_codes);
+  for (const k of ['a', 'b']) assert.equal(differences(v('consensus'), v(k)), S.expected.consensus_vs_each_copy_differences_compatible);
+  assert.ok(differences(v('consensus'), v('a'), 'mismatch') > 0, 'counting ambiguity codes as differences exposes the merge');
+  assert.equal(new Set(S.seqs.map(x => x.specimen)).size, 1, 'the three records are one specimen');
+});
+
+test('synthetic disjoint optima: the search reports two ranges and the assessment format records them', () => {
+  const S = syn('disjoint-optima'), r = optimise(S.pairs.map(([d, same]) => ({ d, same })), 'same');
+  assert.deepEqual(r.intervals, S.expected.intervals);
+  assert.equal(r.errors, S.expected.errors);
+  const a = JSON.parse(JSON.stringify(assessment));
+  a.results.threshold = { low: r.low, high: r.high, intervals: r.intervals, step: S.expected.step, between_at_or_below: r.between_at_or_below, within_above: r.within_above, equality_rule: '<=', descriptive: true };
+  assert.deepEqual(validateAssessment(a), []);
+  const one = JSON.parse(JSON.stringify(a)); one.results.threshold.intervals = [[r.low, r.high]];
+  assert.deepEqual(validateAssessment(one), [], 'the format cannot know the ranges are wrong; the search must report them');
+  const bad = JSON.parse(JSON.stringify(a)); bad.results.threshold.intervals = [[0.004, 0.0099], [0.0100, 0.0199]];
+  assert.ok(validateAssessment(bad).some(m => /one range/.test(m)), 'ranges one grid step apart are refused');
+  const unordered = JSON.parse(JSON.stringify(a)); unordered.results.threshold.intervals = [[0.012, 0.0199], [0.004, 0.0099]];
+  assert.ok(validateAssessment(unordered).length);
+  const nostep = JSON.parse(JSON.stringify(a)); delete nostep.results.threshold.step;
+  assert.ok(validateAssessment(nostep).some(m => /step/.test(m)));
+});
+
+test('synthetic label-grade change: the same separation earns different words', () => {
+  const S = syn('label-grade-change');
+  for (const [g, words] of Object.entries(S.expected.wording)) {
+    const a = JSON.parse(JSON.stringify(assessment));
+    a.treatment.labels = ['Synthia kappa', 'Synthia lambda'].map(name => ({ name, source: 'published', grade: g, marker_contributed: g === 'a' ? 'no' : 'yes' }));
+    a.results.agreement_wording = words;
+    assert.deepEqual(validateAssessment(a), [], `grade ${g}`);
+    if (g !== 'a') { a.results.agreement_wording = 'independent validation'; assert.ok(validateAssessment(a).length, `grade ${g} cannot claim independent validation`); }
+  }
+});
+
+test('synthetic reproductive claim: shared barcode, and no overclaiming wording passes the format', () => {
+  const S = syn('reproductive-claim');
+  assert.equal(new Set(S.seqs.map(x => x.seq)).size, 1, 'both groups carry one haplotype');
+  for (const phrase of S.expected.forbidden_phrases) {
+    const a = JSON.parse(JSON.stringify(assessment)); a.summary = `${S.claim} Therefore ${phrase}.`;
+    assert.ok(validateAssessment(a).some(m => m.includes(phrase)), phrase);
+  }
+  const ok = JSON.parse(JSON.stringify(assessment)); ok.results.outcome = 'shared barcode';
+  ok.summary = `${S.claim} ITS is identical between the groups; this does not establish conspecificity, hybridisation or ancestry.`;
+  assert.deepEqual(validateAssessment(ok), []);
+});
+
+test('synthetic out of reference and type representativeness: the format has room for both', () => {
+  const a = JSON.parse(JSON.stringify(assessment)); a.results.outcome = syn('out-of-reference').expected.contract_outcome;
+  assert.deepEqual(validateAssessment(a), []);
+  const S1 = syn('type-uncommon-variant'), t = JSON.parse(JSON.stringify(assessment));
+  t.results.types = { anchoring: 'authenticated', representativeness: { sample_frequency: S1.expected.type_variant_sample_frequency } };
+  assert.deepEqual(validateAssessment(t), []);
+  t.results.types.type_score = 0.7; assert.ok(validateAssessment(t).some(m => /score/.test(m)));
+  delete t.results.types.type_score; t.results.types.representativeness = { sample_frequency: [3, 2] }; assert.ok(validateAssessment(t).length);
+});
+
+// Behaviour no tool has yet. Each becomes a requirement for Phase 2; listed here so it cannot be forgotten.
+for (const c of SYN.cases) for (const todo of (c.expected.pending || [])) test(`synthetic ${c.id}: ${todo}`, { todo: 'not implemented in any tool yet (Phase 2)' }, () => {});

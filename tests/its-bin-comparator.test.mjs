@@ -323,6 +323,48 @@ test('label provenance: only a name-bearing type gets source "type"; every grade
   });
 });
 
+// ---------- 2026-12-08 Atlas synthetic cases (tests/fixtures/atlas/synthetic/cases.json) ----------
+const SYN = JSON.parse(readFileSync(new URL('./fixtures/atlas/synthetic/cases.json', import.meta.url), 'utf8'));
+const synCase = (id, groups) => { const c = SYN.cases.find(x => x.id === id); return { A: groups[0], B: groups[1], seqs: c.seqs.filter(x => groups.includes(x.group)).map(x => ({ label: x.label, group: x.group, raw: x.seq })) }; };
+
+test('synthetic type-uncommon-variant: alpha and beta separate whether or not the uncommon holotype variant is included', async () => {
+  const c = SYN.cases.find(x => x.id === 'type-uncommon-variant');
+  await withPage(synCase('type-uncommon-variant', ['Synthia alpha', 'Synthia beta']), {}, async P => {
+    assert.equal(P.t.rec.cls, 'distinct', P.t.rec.label);
+  });
+  void c;
+});
+
+test('synthetic reproductive-claim: identical ITS gives "does not separate" and no merge, conspecificity or hybrid claim', async () => {
+  const c = SYN.cases.find(x => x.id === 'reproductive-claim');
+  await withPage(synCase('reproductive-claim', ['Synthia mu', 'Synthia nu']), {}, async P => {
+    assert.equal(P.t.rec.cls, c.expected.comparator_verdict);
+    const text = [P.takeaway, P.report, P.x.plain, P.t.rec.label, ...P.t.rec.evidence].join(' ').toLowerCase();
+    for (const bad of c.expected.comparator_must_not_say) assert.ok(!text.includes(bad), `must not say "${bad}"`);
+    assert.equal(P.t.trust.checks.find(k => k.id === 9).level, 'Weak', 'ITS resolution is a serious concern');
+  });
+});
+
+test('synthetic missing-sister: the portrait shows prima\'s close relative only when it is sampled (nothing yet flags its absence)', async () => {
+  const c = SYN.cases.find(x => x.id === 'missing-sister'), F5 = FX.fixtures;
+  await withPage({ A: 'x', B: 'y', seqs: [{ label: 'a', group: 'x', raw: F5.base }, { label: 'b', group: 'y', raw: F5.ts1 }] }, {}, async P => {
+    P.w.__S = c.seqs;
+    const run = async groups => JSON.parse(await P.ev(`(async()=>{const mk=(seq,sp,acc)=>{const or=orient(cleanSeq(seq)),s={id:Math.random(),seq:or.seq,regions:or.regions};prepareWork(s,true);return Object.assign(s,{sp,acc,lab:'GenBank vouchered',isType:false,kind:'',km:kmerSet(s.work)});};
+      const want=${JSON.stringify(groups)},st=want.map(g=>({sp:g,arr:__S.filter(x=>x.group===g).map(x=>mk(x.seq,g,x.label))}));
+      const cmp=async(a,b)=>{const al=align(a.work,b.work),r=compareAln(al.a,al.b,a,b,STD_OPT);return{pct:r.pct,d:r.d,L:r.L};};
+      const P=await portraitPass(st,cmp,[]);return JSON.stringify({g05:P.groups.find(g=>g.t===0.5),g1:P.groups.find(g=>g.t===1)});})()`));
+    const withSister = await run(['Synthia prima', 'Synthia secunda', 'Synthia tertia']);
+    const without = await run(['Synthia prima', 'Synthia tertia']);
+    // prima and secunda are 4 differences apart (about 0.7%): separate groups at 0.5%, one group holding both names at 1%
+    assert.equal(withSister.g05.nGroups, 3);
+    assert.equal(withSister.g1.multi.length, 1);
+    assert.deepEqual([...withSister.g1.multi[0].names].sort(), ['Synthia prima', 'Synthia secunda']);
+    // without the sister, nothing in the portrait hints that prima has a close relative
+    assert.equal(without.g1.multi.length, 0);
+    assert.equal(without.g05.nGroups, 2);
+  });
+});
+
 // ---------- 2026-12-04 methods page stays in step with the code ----------
 test('methods page states the same build, scores, anchors, defaults and portrait settings as the code', () => {
   const m = readFileSync(new URL('../public/investigate/its-bin-comparator/methods/index.html', import.meta.url), 'utf8');

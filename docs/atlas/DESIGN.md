@@ -74,7 +74,7 @@ Contract `atlas-assessment/1` (draft, `explorer/contract/atlas-assessment.js`): 
 dataset × taxonomic treatment × method × intended use**, with version and date. Required content: how the scope was
 defined and its completeness; the dataset's SHA-256; every label with its provenance; distance model, weighting, gap
 treatment and software; the outcome; denominators; labels whose variation cannot be estimated; any threshold as an
-interval with both error counts; unknowns and limitations. The validator refuses claims sequence data cannot support
+interval with both error counts; unknowns and limitations. Since 8 Dec 2026 a threshold lists every range of tied optima (`intervals`), because tied optima can be separated by worse thresholds; and an optional `types` block records how a type anchors its name and how common its variant is in the sample, as two findings, never one score. The outcome list includes "out of reference". The validator refuses claims sequence data cannot support
 (e.g. "same species", "confirmed species", "100% reliable") and refuses "independent validation" unless every label
 is grade a. A scope derived from the marker itself can only describe variation, never test the marker.
 
@@ -86,7 +86,7 @@ In `tests/fixtures/atlas/` (public, so others can reproduce; the engine pins the
 |---|---|---|
 | `empirical/parmelina` (Del-Prado et al. 2026) | Parity test: reproduces the published threshold analysis | All published numbers reproduced from the authors' GTR+Γ method (7 Dec 2026) |
 | `empirical/hebeloma` (Eberhardt et al. 2015) | Grade-b labels, shared barcodes, phased copies, partial types, singleton | 255 records; labels checked against the paper's specimen lists (226 agree, none conflicts, 29 unconfirmable) |
-| synthetic fixtures | Guardrails for cases with no empirical example | Phase 1, to do |
+| `synthetic/` (made up, seeded) | Guardrails for cases with no empirical example: uncommon type variant, missing sister, merged consensus, tied optima in separate ranges, label-grade change, reproductive claim, out of reference | 7 cases built 8 Dec 2026; 6 behaviours still pending in the tools, listed as todo tests |
 
 The engine's parity harness (`harness/atlas/parity_parmelina.py` in barcode-reliability-explorer) reads these fixtures by hash; its last run passed all 9 checks and found that the species-level optimum depends on the pair weighting (0.0068 per haplotype pair, 0.0045 per specimen pair, 0.0114 per species pair).
 
@@ -110,3 +110,4 @@ are partly ITS-derived and no haplotype is shared between species.
 | 7 Dec 2026 | Independence grades (a)–(d) adopted |
 | 7 Dec 2026 | Parmelina runs beside *Hebeloma* |
 | 7 Dec 2026 | No data request to the Del-Prado authors needed: their GTR+Γ method reproduces 229 and 173 |
+| 8 Dec 2026 | Synthetic fixtures added; assessment format records separate ranges of tied optima, a types block and an out-of-reference outcome |
