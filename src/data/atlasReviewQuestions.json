@@ -1,0 +1,44 @@
+{
+  "title": "Atlas Phase 1 review: answer sheet",
+  "date": "8 December 2026",
+  "choices": [
+    "Agree",
+    "Disagree",
+    "Unsure",
+    "Beyond me"
+  ],
+  "questions": [
+    {
+      "question": "Was it right to remove the comparator’s single Strong/Moderate/Weak rating and show the eight checks separately?",
+      "recommendation": "Yes: the single rating did not match how often results were right, and it hid which concern mattered."
+    },
+    {
+      "question": "Is the new opening of the genus overview (specific findings first, then counts, no verdict on the whole genus) clearer and fairer than before?",
+      "recommendation": "Yes."
+    },
+    {
+      "question": "Does “Groups with a known species (exploratory)” make clear to an ordinary member that the placement tool’s answer is not a final identification?",
+      "recommendation": "Yes, with the explanation shown beside it."
+    },
+    {
+      "question": "From Test 1, do you accept that our results matched the published study, and that the four things we noticed are fairly described?",
+      "recommendation": "Yes."
+    },
+    {
+      "question": "Is it fair to grade the P. tiliacea group names as c, so that ITS agreeing with them counts as “agreement with earlier names, not proof”?",
+      "recommendation": "Yes: the authors used ITS to name doubtful specimens in that group."
+    },
+    {
+      "question": "When the Atlas shows a cutoff, should it always show all three ways of counting side by side (each haplotype pair, each specimen pair, each species pair), leading with the published way?",
+      "recommendation": "Yes: they give 0.0068, 0.0045 and 0.0114 on the same data, and none is the single right answer."
+    },
+    {
+      "question": "For the Hebeloma shared barcode, should a tool report “shared barcode: either ITS does not separate these species, or this one reading is mislabelled”, and not choose between them?",
+      "recommendation": "Yes."
+    },
+    {
+      "question": "Of the six “not done yet” behaviours in Test 3, is “offer out of reference instead of the nearest name” the one to build first?",
+      "recommendation": "Yes: it is the one most likely to stop members attaching a wrong name to a new find."
+    }
+  ]
+}

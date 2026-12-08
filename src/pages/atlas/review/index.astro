@@ -4,6 +4,7 @@
 // not read code. Answers come back on the printable answer sheet at the end (no form, no sign-in).
 import Base from '../../../layouts/Base.astro';
 import { contactEmail } from '../../../data/site';
+import sheet from '../../../data/atlasReviewQuestions.json';
 
 const glossary = [
   ['DNA barcode', 'A short stretch of DNA read from a specimen and compared with readings from other specimens.'],
@@ -17,17 +18,8 @@ const glossary = [
   ['Cutoff', 'A difference level used as a rule of thumb: “closer than this, probably the same species; further, probably different”. Cutoffs are tempting but unreliable, which is why this project treats them with suspicion.'],
 ];
 
-const questions = [
-  ['Was it right to remove the comparator’s single Strong/Moderate/Weak rating and show the eight checks separately?', 'Yes: the single rating did not match how often results were right, and it hid which concern mattered.'],
-  ['Is the new opening of the genus overview (specific findings first, then counts, no verdict on the whole genus) clearer and fairer than before?', 'Yes.'],
-  ['Does “Groups with a known species (exploratory)” make clear to an ordinary member that the placement tool’s answer is not a final identification?', 'Yes, with the explanation shown beside it.'],
-  ['From Test 1, do you accept that our results matched the published study, and that the four things we noticed are fairly described?', 'Yes.'],
-  ['Is it fair to grade the P. tiliacea group names as c, so that ITS agreeing with them counts as “agreement with earlier names, not proof”?', 'Yes: the authors used ITS to name doubtful specimens in that group.'],
-  ['When the Atlas shows a cutoff, should it always show all three ways of counting side by side (each haplotype pair, each specimen pair, each species pair), leading with the published way?', 'Yes: they give 0.0068, 0.0045 and 0.0114 on the same data, and none is the single right answer.'],
-  ['For the Hebeloma shared barcode, should a tool report “shared barcode: either ITS does not separate these species, or this one reading is mislabelled”, and not choose between them?', 'Yes.'],
-  ['Of the six “not done yet” behaviours in Test 3, is “offer out of reference instead of the nearest name” the one to build first?', 'Yes: it is the one most likely to stop members attaching a wrong name to a new find.'],
-];
-const choices = ['Agree', 'Disagree', 'Unsure', 'Beyond me'];
+const questions = sheet.questions.map(q => [q.question, q.recommendation]);
+const choices = sheet.choices;
 ---
 <Base title="Atlas review packet" description="Review packet for the first phase of the Atlas of Fungal Barcode Performance, for Reviewer 1 and Reviewer 2." tier="lab" noindex>
 <div class="station-page">
@@ -156,7 +148,7 @@ const choices = ['Agree', 'Disagree', 'Unsure', 'Beyond me'];
 
   <section class="atlas-sheet" id="answer-sheet">
     <h2>Answer sheet</h2>
-    <p class="no-print"><button type="button" class="atlas-print" onclick="window.print()">Print the answer sheet</button> or write your answers in an email to <a href={`mailto:${contactEmail}?subject=Atlas%20review%20answers`}>{contactEmail}</a>, giving the question number and your choice for each.</p>
+    <p class="no-print"><a class="atlas-print" href="/atlas/review/answer-sheet.pdf" download>Download the answer sheet (PDF)</a> You can fill it in on a computer and save it, or print it and write on it. Send it back to <a href={`mailto:${contactEmail}?subject=Atlas%20review%20answers`}>{contactEmail}</a>. You can also simply email your answers, giving the question number and your choice for each, or <button type="button" class="atlas-print-link" onclick="window.print()">print this page</button>.</p>
     <p class="atlas-sheet-who">Reviewer: <span class="atlas-box"></span> 1 &nbsp; <span class="atlas-box"></span> 2 &nbsp;&nbsp; Date: ____________</p>
     <ol class="atlas-questions">
       {questions.map(([q, rec]) => (
@@ -189,7 +181,8 @@ const choices = ['Agree', 'Disagree', 'Unsure', 'Beyond me'];
   .atlas-choices { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 0 0 0.35rem; }
   .atlas-box { display: inline-block; width: 0.9em; height: 0.9em; border: 1.5px solid currentColor; vertical-align: -0.1em; margin-right: 0.2em; }
   .atlas-lines { letter-spacing: 0.02em; }
-  .atlas-print { font: inherit; padding: 0.4rem 0.9rem; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+  .atlas-print-link { font: inherit; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; }
+  .atlas-print { display: inline-block; margin-right: 0.5rem; text-decoration: none; font: inherit; padding: 0.4rem 0.9rem; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
   @media print {
     :global(header), :global(footer), :global(.skip), .no-print { display: none !important; }
     .atlas-sheet { border: 0; padding: 0; break-before: page; }
