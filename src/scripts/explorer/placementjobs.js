@@ -29,11 +29,18 @@ function resultHtml(r) {
       <p class="small"><strong>Evidence</strong></p>
       <ul class="small">${x.evidence.map(e => `<li><strong>${esc(e.method)}</strong>: ${esc(e.result)}${e.explanation_url ? ` <a href="${esc(e.explanation_url)}">what this means</a>` : ''}</li>`).join('')}</ul>
       ${x.nearest.length ? `<p class="small"><strong>Nearest reference names</strong> (only names backed by independent evidence count as support)</p>
-      <table class="small"><thead><tr><th>Name</th><th>Record</th><th>Where the name comes from</th><th>Counts as support</th></tr></thead><tbody>
-      ${x.nearest.map(n => `<tr><td><em>${esc(n.name)}</em></td><td>${esc(n.accession)}</td><td>${esc(PROV[n.provenance] || n.provenance)}</td><td>${n.counts_as_support ? 'yes' : 'no'}</td></tr>`).join('')}</tbody></table>` : ''}
+      <table class="small"><thead><tr><th>Name</th><th>Record</th><th>Identity</th><th>Where the name comes from</th><th>Counts as support</th></tr></thead><tbody>
+      ${x.nearest.map(n => `<tr><td><em>${esc(n.name)}</em>${n.role && n.role !== 'ingroup' ? ` <span class="muted">(${esc(n.role.replace(/_/g, ' '))})</span>` : ''}</td>
+        <td>${n.source_url && /^https:\/\//.test(n.source_url) ? `<a href="${esc(n.source_url)}">${esc(n.accession)}</a>` : esc(n.accession)}</td>
+        <td>${typeof n.identity === 'number' ? (100 * n.identity).toFixed(2) + '%' : ''}</td>
+        <td>${esc(PROV[n.provenance] || n.provenance)}</td><td>${n.counts_as_support ? 'yes' : 'no'}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${Array.isArray(x.walkthrough) && x.walkthrough.length ? `<details class="small"><summary><strong>Walk through it step by step</strong></summary><ol>
+        ${x.walkthrough.map(w => `<li><details><summary>${esc(w.question)}</summary><p>${esc(w.answer)}</p></details></li>`).join('')}</ol></details>` : ''}
     </div>`).join('');
+  const notes = Array.isArray(r.notes) && r.notes.length ? `<p class="small"><strong>Notes:</strong></p><ul class="small">${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
+  const papers = Array.isArray(r.paper_files) && r.paper_files.length ? `<p class="small"><strong>Paper files:</strong> ${r.paper_files.map(f => `${esc(f.filename)} (${esc(f.note || '')})`).join('; ')}</p>` : '';
   return `<p class="small">Engine ${esc(r.engine.name)} ${esc(r.engine.version)} · reference set ${esc(r.reference_set.genus)} ${esc(r.reference_set.version)} · result fingerprint <code>${esc(r.sha256.slice(0, 16))}</code></p>
-    ${q}<details class="small"><summary><strong>Methods and programs used</strong></summary><ul>${credits}</ul></details>`;
+    ${notes}${q}${papers}<details class="small"><summary><strong>Methods and programs used</strong></summary><ul>${credits}</ul></details>`;
 }
 
 async function showJob(id) {
