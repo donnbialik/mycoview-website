@@ -1,0 +1,66 @@
+{
+  "contract": "atlas-assessment/1",
+  "id": "parmelina-its-delprado2026-parity",
+  "version": 1,
+  "date": "2026-12-07",
+  "status": "exploratory",
+  "intended_use": "benchmark reproduction",
+  "summary": "Reproduction of the published ITS barcode-gap analysis of Parmelina. Accepted species overlap in ITS, mainly within the P. tiliacea aggregate; outside it, labels separate when the two P. atricha subclades are counted apart. Agreement here is retrospective concordance: some aggregate labels were assigned by ITS itself.",
+  "scope": {
+    "name": "Parmelina",
+    "rank": "genus",
+    "defined_by": "published classification",
+    "source": "Del-Prado et al. 2026, J. Fungi 12:720, https://doi.org/10.3390/jof12100720",
+    "completeness": {"described_species": "unknown", "sampled_species": 10, "missing_close_relatives": []}
+  },
+  "marker": {"locus": "ITS", "region": "ITS1-5.8S-ITS2, 454 aligned positions"},
+  "dataset": {
+    "source": "Zenodo 20664736 v1 (haplotype alignment) and 22933871 v2 (assignments); tests/fixtures/atlas/empirical/parmelina",
+    "sha256": "53101a68f5be15148d4545afc187062ad4a3fc2d9682294ae12ea54e0828730c",
+    "sequences": 749,
+    "specimens": "unknown",
+    "haplotypes": 94
+  },
+  "treatment": {
+    "id": "accepted-species-delprado2026",
+    "citation": "Del-Prado et al. 2026, haplotype_assignment.csv (species column)",
+    "labels": [
+      {"name": "P. tiliacea", "source": "published", "grade": "c", "marker_contributed": "yes", "basis": "P. tiliacea aggregate; ambiguous specimens placed by ITS subclade"},
+      {"name": "P. clandestina", "source": "published", "grade": "c", "marker_contributed": "yes", "basis": "P. tiliacea aggregate; ambiguous specimens placed by ITS subclade"},
+      {"name": "P. mediterranea", "source": "published", "grade": "c", "marker_contributed": "yes", "basis": "P. tiliacea aggregate; ambiguous specimens placed by ITS subclade"},
+      {"name": "P. pastillifera", "source": "published", "grade": "c", "marker_contributed": "yes", "basis": "P. tiliacea aggregate"},
+      {"name": "P. atricha", "source": "published", "grade": "b", "marker_contributed": "yes", "basis": "morphology and chemistry; concept from multilocus studies"},
+      {"name": "P. carporrhizans", "source": "published", "grade": "b", "marker_contributed": "yes", "basis": "morphology and chemistry; concept from multilocus studies"},
+      {"name": "P. coleae", "source": "published", "grade": "b", "marker_contributed": "yes", "basis": "morphology and chemistry; concept from multilocus studies"},
+      {"name": "P. cryptotiliacea", "source": "published", "grade": "b", "marker_contributed": "yes", "basis": "concept from multilocus studies"},
+      {"name": "P. quercina", "source": "published", "grade": "b", "marker_contributed": "yes", "basis": "morphology and chemistry; concept from multilocus studies"},
+      {"name": "P. yalungana", "source": "published", "grade": "b", "marker_contributed": "yes", "basis": "circumscription flagged by the authors as needing study"},
+      {"name": "Parmelina sp.", "source": "published", "grade": "d", "marker_contributed": "yes", "basis": "one specimen from China (record name begins Pti), set apart by its ITS position"}
+    ]
+  },
+  "method": {
+    "distance_model": "GTR+G",
+    "weighting": "haplotype",
+    "gap_treatment": "pairwise deletion; IUPAC codes summed over compatible bases",
+    "software": "phangorn 2.12.1 (R 4.3) for the GTR+G(6) fit; scripts/atlas/parmelina_gtrG6.py for distances"
+  },
+  "results": {
+    "outcome": "labels overlap",
+    "pairs_within": 605,
+    "pairs_between": 3766,
+    "unestimable_labels": ["Parmelina sp."],
+    "agreement_wording": "retrospective concordance",
+    "threshold": {"low": 0.0068, "high": 0.0068, "between_at_or_below": 68, "within_above": 161, "equality_rule": "<=", "descriptive": true}
+  },
+  "unknowns": [
+    "Whether specimens recorded as one haplotype are independent collections or repeated genets",
+    "How each aggregate specimen was assigned to subclades F2 to F5 beyond its ITS position",
+    "Intragenomic ITS variation: only consensus sequences are available"
+  ],
+  "limitations": [
+    "Each of the 94 haplotypes counts once, whether carried by 1 specimen or 126",
+    "No haplotype is shared between species, so shared barcodes cannot be tested with these data",
+    "Pairwise distances are not independent observations",
+    "The threshold is descriptive and specific to these data; it is not a recommended cutoff"
+  ]
+}
