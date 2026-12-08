@@ -84,6 +84,6 @@ try {
   if (me.role === 'owner') $('all-wrap').hidden = false;
   if (me.role === 'observer') $('new-job').hidden = true;
   api('working-sets').then(l => { $('genera').innerHTML = (l.working_sets || []).map(w => `<option value="${esc(w.genus)}">`).join(''); }).catch(() => {});
-  $('xp-release').innerHTML = '<strong>Research tool, not an identification service.</strong> A verdict is a computed suggestion with its evidence; it is not reviewed by a person and does not rename anything.';
+  $('xp-release').innerHTML = '<strong>Research tool, not an identification service.</strong> A verdict is an exploratory reading with its evidence, not a species delimitation: the grouping methods (ASAP and mPTP) can split populations as readily as species. It is not reviewed by a person and does not rename, merge or describe anything.';
   await loadJobs(); await route();
 } catch (e) { showError(e); }
