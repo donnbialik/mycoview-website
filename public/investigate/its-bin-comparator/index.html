@@ -1657,7 +1657,7 @@ function buildReport(forExport){
   return `
   <section><div class="card-head"><h2>${esc(A)} vs ${esc(B)}</h2><span class="small muted">ITS Bin Comparator build ${COMPARATOR_BUILD} · ${new Date().toLocaleDateString()} · ${metricName}</span></div>
   ${syntheticNotice?`<p class="banner"><strong>Synthetic example data.</strong> ${syntheticNotice}</p>`:''}
-  <div class="verdict ${rec.cls}"><span class="lab"><span class="tipped" data-tip="v_${rec.cls}">${esc(rec.label)}</span></span><span class="small"><span class="tipped" data-tip="confidence">Evidence support</span>: <strong>${esc(tr.level)}</strong></span>
+  <div class="verdict ${rec.cls}"><span class="lab"><span class="tipped" data-tip="v_${rec.cls}">${esc(rec.label)}</span></span>
   <ul class="small">${rec.evidence.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>${trustHTML(tr)}
   <span class="small muted">Decision support from ITS alone. It is not a taxonomic ruling; morphology, ecology and other loci decide.</span></div></section>
   <section><div class="stats">
@@ -2184,13 +2184,15 @@ function portraitLines(cal){
     const all2=tt.length===P.identical.length,ex=tt.length?` (for example ${esc(tt[0].a.sp)} and ${esc(tt[0].b.sp)})`:'';
     head.push(`ITS is identical between ${P.identical.length} pair${P.identical.length===1?'':'s'} of differently named ${cal.genus} taxa in this sample${tt.length?(all2?`, ${P.identical.length===1?'both sequences':'in every pair both sequences'} from name-bearing types${ex}`:`, including ${tt.length===1?'one pair':`${tt.length} pairs`} where both sequences come from name-bearing types${ex}`):''}.`);}
   else head.push(`No two differently named ${cal.genus} taxa in this sample share identical ITS (over at least 300 compared positions).`);
-  if(cal.gapOf){const f=cal.gapN/cal.gapOf,pc=Math.round(100*f);
-    const few=cal.gapOf<15?` This rests on only ${cal.gapOf} species, so it is a rough figure${typesOnly?'; in a type-only picture two sequences of one species are often copies from the same specimen, which hides variation within the species':''}.`:'';
-    head.push(`${cal.gapN} of ${cal.gapOf} species with two or more sequences (${pc}%) show a barcode gap. ${f<0.5?`ITS often does not separate species in ${cal.genus}.`:f<0.8?`ITS separates some ${cal.genus} species but not others.`:`Most sampled ${cal.genus} species are separated by a barcode gap.`}${few}`);}
-  else head.push(`Barcode-gap prevalence cannot be measured here: no species has two or more ${typesOnly?'type sequences':'sequences'}, so variation within species is unknown.`);
+  // 2026-12-07 (Atlas Phase 1, approved): local findings first; the genus-wide gap count follows as counts with denominators,
+  // with no sentence that judges ITS for the whole genus (a genus figure can hide a complex where ITS fails, and the reverse).
   out.push(...head);
   const g15=P.groups.find(g=>g.t===1.5);
   if(g15)out.push(`Without their names, the ${P.n} sequences fall into ${g15.nGroups} groups at 1.5% (${g15.nNames} names). ${g15.multi.length} group${g15.multi.length===1?' holds':'s hold'} more than one name; ${g15.split.length} name${g15.split.length===1?' is':'s are'} split across groups.`);
+  if(cal.gapOf){const rows=cal.rows||[],single=rows.filter(r=>r.n<2).length,other=Math.max(0,rows.length-cal.gapOf-single);
+    const few=cal.gapOf<15?` Only ${cal.gapOf} species could be measured${typesOnly?'; in a type-only picture two sequences of one species are often copies from the same specimen, which hides variation within the species':''}.`:'';
+    out.push(`Barcode gap, counted species by species: ${cal.gapN} of ${cal.gapOf} measurable species show one, ${cal.gapOf-cal.gapN} do not${single?`; ${single} species ha${single===1?'s':'ve'} one sequence, so ${single===1?'its':'their'} variation is unknown (not zero)`:''}${other?`; ${other} could not be compared with another species`:''}. This count covers the sampled genus as a whole and says nothing on its own about any section, complex or species pair: read the identical pairs and multi-name groups above for those.${few}`);}
+  else out.push(`Barcode gaps cannot be measured here: no species has two or more ${typesOnly?'type sequences':'sequences'}, so variation within species is unknown.`);
   if(P.isolated.length)out.push(`${P.isolated.length} sequence${P.isolated.length===1?' has':'s have'} no other sequence within 3%: possible undersampled species, misidentified records, or sequences of another genus.`);
   out.push(...gapGeoLines(cal));
   return out;
@@ -2328,7 +2330,7 @@ $('#calGenus').addEventListener('input',renderCal);
 $('#calResult').addEventListener('click',e=>{
   if(e.target.dataset.calshow){$('#calGenus').value=e.target.dataset.calshow;renderCal();return;}
   const cal=calFor(genusOf($('#calGenus').value.trim()));if(!cal)return;
-  if(e.target.id==='calCsv')download(`ITS_standard_${cal.genus}.csv`,csv([['species','sequences','name_bearing_type_sequences','sources','max_within_species_pct','max_within_species_bases','closest_species','closest_species_pct','closest_species_bases','gap_points','accessions'],...cal.rows.map(r=>[r.sp,r.n,r.types,r.src,fmt(r.maxIntraPct,3),r.maxIntraD,r.nnSp,fmt(r.nnPct,3),r.nnD,fmt(r.gap,3),r.accs.join(' ')])]),'text/csv');
+  if(e.target.id==='calCsv')download(`ITS_standard_${cal.genus}.csv`,`# ITS Bin Comparator ${COMPARATOR_BUILD}; names as filed (label-provenance/1: label_grade "unknown" means it is not known whether ITS helped set the name, so agreement with ITS is not independent validation)\n`+csv([['species','sequences','name_bearing_type_sequences','sources','max_within_species_pct','max_within_species_bases','closest_species','closest_species_pct','closest_species_bases','gap_points','accessions','label_grade'],...cal.rows.map(r=>[r.sp,r.n,r.types,r.src,fmt(r.maxIntraPct,3),r.maxIntraD,r.nnSp,fmt(r.nnPct,3),r.nnD,fmt(r.gap,3),r.accs.join(' '),'unknown'])]),'text/csv');
   if(e.target.id==='calDel'){if(e.target.dataset.armed){delete state.cal[cal.genus];lsSet('itsbin.cal',state.cal);renderCal();renderTakeaway();renderReport();}else{e.target.dataset.armed='1';e.target.textContent='Click again to delete';}}
 });
 
@@ -2354,6 +2356,24 @@ function diffBarSVG(intra,inter){
    names its weakness and a step that would help. Thresholds marked "starting value" are not from the literature; see the audit
    report (December 2026), Part 3. Bootstrap uses a fixed seed, so a rating is reproducible. */
 const TRUST_LEVELS=['Strong','Moderate','Weak','Not assessable'];
+/* 2026-12-07 (Atlas Phase 1, approved): the single "evidence support" level is retired. The 4 Dec evaluation found it did not track
+   accuracy, and one composite level hides which weakness matters. Each check now reports on its own, in words. */
+const CHECK_NAMES=[[1,'Sequences per group'],[2,'Reference anchoring'],[3,'ITS coverage'],[4,'Read technology'],[5,'Settings robustness'],[6,'Outliers'],[8,'Stability'],[9,'ITS resolution']];
+const CHECK_WORD={Moderate:'minor concern',Weak:'serious concern','Not assessable':'cannot be checked'};
+const checkWord=l=>CHECK_WORD[l]||l;
+/* 2026-12-07 (Atlas Phase 1, approved): what each sequence's name rests on, in the shared vocabulary label-provenance/1
+   (explorer/contract/provenance.js). The comparator sees names as filed and cannot tell whether ITS helped set them, so the
+   independence grade is always "unknown"; only a name-bearing type gets source "type". */
+function labelProvenanceOf(s){
+  const m=s.meta||{},kind=m.typeKind||'type';
+  if(s.source==='GenBank'){
+    if(m.gbStatus==='type')return NAME_BEARING.has(kind)?{origin:`GenBank name as filed; ${kind} (${m.typeEvidence||'evidence not recorded'})`,source:'type',grade:'unknown'}
+      :{origin:`GenBank name as filed; ${kind}, which does not fix the name`,source:'unknown',grade:'unknown'};
+    return{origin:(m.vouchers||[]).length?'GenBank name as filed by the submitter; vouchered':'GenBank name as filed by the submitter; no voucher recorded',source:'unknown',grade:'unknown'};}
+  if(s.source==='iNat')return{origin:m.prov?'iNaturalist provisional name (often assigned from this sequence)':'iNaturalist community taxon',source:'unknown',grade:'unknown'};
+  if(s.source==='Example')return{origin:'synthetic example',source:'unknown',grade:'unknown'};
+  return{origin:'entered by the user',source:'unknown',grade:'unknown'};}
+function checksLine(tr){if(!tr)return'';const c=tr.checks.map(x=>`${x.name} (${checkWord(x.level)})`);return c.length?c.join('; '):'no check found a concern';}
 /* 2026-12-04: type kinds that fix or interpret a name (ICN Art. 9), and their duplicates and ex-type cultures. Paratypes do not;
    a single syntype fixes the name only once it is chosen as lectotype. 'type' = NCBI type material of unstated kind. */
 const NAME_BEARING=new Set(['holotype','isotype','lectotype','isolectotype','neotype','isoneotype','epitype','isoepitype','ex-type','type']);
@@ -2401,7 +2421,7 @@ function callFrom(an,A,B,opt,thrE,ia,ib,resOf,stdOf){
 function trustRating(an,A,B,thrE,rec){
   an._trust=an._trust||{};const key=[A,B,thrE.pct,thrE.std?1:0].join('\u0001');if(an._trust[key])return an._trust[key];
   // 2026-12-04: no call was made, so there is nothing to rate (an Ambiguous verdict was shown as Strong for keralensis vs subtropicalis)
-  if(rec.cls==='ambiguous')return an._trust[key]={level:'Not assessable',checks:[{id:10,name:'No call made',level:'Not assessable',weak:'The tool did not decide, so there is no call for the evidence to support.',next:'See the reasons under the verdict for what would settle it.'}],stable:null};
+  if(rec.cls==='ambiguous')return an._trust[key]={checks:[{id:10,name:'No call made',level:'Not assessable',weak:'The tool did not decide, so there is no call for the evidence to support.',next:'See the reasons under the verdict for what would settle it.'}],clear:[],stable:null};
   const opt=an.opt,ia=[],ib=[];an.items.forEach((s,k)=>{if(s.group===A)ia.push(k);else if(s.group===B)ib.push(k);});
   const resMap=new Map();for(const p of an.pairs)resMap.set(p.i+','+p.j,p);
   const resOf=(i,j)=>{const p=resMap.get(i+','+j);return p?p.res:null;};
@@ -2455,12 +2475,14 @@ function trustRating(an,A,B,thrE,rec){
     const flipBy=loo.filter(x=>x&&x.c.cls!==rec.cls).map(x=>lab(x.k));
     if(f<0.95)cap(8,'Stability',f<0.8?'Weak':'Moderate',`The call holds in ${Math.round(100*looF)}% of leave-one-out runs and ${Math.round(100*bsF)}% of ${R} bootstrap resamples${flipBy.length?`; it changes when ${flipBy.slice(0,3).join(' or ')} is left out`:''}.`,'More sequences per group, from different places, would steady the call.');
     checks.stable={looF,bsF,R};}
-  const rank=l=>TRUST_LEVELS.indexOf(l);let level='Strong';for(const c of checks)if(rank(c.level)>rank(level))level=c.level;
-  return an._trust[key]={level,checks:checks.sort((x,y)=>rank(y.level)-rank(x.level)||x.id-y.id),stable:checks.stable};
+  // 2026-12-07 (Atlas decision): no overall level. The checks are reported one by one; the ones that found nothing are listed too.
+  const rank=l=>TRUST_LEVELS.indexOf(l),fired=new Set(checks.map(c=>c.id));
+  const clear=CHECK_NAMES.filter(([id])=>!fired.has(id)&&(id!==9||rec.cls==='conspecific')).map(([,n])=>n);
+  return an._trust[key]={checks:checks.sort((x,y)=>rank(y.level)-rank(x.level)||x.id-y.id),clear,stable:checks.stable};
 }
 function trustHTML(tr){
   if(!tr)return'';
-  return`<div class="small" style="margin-top:6px"><span class="tipped" data-tip="confidence">Evidence support</span>: <strong>${esc(tr.level)}</strong>${tr.checks.length?`<ul class="small" style="margin:4px 0 0">${tr.checks.map(c=>`<li><strong>${esc(c.name)}</strong> (${esc(c.level)}): ${esc(c.weak)} <em>${esc(c.next)}</em></li>`).join('')}</ul>`:' (all checks passed)'}</div>`;
+  return`<div class="small" style="margin-top:6px"><span class="tipped" data-tip="confidence">Checks on the evidence</span> <span class="muted">(each reported separately; there is no overall rating)</span>${tr.checks.length?`<ul class="small" style="margin:4px 0 0">${tr.checks.map(c=>`<li><strong>${esc(c.name)}</strong> (${esc(checkWord(c.level))}): ${esc(c.weak)} <em>${esc(c.next)}</em></li>`).join('')}</ul>`:''}${tr.clear&&tr.clear.length?`<div class="muted" style="margin-top:2px">No concern found: ${esc(tr.clear.join(', '))}.</div>`:''}</div>`;
 }
 function takeawayData(){
   const an=state.analysis,A=state.groupA,B=state.groupB;
@@ -2563,7 +2585,7 @@ function renderTakeaway(){
     <ul class="tk-list">${x.items.map(([c,s])=>`<li class="${c}">${esc(s)}</li>`).join('')}</ul>
     ${!x.std&&t.cal&&!t.opt.trim?`<div class="tk-std"><p class="small" style="margin:0">A ${esc(t.cal.genus)} standard is built, but it is measured over trimmed ITS. Turn on “Trim to ITS1–5.8S–ITS2” and run again to compare with it.</p></div>`:x.std?`<div class="tk-std"><h3><span class="tipped" data-tip="calStd">Against the ${esc(t.cal.genus)} standard</span></h3>${calGaugeSVG(t.cal,t.pair)}<p class="tk-std-v ${x.std.cls}">${esc(x.std.verdict)}</p><ul class="tk-list">${x.std.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:
     `<div class="tk-std"><p class="small" style="margin:0;max-width:78ch"><strong><span class="tipped" data-tip="refPoints">Reference points.</span></strong> UNITE clusters ITS sequences into species hypotheses at several levels between 97% and 100% similarity; 98.5% (1.5% difference) is one of them and is often used. Vu et al. (2019) found 99.6% identity best for culture-collection strains of filamentous fungi, mostly ascomycetes; 17% of their species could not be told apart by ITS at all. A single cutoff fits many genera poorly, though. A standard built from the genus is a better yardstick, and the closest related species are better still: species within one genus vary unevenly.</p>${t.genus?`<div class="row" style="margin-top:8px"><button type="button" class="shrink" data-calbuild="${esc(t.genus)}">Build the ${esc(t.genus)} standard</button></div>`:''}</div>`}
-    <div class="tk-verdict ${t.rec.cls}"><span class="lab"><span class="tipped" data-tip="v_${t.rec.cls}">${esc(x.plain)}</span></span><span class="small muted">Tool's call: ${esc(t.rec.label)} · evidence support ${esc(t.trust.level)} · cutoff ${fmt(t.thrE.pct,2)}% from ${esc(t.thrE.src)}</span></div>
+    <div class="tk-verdict ${t.rec.cls}"><span class="lab"><span class="tipped" data-tip="v_${t.rec.cls}">${esc(x.plain)}</span></span><span class="small muted">Tool's call: ${esc(t.rec.label)} · cutoff ${fmt(t.thrE.pct,2)}% from ${esc(t.thrE.src)}</span></div>
     ${trustHTML(t.trust)}
     <p class="small muted">Evidence support rates how well these sequences support the tool's call, by eight stated rules. It measures sampling and robustness, not whether ITS can tell species apart in this genus. It is not a probability and not a ruling on species.</p>
     <p class="tk-next"><strong>Suggested next step:</strong> ${esc(x.next)}</p>
@@ -2574,7 +2596,7 @@ $('#takeaway').addEventListener('click',e=>{const g=e.target.dataset.calbuild;if
 $('#copyTake').addEventListener('click',async()=>{
   const t=takeawayData();if(!t||!t.dAB.length){log('Run the analysis and choose two groups first.','warn');return;}
   const x=takeawayText(t);
-  const txt=`${t.A} vs ${t.B}\n${x.head} ${x.sub}\n${x.items.map(i=>'- '+i[1]).join('\n')}${x.std?`\n${x.std.verdict}\n${x.std.lines.map(l=>'- '+l).join('\n')}`:''}\n${x.plain} (${t.rec.label}; evidence support ${t.trust.level}; cutoff ${fmt(t.thrE.pct,2)}% from ${t.thrE.src})\n${t.trust.checks.map(c=>`- ${c.name} (${c.level}): ${c.weak} ${c.next}`).join('\n')}\nEvidence support follows eight stated rules; it is not a probability or a species ruling.\nNext step: ${x.next}`;
+  const txt=`${t.A} vs ${t.B}\n${x.head} ${x.sub}\n${x.items.map(i=>'- '+i[1]).join('\n')}${x.std?`\n${x.std.verdict}\n${x.std.lines.map(l=>'- '+l).join('\n')}`:''}\n${x.plain} (${t.rec.label}; cutoff ${fmt(t.thrE.pct,2)}% from ${t.thrE.src})\nChecks on the evidence (reported separately, no overall rating):\n${t.trust.checks.map(c=>`- ${c.name} (${checkWord(c.level)}): ${c.weak} ${c.next}`).join('\n')}${t.trust.clear&&t.trust.clear.length?`\n- No concern found: ${t.trust.clear.join(', ')}`:''}\nNext step: ${x.next}`;
   try{await navigator.clipboard.writeText(txt);$('#copyTake').textContent='Copied';setTimeout(()=>$('#copyTake').textContent='Copy summary',1500);}
   catch(e){log('Your browser blocked copying. Select the takeaway text and copy it by hand.','warn');}
 });
@@ -3142,7 +3164,7 @@ function fastaName(s){return `${safe(s.key?s.key.split(':').slice(1).join(':'):s
 $('#panel-export').addEventListener('click',e=>{
   const k=e.target.dataset.exp;if(!k)return;const an=state.analysis,stamp=new Date().toISOString().slice(0,10);
   const need=()=>{if(!an){log('Run the analysis first.','bad');return false;}return true;};
-  if(k==='obs')download(`its_sequences_${stamp}.csv`,csv([['id','label','group','source','sequencing_technology','sequencing_technology_raw','url','included','exclusion_note','taxon','observer_taxon','place','lat','lng','date','observer','length','ITS1_len','5.8S_len','ITS2_len','N_pct','ambiguity_codes','reverse_complemented','qc_flags','other_loci','vouchers','genbank_status'],...state.seqs.map(s=>{const r=s.regions,m=s.meta;return[s.key||s.id,s.label,s.group,s.source,s.tech,m.seqTech||'',s.url,s.include,s.reason,m.taxon,m.observerTaxon,m.place,m.lat,m.lng,m.date,m.observer,s.qc.len,rlen(r,'its1Start','s58Start'),rlen(r,'s58Start','its2Start'),rlen(r,'its2Start','its2End'),s.qc.npct.toFixed(2),s.qc.amb,s.rc,s.qc.flags.map(f=>f[1]).join('; '),(m.otherLoci||[]).join('; '),(m.vouchers||[]).join('; '),m.gbStatusLabel||''];})]),'text/csv');
+  if(k==='obs')download(`its_sequences_${stamp}.csv`,csv([['id','label','group','source','sequencing_technology','sequencing_technology_raw','url','included','exclusion_note','taxon','observer_taxon','place','lat','lng','date','observer','length','ITS1_len','5.8S_len','ITS2_len','N_pct','ambiguity_codes','reverse_complemented','qc_flags','other_loci','vouchers','genbank_status','label_origin','label_source','label_grade'],...state.seqs.map(s=>{const r=s.regions,m=s.meta,lp=labelProvenanceOf(s);return[s.key||s.id,s.label,s.group,s.source,s.tech,m.seqTech||'',s.url,s.include,s.reason,m.taxon,m.observerTaxon,m.place,m.lat,m.lng,m.date,m.observer,s.qc.len,rlen(r,'its1Start','s58Start'),rlen(r,'s58Start','its2Start'),rlen(r,'its2Start','its2End'),s.qc.npct.toFixed(2),s.qc.amb,s.rc,s.qc.flags.map(f=>f[1]).join('; '),(m.otherLoci||[]).join('; '),(m.vouchers||[]).join('; '),m.gbStatusLabel||'',lp.origin,lp.source,lp.grade];})]),'text/csv');
   if(k==='pairs'&&need())download(`its_pairs_${stamp}.csv`,`# ITS Bin Comparator ${COMPARATOR_BUILD}; ${countRule(an.opt).replace(/\n/g,' ')}${an.opt.trim?' Trimmed to ITS1-5.8S-ITS2.':' Not trimmed.'}\n`+csv([['seq1','group1','tech1','seq2','group2','tech2','relation','pct_difference','pct_identity','k2p_pct','substitutions','transitions','transversions','indel_events','indel_bases','homopolymer_indels','ambiguous_positions','compared_positions','ITS1_pct','5.8S_pct','ITS2_pct'],...an.pairs.map(p=>{const a=an.items[p.i],b=an.items[p.j],R=p.res,rp=r=>R.reg[r].L?(100*R.reg[r].d/R.reg[r].L).toFixed(3):'';return[a.label,a.group,a.tech,b.label,b.group,b.tech,REL_LABEL[pairRel(an,p)],fmt(R.pct,3),fmt(100-R.pct,3),fmt(R.k2p,3),R.subs,R.ts,R.tv,R.indelEvents,R.indelLen,R.hp,R.amb,R.L,rp('ITS1'),rp('5.8S'),rp('ITS2')];})]),'text/csv');
   if(k==='matrix'&&need()){const M=distMatrix();download(`its_distance_matrix_${stamp}.csv`,csv([[`${metricShort(an.opt)} % (${an.opt.indelMode} indels, ambiguity ${an.opt.ambMode}${an.opt.ignoreHP?', homopolymer indels skipped':''}${an.opt.trim?', trimmed':''})`,...an.items.map(s=>`${s.label} [${s.group}]`)],...an.items.map((s,i)=>[`${s.label} [${s.group}]`,...M[i].map((v,j)=>i===j?0:fmt(v,3))])]),'text/csv');}
   if(k==='haps'&&need()){const {haps,of}=haplotypes(an);download(`its_haplotypes_${stamp}.csv`,`# ITS Bin Comparator ${COMPARATOR_BUILD}; haplotype = 0 differences under these counting rules over >= ${Math.round(HAP_MIN_COVER*100)}% of the shorter sequence. ${countRule(an.opt).replace(/\n/g,' ')}\n`+csv([['sequence','group','name_on_record','place','date','haplotype','also_fits','ambiguity_codes','partial_read','source_url'],...an.items.map((s,k)=>[s.label,s.group,(s.meta&&s.meta.taxon)||'',(s.meta&&s.meta.place)||'',(s.meta&&s.meta.date)||'','H'+of[k].h,of[k].fits.filter(x=>x!==of[k].h).map(x=>'H'+x).join(' '),ambCount(s),partialKind(s.regions)||'',s.url||''])]),'text/csv');}
@@ -3154,7 +3176,7 @@ $('#panel-export').addEventListener('click',e=>{
 });
 $('#printBtn').addEventListener('click',()=>{$('#resTabs button[data-tab=report]').click();setTimeout(()=>window.print(),100);});
 // Update this ID when releasing changes to the comparator. Session format version is separate.
-const COMPARATOR_BUILD='2026-12-05.4';
+const COMPARATOR_BUILD='2026-12-07.1';
 try{const bt=document.getElementById('buildTag');if(bt)bt.textContent=COMPARATOR_BUILD;}catch(e){}
 $('#saveSession').addEventListener('click',()=>{
   const data={version:1,comparatorBuild:COMPARATOR_BUILD,saved:new Date().toISOString(),settings:readSettings(),groupA:state.groupA,groupB:state.groupB,notes:state.notes,cal:state.cal,
@@ -3408,9 +3430,9 @@ function inatComment(fmtMd,full){
   L.push('');L.push(b('Sequences compared'));li(listSide('A',t.itA));li(listSide('B',t.itB));
   if(full){const o=t.opt;L.push('');L.push(b('Methods'));
     li(`Pairwise alignment (affine gaps, free end gaps), ${o.metric==='k2p'?'K2P distance':'p-distance'}; indels counted ${o.indelMode==='events'?'once per event':o.indelMode==='bases'?'once per base':'not at all'}; ${o.ignoreHP?'homopolymer-length indels ignored':'homopolymer indels counted'}; ambiguity codes ${o.ambMode==='compatible'?'matched where compatible':o.ambMode==='mismatch'?'counted as differences':'ignored'}; ${o.trim?'trimmed to ITS1–5.8S–ITS2':'whole reads'}.`);
-    li(`Recommendation: ${t.rec.label} (evidence support ${t.trust.level}; cutoff ${fmt(t.thrE.pct,2)}% from ${t.thrE.src}).`);
+    li(`Recommendation: ${t.rec.label} (cutoff ${fmt(t.thrE.pct,2)}% from ${t.thrE.src}).`);
     const techA=[...new Set(t.itA.map(s=>s.tech))].join(', '),techB=[...new Set(t.itB.map(s=>s.tech))].join(', ');li(`Sequencing: A ${techA}; B ${techB}.`);}
-  L.push(`Evidence support: ${t.trust.level}${t.trust.checks.length?` (${t.trust.checks.slice(0,2).map(c=>c.name.toLowerCase()).join(', ')})`:''}. It follows stated rules; it is not a probability.`);
+  L.push(`Checks on the evidence: ${checksLine(t.trust)}. Each check is reported separately; there is no overall rating.`);
   L.push('');L.push(i(`ITS similarity alone does not establish species identity. Compared with the MycoView ITS Bin Comparator, ${(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)(new Date())}: ${TOOL_URL}`));
   return L.join('\n');
 }
@@ -3906,7 +3928,7 @@ const TIPS={
  histBetween:'Pairs with one sequence from A and one from B.',
  techPair:'Which methods were used to read the two sequences in each pair.',
  indelPerPair:'Average (mean) number of indel events per pair, counting every event, including homopolymer indels that the distance may skip. If mixed-method pairs have more, the method may be adding false gaps.',
- confidence:'How well these sequences support the tool\'s call, set by the weakest of eight rules: sequences per group, verified name-bearing type material, ITS coverage, read technology, sensitivity to settings, outliers, whether the call holds when sequences are left out or resampled, and, for a \'does not separate\' call, a fixed cap at Weak, because ITS cannot show that two groups are one species. Strong, Moderate, Weak, or Not assessable. An Ambiguous verdict is not a call, so it is not rated. Each weakness comes with a step that would raise it. It measures sampling and robustness, not whether ITS can tell species apart in this genus: no \'does not separate\' call is rated above Weak. Not a probability and not a ruling on species.',
+ confidence:'Eight separate checks on the evidence behind the tool\'s call: sequences per group, verified name-bearing type material, ITS coverage, read technology, sensitivity to settings, outliers, whether the call holds when sequences are left out or resampled, and, for a \'does not separate\' call, ITS resolution (always a serious concern, because ITS cannot show that two groups are one species). Each check that finds something says what it found, how serious it is, and a step that would help; the others are listed as finding no concern. There is no overall rating: a single level hid which weakness mattered and, in the December 2026 evaluation, did not track how often calls were right. An Ambiguous verdict is not a call, so it is not checked. The checks measure sampling and robustness, not whether ITS can tell species apart in this genus.',
  v_conspecific:'In this sample, ITS does not tell these groups apart. That fits one species, but in some genera accepted species share identical ITS, so this is not evidence that the groups are the same species. Check morphology and a second gene before merging anything.',
  v_distinct:'The sampled groups show a barcode gap and meet the selected distance and fixed-difference thresholds.',
  v_ambiguous:'ITS alone does not settle it. More sequences, type material, or a second gene (TEF1, RPB2) would help.',
