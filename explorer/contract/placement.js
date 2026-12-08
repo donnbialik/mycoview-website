@@ -112,7 +112,7 @@ export function validateSourceMeta(m) {
   if (!Object.hasOwn(SOURCE_KINDS, m.kind)) e.push('choose what kind of file it is');
   if (!GENUS.test(String(m.genus || ''))) e.push('give the genus the file is about (for example Clitocybula)');
   if (!str(m.citation, 2000)) e.push('give the citation of the paper the file comes from');
-  if (m.doi != null && m.doi !== '' && !/^10\.\d{4,9}\/\S+$/.test(String(m.doi).trim())) e.push('the DOI should look like 10.3897/mycokeys.105.119201');
+  if (m.doi != null && m.doi !== '' && !/^10\.\d{4,9}\/\S+$/.test(String(m.doi).trim())) e.push('the DOI should look like 10.3897/mycokeys.105.118826');
   if (m.source_url != null && m.source_url !== '' && !/^https:\/\/\S+$/.test(String(m.source_url))) e.push('the link to where you found it should start with https://');
   if (!str(m.filename, 300) || /[\/\\]/.test(m.filename)) e.push('the file name is missing or not allowed');
   if (m.notes != null && String(m.notes).length > 8000) e.push('the notes are too long');
@@ -138,7 +138,8 @@ export function inspectSource(kind, bytes, filename = '') {
     else {
       const open = (newick.match(/\(/g) || []).length, close = (newick.match(/\)/g) || []).length;
       if (open !== close) warnings.push('the brackets in the tree do not balance; the file may be cut off');
-      const tips = newick.replace(/\[[^\]]*\]/g, '').split(/[(),]/).map(x => x.trim()).filter(x => x && !x.startsWith(':') && !/^[\d.eE:-]+$/.test(x) && !x.startsWith(';'));
+      // A tip is whatever directly follows "(" or ","; text after ")" is an internal label (often support values).
+      const tips = (newick.replace(/\[[^\]]*\]/g, '').match(/[(,]\s*('[^']*'|[^(),:;\s]+)/g) || []);
       summary.tips = tips.length; summary.has_branch_lengths = /:\s*[\d.]/.test(newick);
     }
   } else if (kind === 'alignment' || kind === 'sequences') {
