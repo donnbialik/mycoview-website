@@ -178,6 +178,15 @@ test('Hebeloma fixture: counts, grades, types and singletons', () => {
   for (const [acc, len] of Object.entries(hexp.partial_type_reads)) assert.equal(+hrec.find(r => r.accession === acc).length, len);
 });
 
+test('Hebeloma fixture: labels checked against the paper; none is listed under another species', () => {
+  const E = hexp.paper_check, c = k => hrec.filter(r => r.paper_check === k).length;
+  assert.equal(c('agrees'), E.agrees);
+  assert.equal(c('no HJB number'), E['no HJB number']);
+  assert.equal(c('not in the lists'), E['not in the lists']);
+  assert.equal(hrec.filter(r => r.paper_check.startsWith('also cited under')).length, E['also cited under another species']);
+  assert.equal(hrec.filter(r => r.paper_check.startsWith('listed under')).length, E['listed under another species']);
+});
+
 test('Hebeloma fixture: ITS genotype copies belong to one collection each', () => {
   const g = hrec.filter(r => r.its_genotype), E = hexp.genotype_copies;
   assert.equal(g.length, E.records);

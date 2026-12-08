@@ -12,12 +12,12 @@ https://doi.org/10.3767/003158515X687704 (open access, PMC4713102). Loci: ITS, R
 
 Sequences are public GenBank records, retrieved 7 Dec 2026 with `scripts/atlas/build_hebeloma_fixture.py`
 (ITS records KM390000–KM391000 filed under a species the paper treats in the subsection, plus the outgroup
-*H. mediorufum*).
+*H. mediorufum*). *H. pusillum*, treated in the paper with an epitype, was added on 7 Dec 2026 after the first build left it out.
 
 | File | Content | SHA-256 |
 |---|---|---|
-| `sequences.fasta` | 242 ITS sequences as deposited (no trimming or reorientation) | `c4ef8f645887678999356dcce3ff4fca2d5e3be69547f7f82b8cb88f85b75a45` |
-| `records.csv` | accession, name as filed, accepted label, label grade, label change, voucher, HJB number, type material, ITS genotype, length | `4738c27c2b216deff0e61be282f30e5b74a75ea2cba14893ed3b0dae76bd5635` |
+| `sequences.fasta` | 255 ITS sequences as deposited (no trimming or reorientation) | `20f918c922142db07274e4c6ee1f23c2029e2fb9c4973597a6768adb32f55151` |
+| `records.csv` | accession, name as filed, accepted label, label grade, label change, voucher, HJB number, type material, ITS genotype, length, paper check | `0d015bc0bc3c1a9bf07a51fc9081dced056f66940d9bfbb693a7b109d952da30` |
 
 ## Labels
 
@@ -25,8 +25,11 @@ Sequences are public GenBank records, retrieved 7 Dec 2026 with `scripts/atlas/b
 - Changes from the GenBank name: *H. perpallidum*, *H. ochroalbidum* and *H. albocolossum* records are mapped to
   *H. eburneum* (synonyms in the paper); KM390757, filed as *H. crustuliniforme*, is the lectotype of var. *tiliae*,
   placed under *H. eburneum*.
-- **Open before Gate 1:** the other labels are the GenBank names; they have not yet been re-checked here against the
-  paper's specimen table. The 4 Dec 2026 evaluation matched 210 of 241 records by HJB number and found only KM390757 in conflict.
+- **Checked against the paper (7 Dec 2026).** Each record's HJB number was looked up in the paper's lists of
+  examined collections (column `paper_check`, method in the builder's docstring). 226 records agree with their label;
+  4 agree and are also mentioned in another species' discussion; 9 are not in the lists (the 4 outgroup records,
+  4 others and one *H. pusillum*); 16 have no HJB number in GenBank. **No record is listed under a different species.**
+  The check is a text match, not a reading of each entry; the 29 records it cannot confirm (13 found ambiguously or not at all, 16 with no HJB number) are marked in `records.csv`.
 
 ## What the fixture tests
 
