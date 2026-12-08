@@ -265,4 +265,66 @@ export const MIGRATIONS = [
       ...noChange('question_passes', 'question passes are append-only; withdrawing is a new row'),
     ],
   },
+  {
+    // Placement jobs and paper files (placementjobs.js). A JOB is what a person submitted: immutable. Its progress is
+    // an append-only list of events (no event = waiting); the current status is the newest event. A RESULT is written
+    // once by the analysis computer and never changed. A PAPER FILE is stored in R2 (binding FILES); its row keeps the
+    // citation and the SHA-256 of the bytes, and is immutable. Withdrawing a file is a new row, never a delete.
+    id: '0007_placement_jobs',
+    statements: [
+      `CREATE TABLE placement_jobs (
+         id INTEGER PRIMARY KEY,
+         genus TEXT NOT NULL,
+         title TEXT,
+         contract TEXT NOT NULL,
+         job_json TEXT NOT NULL,
+         sha256 TEXT NOT NULL,
+         queries INTEGER NOT NULL,
+         submitted_by TEXT NOT NULL,
+         submitted_at TEXT NOT NULL)`,
+      `CREATE TABLE placement_job_events (
+         id INTEGER PRIMARY KEY,
+         job_id INTEGER NOT NULL REFERENCES placement_jobs(id),
+         status TEXT NOT NULL CHECK (status IN ('claimed', 'running', 'done', 'failed', 'cancelled')),
+         detail TEXT,
+         actor TEXT NOT NULL,
+         at TEXT NOT NULL)`,
+      `CREATE INDEX placement_job_events_job ON placement_job_events(job_id, id)`,
+      `CREATE TABLE placement_results (
+         job_id INTEGER PRIMARY KEY REFERENCES placement_jobs(id),
+         contract TEXT NOT NULL,
+         result_json TEXT NOT NULL,
+         sha256 TEXT NOT NULL,
+         worker TEXT NOT NULL,
+         created_at TEXT NOT NULL)`,
+      `CREATE TABLE source_files (
+         id TEXT PRIMARY KEY,
+         genus TEXT NOT NULL,
+         kind TEXT NOT NULL CHECK (kind IN ('tree', 'alignment', 'specimen_table', 'sequences', 'other')),
+         filename TEXT NOT NULL,
+         bytes INTEGER NOT NULL,
+         sha256 TEXT NOT NULL UNIQUE,
+         citation TEXT NOT NULL,
+         doi TEXT,
+         source_url TEXT,
+         notes TEXT,
+         summary_json TEXT NOT NULL,
+         uploaded_by TEXT NOT NULL,
+         uploaded_at TEXT NOT NULL)`,
+      `CREATE INDEX source_files_genus ON source_files(genus, uploaded_at)`,
+      `CREATE TABLE source_file_withdrawals (
+         source_id TEXT PRIMARY KEY REFERENCES source_files(id),
+         reason TEXT NOT NULL,
+         actor TEXT NOT NULL,
+         at TEXT NOT NULL)`,
+      ...noChange('placement_jobs', 'placement jobs are immutable; submit a new job'),
+      ...noChange('placement_job_events', 'job events are append-only'),
+      ...noChange('placement_results', 'results are immutable; run the job again'),
+      ...noChange('source_files', 'paper files are immutable; upload a corrected file and withdraw this one'),
+      ...noChange('source_file_withdrawals', 'withdrawals are final'),
+      `CREATE TRIGGER placement_events_after_end BEFORE INSERT ON placement_job_events
+         WHEN EXISTS (SELECT 1 FROM placement_job_events WHERE job_id = NEW.job_id AND status IN ('done', 'failed', 'cancelled'))
+         BEGIN SELECT RAISE(ABORT, 'this job has already ended'); END`,
+    ],
+  },
 ];

@@ -1,0 +1,173 @@
+// Placement jobs and paper files, in-process (node:sqlite stands in for D1, a Map for R2). Run: npm run explorer:test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { onRequest } from '../server/api.js';
+import { D1 } from './d1shim.mjs';
+import { makeKeys, AUD } from './keys.mjs';
+import { parseQueries, validateResult, inspectSource, RESULT_CONTRACT } from '../contract/placement.js';
+
+const OWNER = 'owner@example.org', R1 = 'r1@example.org', R2 = 'r2@example.org', OBS = 'obs@example.org';
+const WORKER = 'worker-client-id.access';
+class FakeR2 {
+  constructor() { this.m = new Map(); }
+  async put(k, v) { this.m.set(k, new Uint8Array(v)); }
+  async get(k) { const v = this.m.get(k); return v ? { body: v } : null; }
+}
+const keys = await makeKeys();
+const db = new D1(); const files = new FakeR2();
+const env = { DB: db, FILES: files, ACCESS_AUD: AUD, ALLOW_TEST_KEYS: '1', ACCESS_TEST_JWKS: keys.jwks, OWNER_EMAIL: OWNER, WORKER_CLIENT_ID: WORKER };
+const ORIGIN = 'https://explorer.test';
+const workerToken = (cn = WORKER) => keys.sign(undefined, { common_name: cn });
+async function req(method, path, { token, body, raw, headers: extra = {}, origin = ORIGIN, contentType = 'application/json', e = env } = {}) {
+  const headers = { ...extra };
+  if (token) headers['Cf-Access-Jwt-Assertion'] = token;
+  if (method !== 'GET') { if (origin) headers.Origin = origin; headers['content-type'] = contentType; }
+  const r = await onRequest({ request: new Request(`${ORIGIN}/api/explorer/${path}`, { method, headers, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) }), env: e });
+  const buf = new Uint8Array(await r.arrayBuffer()); const text = new TextDecoder().decode(buf); let b = null; try { b = JSON.parse(text); } catch {}
+  return { status: r.status, body: b, text, buf, headers: r.headers };
+}
+const as = (email, method, path, body) => req(method, path, { token: keys.sign(email), body });
+const wk = (method, path, body, cn) => req(method, 'worker/' + path, { token: workerToken(cn), body, origin: null });
+
+const SEQ = 'ACGT'.repeat(60);
+const fasta = n => Array.from({ length: n }, (_, i) => `>q${i + 1}\n${SEQ}`).join('\n');
+const upload = (email, bytes, meta, opts = {}) => req('PUT', 'sources', { token: keys.sign(email), raw: bytes, contentType: 'application/octet-stream',
+  headers: { 'X-Source-Meta': Buffer.from(JSON.stringify({ sha256: crypto.createHash('sha256').update(bytes).digest('hex'), ...meta })).toString('base64') }, ...opts });
+const goodResult = job => ({
+  contract: RESULT_CONTRACT, engine: { name: 'mycoview-placement', version: '0.4.0' }, reference_set: { genus: 'Clitocybula', version: 'refset 2026-12-06' },
+  methods: [{ name: 'EPA-ng', version: '0.3.8', citation: 'Barbera et al. 2019, Systematic Biology 68:365' }],
+  queries: job.queries.map(q => ({ label: q.label, verdict: 'unresolved', verdict_reason: 'nearest references disagree',
+    evidence: [{ method: 'placement', result: 'two equally likely branches', explanation_url: '/investigate/explorer/' }],
+    nearest: [{ name: 'Clitocybula oculus', accession: 'MH000001', provenance: 'type_material', counts_as_support: true },
+      { name: "Clitocybula sp. 'IN01'", accession: 'iNat1', provenance: 'sequence_derived', counts_as_support: false }] })),
+});
+
+test('set-up: schema applied, reviewers added', async () => {
+  assert.equal((await as(OWNER, 'POST', 'admin/migrate', {})).status, 200);
+  assert.equal((await as(OWNER, 'POST', 'reviewers', { email: R1, display_name: 'R one', role: 'reviewer' })).status, 201);
+  assert.equal((await as(OWNER, 'POST', 'reviewers', { email: R2, display_name: 'R two', role: 'reviewer' })).status, 201);
+  assert.equal((await as(OWNER, 'POST', 'reviewers', { email: OBS, display_name: 'Obs', role: 'observer' })).status, 201);
+});
+
+test('parseQueries: plain and FASTA, U to T, refuses junk, short and duplicate labels', () => {
+  assert.equal(parseQueries(SEQ).queries[0].label, 'query_1');
+  assert.equal(parseQueries('>a x\n' + SEQ.replace(/T/g, 'U').toLowerCase()).queries[0].sequence, SEQ);
+  assert.ok(parseQueries('>a\nACGTXX' + SEQ).errors[0].includes('not DNA'));
+  assert.ok(parseQueries('>a\nACGT').errors[0].includes('shorter'));
+  assert.ok(parseQueries(`>a\n${SEQ}\n>a\n${SEQ}`).errors[0].includes('twice'));
+});
+
+test('jobs: reviewers submit, observers cannot, people see only their own jobs (owner sees all)', async () => {
+  assert.equal((await as(OBS, 'POST', 'placement/jobs', { genus: 'Clitocybula', sequences_text: fasta(1) })).status, 403);
+  const bad = await as(R1, 'POST', 'placement/jobs', { genus: 'clitocybula', sequences_text: 'hello' });
+  assert.equal(bad.status, 400); assert.ok(bad.body.detail.length >= 2);
+  assert.equal((await as(R1, 'POST', 'placement/jobs', { genus: 'Clitocybula', sequences_text: fasta(1), options: { surprise: true } })).status, 400);
+  const a = await as(R1, 'POST', 'placement/jobs', { genus: 'Clitocybula', title: 'Akron set', sequences_text: fasta(2) });
+  assert.equal(a.status, 201); assert.equal(a.body.queries, 2);
+  const mine = await as(R1, 'GET', 'placement/jobs');
+  assert.equal(mine.body.jobs.length, 1); assert.equal(mine.body.jobs[0].status, 'waiting'); assert.equal(mine.body.jobs[0].submitted_by, undefined);
+  assert.equal((await as(R2, 'GET', 'placement/jobs')).body.jobs.length, 0);
+  assert.equal((await as(R2, 'GET', `placement/jobs/${a.body.id}`)).status, 404);
+  assert.equal((await as(OWNER, 'GET', 'placement/jobs?all=1')).body.jobs[0].submitted_by, R1);
+  const one = await as(R1, 'GET', `placement/jobs/${a.body.id}`);
+  assert.equal(one.body.job.queries[0].label, 'q1'); assert.equal(one.body.result, null);
+});
+
+test('worker endpoints: refuse people, other service tokens, and everything without WORKER_CLIENT_ID', async () => {
+  assert.equal((await req('POST', 'worker/jobs/claim', { token: keys.sign(OWNER), body: {} })).status, 403);
+  assert.equal((await wk('POST', 'jobs/claim', {}, 'someone-else')).status, 403);
+  assert.equal((await req('POST', 'worker/jobs/claim', { body: {} })).status, 401);
+  assert.equal((await req('POST', 'worker/jobs/claim', { token: keys.forge('x'), body: {} })).status, 401);
+  assert.equal((await req('POST', 'worker/jobs/claim', { token: workerToken(), body: {}, e: { ...env, WORKER_CLIENT_ID: '' } })).status, 503);
+  // a service token is not a person: it cannot use the reviewer API
+  assert.equal((await req('GET', 'placement/jobs', { token: workerToken() })).status, 401);
+});
+
+test('paper files: owner uploads with a citation; checked, fingerprinted, listed, downloadable, never duplicated', async () => {
+  const tree = Buffer.from('((A_MH1:0.1,B_MH2:0.2):0.05,(C_MH3:0.1,D:0.3));\n');
+  const meta = { kind: 'tree', genus: 'Clitocybula', filename: 'tree.nwk', citation: 'Na et al. 2024, MycoKeys 105', doi: '10.3897/mycokeys.105.119201' };
+  assert.equal((await upload(R1, tree, meta)).status, 403);
+  const noCite = await upload(OWNER, tree, { ...meta, citation: '' });
+  assert.equal(noCite.status, 400);
+  const tampered = await upload(OWNER, tree, { ...meta, sha256: '0'.repeat(64) });
+  assert.equal(tampered.status, 400);
+  assert.equal((await req('PUT', 'sources', { token: keys.sign(OWNER), raw: tree, contentType: 'text/plain' })).status, 415);
+  assert.equal((await upload(OWNER, tree, meta, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await upload(OWNER, tree, meta, { e: { ...env, FILES: undefined } })).status, 503);
+  const ok = await upload(OWNER, tree, meta);
+  assert.equal(ok.status, 201, ok.text); assert.equal(ok.body.summary.tips, 4); assert.equal(ok.body.summary.has_branch_lengths, true);
+  assert.equal((await upload(OWNER, tree, meta)).status, 409);
+  const list = await as(R1, 'GET', 'sources');
+  assert.equal(list.body.files.length, 1); assert.equal(list.body.files[0].citation, meta.citation);
+  const dl = await as(R1, 'GET', `sources/${ok.body.id}/file`);
+  assert.equal(dl.status, 200); assert.equal(Buffer.from(dl.buf).toString(), tree.toString());
+  const audit = (await as(OWNER, 'GET', 'audit')).body.events.map(e => e.action);
+  assert.ok(audit.includes('add paper file') && audit.includes('download paper file'));
+  // the database refuses edits
+  assert.throws(() => db.db.exec("UPDATE source_files SET citation = 'x'"));
+  assert.throws(() => db.db.exec('DELETE FROM source_files'));
+});
+
+test('a job runs end to end: claim, files for its genus, running, result with evidence; ended jobs stay ended', async () => {
+  const c = await wk('POST', 'jobs/claim', { engine: 'mycoview-placement 0.4.0' });
+  assert.equal(c.status, 200); assert.equal(c.body.job.genus, 'Clitocybula'); assert.equal(c.body.sources.length, 1);
+  assert.equal((await wk('POST', 'jobs/claim', {})).status, 204);                     // nothing else waiting
+  const src = await wk('GET', `sources/${c.body.sources[0].id}/file`);
+  assert.equal(src.status, 200); assert.equal(src.headers.get('x-sha256'), c.body.sources[0].sha256);
+  assert.equal((await wk('POST', `jobs/${c.body.id}/running`, { note: 'placing' })).status, 200);
+  assert.equal((await as(R1, 'GET', `placement/jobs/${c.body.id}`)).body.status, 'running');
+
+  // results that hide evidence, provenance or credits are refused
+  const job = c.body.job;
+  const noEvidence = goodResult(job); noEvidence.queries[0].evidence = [];
+  assert.equal((await wk('POST', `jobs/${c.body.id}/result`, noEvidence)).status, 400);
+  const derivedSupport = goodResult(job); derivedSupport.queries[0].nearest[1].counts_as_support = true;
+  const r1 = await wk('POST', `jobs/${c.body.id}/result`, derivedSupport);
+  assert.equal(r1.status, 400); assert.ok(r1.body.detail.some(x => x.includes('cannot count as support')));
+  const noCredit = goodResult(job); noCredit.methods = [];
+  assert.equal((await wk('POST', `jobs/${c.body.id}/result`, noCredit)).status, 400);
+  const missing = goodResult(job); missing.queries.pop();
+  assert.equal((await wk('POST', `jobs/${c.body.id}/result`, missing)).status, 400);
+
+  const ok = await wk('POST', `jobs/${c.body.id}/result`, goodResult(job));
+  assert.equal(ok.status, 201, ok.text);
+  const seen = await as(R1, 'GET', `placement/jobs/${c.body.id}`);
+  assert.equal(seen.body.status, 'done'); assert.equal(seen.body.result.queries[0].verdict, 'unresolved'); assert.equal(seen.body.result.sha256, ok.body.sha256);
+  assert.equal((await wk('POST', `jobs/${c.body.id}/result`, goodResult(job))).status, 409);
+  assert.equal((await as(R1, 'POST', `placement/jobs/${c.body.id}/cancel`, {})).status, 409);
+  assert.throws(() => db.db.exec(`INSERT INTO placement_job_events (job_id, status, actor, at) VALUES (${c.body.id}, 'running', 'x', 'now')`));
+});
+
+test('cancel and failure: a cancelled job is never handed out; a failure needs a reason', async () => {
+  const a = await as(R1, 'POST', 'placement/jobs', { genus: 'Clitocybula', sequences_text: fasta(1) });
+  assert.equal((await as(R2, 'POST', `placement/jobs/${a.body.id}/cancel`, {})).status, 404);
+  assert.equal((await as(R1, 'POST', `placement/jobs/${a.body.id}/cancel`, {})).status, 200);
+  assert.equal((await wk('POST', 'jobs/claim', {})).status, 204);
+  const b = await as(R2, 'POST', 'placement/jobs', { genus: 'Clitocybula', sequences_text: fasta(1) });
+  const c = await wk('POST', 'jobs/claim', {}); assert.equal(c.body.id, b.body.id);
+  assert.equal((await wk('POST', `jobs/${c.body.id}/failed`, {})).status, 400);
+  assert.equal((await wk('POST', `jobs/${c.body.id}/failed`, { reason: 'IQ-TREE ran out of memory' })).status, 200);
+  assert.equal((await as(R2, 'GET', `placement/jobs/${c.body.id}`)).body.status, 'failed');
+});
+
+test('withdrawn paper files are no longer handed to the engine', async () => {
+  const id = (await as(OWNER, 'GET', 'sources')).body.files[0].id;
+  assert.equal((await as(R1, 'POST', `sources/${id}/withdraw`, { reason: 'x' })).status, 403);
+  assert.equal((await as(OWNER, 'POST', `sources/${id}/withdraw`, {})).status, 400);
+  assert.equal((await as(OWNER, 'POST', `sources/${id}/withdraw`, { reason: 'tips mislabelled in the supplement' })).status, 200);
+  await as(R1, 'POST', 'placement/jobs', { genus: 'Clitocybula', sequences_text: fasta(1) });
+  assert.equal((await wk('POST', 'jobs/claim', {})).body.sources.length, 0);
+  assert.equal((await as(R1, 'GET', 'sources')).body.files[0].withdrawn_reason, 'tips mislabelled in the supplement');
+});
+
+test('inspectSource: alignment, unaligned FASTA, NEXUS tree, specimen table', () => {
+  const enc = s => new TextEncoder().encode(s);
+  assert.equal(inspectSource('alignment', enc('>a\nAC-T\n>b\nACGT\n')).summary.aligned, true);
+  assert.ok(inspectSource('alignment', enc('>a\nACT\n>b\nACGT\n')).warnings[0].includes('not an alignment'));
+  assert.equal(inspectSource('tree', enc('#NEXUS\nbegin trees;\n tree t1 = [&R] ((a,b),c);\nend;')).summary.tips, 3);
+  assert.ok(inspectSource('tree', enc('hello')).warnings.length);
+  const t = inspectSource('specimen_table', enc('Species\tVoucher\tGenBank ITS\nC. oculus\tTENN 1\tMH1\n'));
+  assert.equal(t.summary.rows, 1); assert.equal(t.warnings.length, 0);
+  assert.equal(validateResult({}, null).length > 0, true);
+});
