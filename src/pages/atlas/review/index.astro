@@ -1,0 +1,198 @@
+---
+// Atlas Phase 1 review packet for Reviewer 1 and Reviewer 2 (8 Dec 2026). Unlisted: not in the navigation,
+// the sitemap or search engines; shared by link. Written for readers who are not academic mycologists and do
+// not read code. Answers come back on the printable answer sheet at the end (no form, no sign-in).
+import Base from '../../../layouts/Base.astro';
+import { contactEmail } from '../../../data/site';
+
+const glossary = [
+  ['DNA barcode', 'A short stretch of DNA read from a specimen and compared with readings from other specimens.'],
+  ['ITS', 'The stretch of DNA most often used as a barcode for fungi. It is useful, but in some groups two different species have the same ITS, and in others one species has several quite different ITS readings.'],
+  ['Specimen', 'One collection, usually one dried mushroom kept in a herbarium or a personal collection.'],
+  ['Haplotype', 'One exact ITS reading. If ten specimens all have exactly the same reading, they share one haplotype.'],
+  ['Name or label', 'The species name attached to a specimen. A name is only as good as the evidence used to give it.'],
+  ['Type specimen', 'The one specimen a species name is officially tied to. It fixes which species the name belongs to, but it is not necessarily typical of that species.'],
+  ['Difference', 'One place in the reading where two specimens differ. Distances are given as the share of places that differ: 0.0068 means about 7 differences per 1,000 places, roughly 3 differences across a typical ITS reading.'],
+  ['Barcode gap', 'When specimens of the same species are always more alike than specimens of different species. If there is a gap, ITS can tell those species apart. If not, it cannot.'],
+  ['Cutoff', 'A difference level used as a rule of thumb: “closer than this, probably the same species; further, probably different”. Cutoffs are tempting but unreliable, which is why this project treats them with suspicion.'],
+];
+
+const questions = [
+  ['Was it right to remove the comparator’s single Strong/Moderate/Weak rating and show the eight checks separately?', 'Yes: the single rating did not match how often results were right, and it hid which concern mattered.'],
+  ['Is the new opening of the genus overview (specific findings first, then counts, no verdict on the whole genus) clearer and fairer than before?', 'Yes.'],
+  ['Does “Groups with a known species (exploratory)” make clear to an ordinary member that the placement tool’s answer is not a final identification?', 'Yes, with the explanation shown beside it.'],
+  ['From Test 1, do you accept that our results matched the published study, and that the four things we noticed are fairly described?', 'Yes.'],
+  ['Is it fair to grade the P. tiliacea group names as c, so that ITS agreeing with them counts as “agreement with earlier names, not proof”?', 'Yes: the authors used ITS to name doubtful specimens in that group.'],
+  ['When the Atlas shows a cutoff, should it always show all three ways of counting side by side (each haplotype pair, each specimen pair, each species pair), leading with the published way?', 'Yes: they give 0.0068, 0.0045 and 0.0114 on the same data, and none is the single right answer.'],
+  ['For the Hebeloma shared barcode, should a tool report “shared barcode: either ITS does not separate these species, or this one reading is mislabelled”, and not choose between them?', 'Yes.'],
+  ['Of the six “not done yet” behaviours in Test 3, is “offer out of reference instead of the nearest name” the one to build first?', 'Yes: it is the one most likely to stop members attaching a wrong name to a new find.'],
+];
+const choices = ['Agree', 'Disagree', 'Unsure', 'Beyond me'];
+---
+<Base title="Atlas review packet" description="Review packet for the first phase of the Atlas of Fungal Barcode Performance, for Reviewer 1 and Reviewer 2." tier="lab" noindex>
+<div class="station-page">
+<section class="station-hero station-hero-solo"><div class="station-hero-copy">
+  <h1>Atlas Phase 1, <em>review packet.</em></h1>
+  <p class="lead">For Reviewer 1 and Reviewer 2. Please read this page and fill in the answer sheet at the end. It should take about an hour, and you do not need to read code, open data files or know the scientific literature.</p>
+  <p class="station-hero-note">Written 8 December 2026. This page is not listed on the site; it is shared by link.</p>
+</div></section>
+
+<article class="mv-legal atlas-review">
+  <section>
+    <h2>What we are asking you to do</h2>
+    <ul>
+      <li><strong>Each question has a recommendation.</strong> Mark whether you agree, disagree or are unsure, and add a comment if you like.</li>
+      <li><strong>“Beyond me” is a good answer.</strong> Choose it whenever a question needs expertise you do not have. That tells us where to find a specialist.</li>
+      <li><strong>Disagreement is useful.</strong> If you and the other reviewer disagree, nothing is decided until the three of us talk it over.</li>
+      <li><strong>Work on your own.</strong> Please do not compare answers with the other reviewer until you have both sent yours.</li>
+    </ul>
+    <p>You are Reviewer 1 or Reviewer 2; Geeky will tell you which. Nothing on this page changes the website: your answers decide what happens next.</p>
+  </section>
+
+  <section>
+    <h2>A few words explained</h2>
+    <p>These words come up throughout, always in these senses.</p>
+    <div class="atlas-table"><table>
+      <thead><tr><th>Word</th><th>What it means here</th></tr></thead>
+      <tbody>{glossary.map(([w, d]) => <tr><th scope="row">{w}</th><td>{d}</td></tr>)}</tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>What changed on mycoview.com</h2>
+    <p>Four changes went live on 8 December 2026. Each one makes the tools say less than before, where saying more was not justified.</p>
+    <ol>
+      <li><strong>The ITS Bin Comparator no longer gives one overall rating.</strong> It used to rate each result Strong, Moderate or Weak. A test in early December found that the rating did not match how often the results were right: results rated Strong were no more reliable than those rated Moderate. The tool now lists eight separate checks, such as “how many specimens per group” and “does the result change if one specimen is left out”. Each check says whether it found a minor or serious concern, and what would help.</li>
+      <li><strong>The genus overview no longer opens with a verdict on the whole genus.</strong> It used to say things like “ITS often does not separate species in <em>Psilocybe</em>”. That kind of sentence can hide a small group where ITS fails completely, or the opposite. It now leads with specific findings: which differently named species have identical ITS, and which groups hold several names. Then it gives the counts behind any summary.</li>
+      <li><strong>The placement tool’s answers are now labelled “exploratory”.</strong> It used to say “Matches a known species” or “Possibly new”. It now says, for example, “Groups with a known species (exploratory)”, and explains that its grouping methods can split one species into several as easily as they find real species.</li>
+      <li><strong>Downloads now say where each name came from.</strong> Every sequence in a download is marked with the source of its name. It is also marked with whether anyone knows if ITS itself was used to give that name. The comparator cannot tell, and the download says so.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Test 1: repeating a published study (<em>Parmelina</em>)</h2>
+    <p>We repeated a 2026 study’s calculations from its own published data and got every one of its numbers exactly. Along the way we found four things a reader of the paper would not see.</p>
+    <p><strong>The study.</strong> Del-Prado and colleagues (2026, <em>Journal of Fungi</em>) asked how well ITS tells apart the species of <em>Parmelina</em>, a genus of leafy lichens. They used 749 ITS readings, which come down to 94 different haplotypes. Their answer: ITS separates the older species well, but fails within one group of four closely related species, the <em>P. tiliacea</em> group. They also searched for the cutoff that would misclassify the fewest pairs of haplotypes.</p>
+    <p><strong>What we did.</strong> We took their published data and their own method, and recalculated everything independently. All of their numbers came out the same: the best cutoff (0.0068), the number of misclassified pairs there (229), the same with a finer grouping (173), and the result with the <em>P. tiliacea</em> group left out (no misclassified pairs from 0.0138).</p>
+    <p><strong>What we noticed.</strong></p>
+    <ol>
+      <li><strong>The table the authors posted online is not the one behind their numbers.</strong> They posted distances made by a second, simpler method. Those give 248 and 192 misclassified pairs, not 229 and 173. We only matched the paper by redoing the calculation their main method describes. This is a reminder to check that posted data really produce the published result.</li>
+      <li><strong>“No mistakes outside the difficult group” depends on how one species is split.</strong> <em>P. atricha</em> has two clearly different ITS forms. If they are counted as one species, as the names say, 8 pairs are still misclassified. The perfect result needs the two forms counted separately.</li>
+      <li><strong>The best cutoff is a range, not a number.</strong> With the difficult group left out, every cutoff from 0.0138 to 0.0161 does equally well. The paper reports only the lowest value. Quoting one number suggests more precision than the data hold.</li>
+      <li><strong>The best cutoff depends on what you count.</strong> The paper counts each pair of different haplotypes once, whether a haplotype was found in one specimen or 126. Count each pair of specimens instead, and the best cutoff moves from 0.0068 to 0.0045. Count each pair of species equally, and it moves to 0.0114. None of these is wrong: they answer different questions. That is why the Atlas will never show a cutoff without saying how it was worked out.</li>
+    </ol>
+    <p><strong>One limit of this test.</strong> In the <em>P. tiliacea</em> group, the authors used ITS itself to decide the names of specimens that looked ambiguous. So when ITS “agrees” with those names, part of the agreement is built in. This test shows our calculations are right; it cannot show that ITS identifies those species.</p>
+  </section>
+
+  <section>
+    <h2>Test 2: a genus where ITS is known to struggle (<em>Hebeloma</em>)</h2>
+    <p>We built a second test set from a 2015 study of <em>Hebeloma</em>, because it contains the hard situations the first study lacks. We checked every name in it against the study itself and found no conflicts.</p>
+    <p><strong>The study.</strong> Eberhardt, Beker and Vesterholt (2015, <em>Persoonia</em>) sorted out a group of European <em>Hebeloma</em> species using four stretches of DNA, not just ITS, together with the mushrooms’ features. Their species names therefore rest on more than ITS alone, though ITS was one of the four. The test set holds 255 ITS readings from 15 species.</p>
+    <p><strong>What it lets us test.</strong></p>
+    <ul>
+      <li><strong>Two species with the same barcode.</strong> One <em>H. eburneum</em> reading is identical, over its whole length, to six <em>H. alpinum</em> readings. A tool must report this as a shared barcode. It must not suggest merging the species, because two explanations remain open: ITS may simply not separate them, or that one reading may be mislabelled. All six matches involve the same <em>H. eburneum</em> reading, which keeps the second explanation alive.</li>
+      <li><strong>Several ITS copies inside one mushroom.</strong> For 30 collections the authors read two different ITS copies from the same specimen. A tool must count these as one specimen with two readings, never as two collections.</li>
+      <li><strong>Type specimens with poor readings.</strong> Two type specimens have only short readings. A tool must flag that, not treat them as perfect references.</li>
+      <li><strong>A species known from one specimen.</strong> <em>H. perexiguum</em> has only its type. A tool must say its variation is unknown, never that it has none.</li>
+    </ul>
+    <p><strong>Checking the names.</strong> Each GenBank record carries the authors’ collection number. We looked up every number in the study’s own lists of examined collections:</p>
+    <div class="atlas-table"><table>
+      <thead><tr><th>Result</th><th class="num">Records</th></tr></thead>
+      <tbody>
+        <tr><td>Listed under the same species as in our test set</td><td class="num">226</td></tr>
+        <tr><td>Listed under the same species, and also mentioned in another species’ discussion</td><td class="num">4</td></tr>
+        <tr><td>Not found in the lists (4 of these are the comparison species from outside the group)</td><td class="num">9</td></tr>
+        <tr><td>No collection number in GenBank</td><td class="num">16</td></tr>
+        <tr><td>Listed under a different species</td><td class="num">0</td></tr>
+      </tbody>
+    </table></div>
+    <p>This was an automated text match, not a reading of each entry, so the 29 records it could not confirm are marked for a person to check.</p>
+  </section>
+
+  <section>
+    <h2>Test 3: made-up cases</h2>
+    <p>Some important situations have no good real example, so we invented seven small, clean ones. They test whether the tools behave sensibly; they say nothing about real fungi. Six behaviours that no tool has yet are recorded as a to-do list for the next phase.</p>
+    <div class="atlas-table"><table>
+      <thead><tr><th>Situation</th><th>What the tools do now</th><th>Not done yet</th></tr></thead>
+      <tbody>
+        <tr><td>A genuine type specimen whose ITS form is uncommon: only 1 of 9 specimens of its species shares it</td><td>The comparator still separates the species correctly</td><td>Say that the type’s form is uncommon; never name an unknown by which type it is closest to</td></tr>
+        <tr><td>A close sister species that nobody has sequenced</td><td>The genus overview shows the close relative when it is in the data</td><td>Warn when a known close relative is missing, because the gap then looks wider than it is</td></tr>
+        <tr><td>One mushroom with two ITS copies, plus a combined reading that blurs them together</td><td>The difference between the copies is visible if blurred letters are counted strictly</td><td>Keep all three readings tied to one specimen; warn that a combined reading can hide variation</td></tr>
+        <tr><td>Two equally good cutoff ranges with worse values between</td><td>Both ranges are reported</td><td>(done)</td></tr>
+        <tr><td>The same data, with names given with and without ITS</td><td>Only names given without ITS may be described as independent confirmation</td><td>(done)</td></tr>
+        <tr><td>Identical ITS plus a claim that the two groups can interbreed</td><td>The comparator says “does not separate” and never suggests merging, “same species” or hybrids</td><td>(done)</td></tr>
+        <tr><td>An unknown that is far from everything in the reference set</td><td>The record format has an “out of reference” answer</td><td>Offer “out of reference” in the tools instead of the nearest name</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>How much do the names depend on ITS?</h2>
+    <p>If ITS helped decide a species name, then ITS “agreeing” with that name proves little: the agreement was partly built in. So every name now gets one of four grades, and the words a tool may use depend on the grade.</p>
+    <div class="atlas-table"><table>
+      <thead><tr><th>Grade</th><th>How the name was decided</th><th>What a tool may say when ITS agrees with it</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">a</th><td>Without ITS: by the mushroom’s features, chemistry, habitat or other DNA unrelated to ITS</td><td>Independent confirmation</td></tr>
+        <tr><th scope="row">b</th><td>With several kinds of evidence, ITS among them</td><td>Partly independent support</td></tr>
+        <tr><th scope="row">c</th><td>Mostly by other evidence, but ITS settled some doubtful specimens</td><td>Agreement with earlier names, not proof</td></tr>
+        <tr><th scope="row">d</th><td>By ITS alone</td><td>Agreement with earlier names, not proof</td></tr>
+      </tbody>
+    </table></div>
+    <p>If nobody knows how a name was decided, it is treated like grade d. In the two tests above, the <em>Hebeloma</em> names are grade b. The <em>Parmelina</em> names are grade b, except the <em>P. tiliacea</em> group, which is grade c, and one unnamed specimen set apart by ITS alone, which is grade d. The ITS Bin Comparator works with names as they were filed, so it marks every name as “not known”.</p>
+    <p>The stretch of DNA next to ITS, called LSU, is inherited together with it. Evidence from LSU therefore counts as ITS evidence for this purpose.</p>
+  </section>
+
+  <section>
+    <h2>What happens after your review</h2>
+    <ol>
+      <li><strong>Where you both agree with a recommendation,</strong> it stands and the next phase builds on it.</li>
+      <li><strong>Where you disagree with each other, or both disagree with us,</strong> nothing is decided. Geeky talks it over with you both, and the project’s design document records what was decided and why, under Reviewer 1 and Reviewer 2.</li>
+      <li><strong>Where either of you chose “Beyond me”,</strong> Geeky will look for a specialist to answer that question.</li>
+      <li><strong>Anything you found confusing</strong> gets rewritten before the tools show it to anyone else.</li>
+    </ol>
+    <p>The next phase looks at how ITS performs in smaller groups, such as one section or one complex of close species, rather than a whole genus. It will also add the “not done yet” behaviours from Test 3. Nothing will be published as part of the Atlas until people with specialist knowledge of fungal classification have reviewed it as well.</p>
+    <p>Thank you for doing this. A careful “I’m not sure” helps this project more than a confident answer that is not.</p>
+  </section>
+
+  <section class="atlas-sheet" id="answer-sheet">
+    <h2>Answer sheet</h2>
+    <p class="no-print"><button type="button" class="atlas-print" onclick="window.print()">Print the answer sheet</button> or write your answers in an email to <a href={`mailto:${contactEmail}?subject=Atlas%20review%20answers`}>{contactEmail}</a>, giving the question number and your choice for each.</p>
+    <p class="atlas-sheet-who">Reviewer: <span class="atlas-box"></span> 1 &nbsp; <span class="atlas-box"></span> 2 &nbsp;&nbsp; Date: ____________</p>
+    <ol class="atlas-questions">
+      {questions.map(([q, rec]) => (
+        <li>
+          <p class="atlas-q">{q}</p>
+          <p class="atlas-rec">Our recommendation: {rec}</p>
+          <p class="atlas-choices">{choices.map(c => <span><span class="atlas-box"></span> {c}</span>)}</p>
+          <p class="atlas-lines">Comments: ______________________________________________</p>
+        </li>
+      ))}
+    </ol>
+    <p><strong>Anything else?</strong> Anything confusing, or any risk we have missed:</p>
+    <p class="atlas-lines">________________________________________________________</p>
+    <p class="atlas-lines">________________________________________________________</p>
+  </section>
+</article>
+</div>
+<style>
+  .atlas-review .atlas-table { overflow-x: auto; margin: 0.75rem 0 1rem; }
+  .atlas-review table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  .atlas-review th, .atlas-review td { border-bottom: 1px solid var(--ds-line, #d8d2c4); padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
+  .atlas-review thead th { font-weight: 600; }
+  .atlas-review .num { text-align: right; white-space: nowrap; }
+  .atlas-review section { margin-bottom: 2rem; }
+  .atlas-sheet { border: 1px solid var(--ds-line, #d8d2c4); border-radius: 6px; padding: 1rem 1.25rem; }
+  .atlas-questions { padding-left: 1.25rem; }
+  .atlas-questions li { margin-bottom: 1.1rem; break-inside: avoid; }
+  .atlas-q { font-weight: 600; margin-bottom: 0.2rem; }
+  .atlas-rec { font-style: italic; margin: 0 0 0.35rem; }
+  .atlas-choices { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 0 0 0.35rem; }
+  .atlas-box { display: inline-block; width: 0.9em; height: 0.9em; border: 1.5px solid currentColor; vertical-align: -0.1em; margin-right: 0.2em; }
+  .atlas-lines { letter-spacing: 0.02em; }
+  .atlas-print { font: inherit; padding: 0.4rem 0.9rem; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+  @media print {
+    :global(header), :global(footer), :global(.skip), .no-print { display: none !important; }
+    .atlas-sheet { border: 0; padding: 0; break-before: page; }
+  }
+</style>
+</Base>
