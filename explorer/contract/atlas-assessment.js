@@ -15,7 +15,9 @@ export const DISTANCE_MODELS = ['p', 'K2P', 'TN93+G', 'GTR+G', 'other'];
 export const WEIGHTINGS = ['sequence', 'specimen', 'haplotype', 'species-balanced'];
 export const STATUSES = ['exploratory', 'reviewed'];
 // Outcomes a scope can have. "unresolved" and "insufficient data" are results, not failures (principle 8).
-export const OUTCOMES = ['labels separate', 'labels overlap', 'shared barcode', 'unresolved', 'insufficient data', 'conflicting evidence', 'not assessed'];
+export const OUTCOMES = ['labels separate', 'labels overlap', 'shared barcode', 'unresolved', 'insufficient data', 'conflicting evidence', 'out of reference', 'not assessed'];
+// How a type anchors its name, reported apart from how representative its sequence is (brief principle 3).
+export const TYPE_ANCHORING = ['authenticated', 'claimed in the record only', 'uncertain', 'no type sequence'];
 
 // Phrases that claim more than sequence data can show (brief section 9). Checked in every free-text field.
 export const FORBIDDEN_PHRASES = [/\bconfirmed species\b/i, /\bnew species\b/i, /\bsame species\b/i, /\bhybrid confirmed\b/i, /\b100\s*%\s*reliable\b/i, /\bproves?\b/i];
@@ -80,13 +82,31 @@ export function validateAssessment(a) {
   if (!OUTCOMES.includes(r.outcome)) e.push(`results.outcome must be one of: ${OUTCOMES.join('; ')}`);
   if (!nonNegInt(r.pairs_within) || !nonNegInt(r.pairs_between)) e.push('results.pairs_within and results.pairs_between (denominators) are required');
   if (!Array.isArray(r.unestimable_labels)) e.push('results.unestimable_labels must list single-specimen labels (empty if none)');
-  // Thresholds are descriptive (brief 5.3): only as an interval of tied optima, with both error directions.
+  // Thresholds are descriptive (brief 5.3): every tied optimum, as one or more separate ranges, with both error directions.
   if (r.threshold !== undefined) {
-    const th = r.threshold;
-    if (!th || !Number.isFinite(th.low) || !Number.isFinite(th.high) || th.low > th.high) e.push('results.threshold needs low and high (the whole interval of tied optima)');
-    if (!th || !nonNegInt(th.between_at_or_below) || !nonNegInt(th.within_above)) e.push('results.threshold needs both error counts: between_at_or_below and within_above');
-    if (!th || !['<=', '<'].includes(th.equality_rule)) e.push('results.threshold.equality_rule must be "<=" or "<" (how a pair exactly at the threshold is counted)');
-    if (!th || th.descriptive !== true) e.push('results.threshold.descriptive must be true: a threshold here is never a recommendation');
+    const th = r.threshold || {};
+    if (!Number.isFinite(th.low) || !Number.isFinite(th.high) || th.low > th.high) e.push('results.threshold needs low and high (the lowest and highest tied optimum)');
+    const iv = th.intervals;
+    if (!Array.isArray(iv) || !iv.length || !iv.every(x => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[0] <= x[1]))
+      e.push('results.threshold.intervals must list every range of tied optima as [low, high] pairs; one pair when they are contiguous');
+    else {
+      for (let i = 1; i < iv.length; i++) if (!(iv[i][0] > iv[i - 1][1])) e.push('results.threshold.intervals must be in order and must not overlap or touch (touching ranges are one range)');
+      if (iv[0][0] !== th.low || iv[iv.length - 1][1] !== th.high) e.push('results.threshold.low and high must be the first and last ends of results.threshold.intervals');
+      if (iv.length > 1 && !(Number.isFinite(th.step) && th.step > 0)) e.push('results.threshold.step (the grid step) is required when the optima fall in separate ranges, to show they are not adjacent');
+      if (Number.isFinite(th.step)) for (let i = 1; i < iv.length; i++) if (iv[i][0] - iv[i - 1][1] <= th.step * 1.0000001) e.push('results.threshold.intervals: ranges one grid step apart are one range');
+    }
+    if (!nonNegInt(th.between_at_or_below) || !nonNegInt(th.within_above)) e.push('results.threshold needs both error counts: between_at_or_below and within_above');
+    if (!['<=', '<'].includes(th.equality_rule)) e.push('results.threshold.equality_rule must be "<=" or "<" (how a pair exactly at the threshold is counted)');
+    if (th.descriptive !== true) e.push('results.threshold.descriptive must be true: a threshold here is never a recommendation');
+  }
+  // Types: anchoring and representativeness are separate findings; no combined score (brief principle 3).
+  if (r.types !== undefined) {
+    const ty = r.types || {};
+    if (!TYPE_ANCHORING.includes(ty.anchoring)) e.push(`results.types.anchoring must be one of: ${TYPE_ANCHORING.join('; ')}`);
+    const rep = ty.representativeness;
+    if (!(rep === 'not assessed' || (rep && Array.isArray(rep.sample_frequency) && rep.sample_frequency.length === 2 && nonNegInt(rep.sample_frequency[0]) && nonNegInt(rep.sample_frequency[1]) && rep.sample_frequency[0] <= rep.sample_frequency[1] && rep.sample_frequency[1] > 0)))
+      e.push('results.types.representativeness must be "not assessed" or { sample_frequency: [specimens with the type variant, specimens sampled] }');
+    if (Object.keys(ty).some(k => /score|rating|quality_index/i.test(k))) e.push('results.types must not combine anchoring and representativeness into a score');
   }
   if (!Array.isArray(a.unknowns)) e.push('unknowns must be a list (what this assessment could not establish)');
   if (!Array.isArray(a.limitations) || !a.limitations.length) e.push('limitations must list at least one limitation');

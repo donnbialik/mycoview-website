@@ -50,7 +50,7 @@
     "pairs_between": 3766,
     "unestimable_labels": ["Parmelina sp."],
     "agreement_wording": "retrospective concordance",
-    "threshold": {"low": 0.0068, "high": 0.0068, "between_at_or_below": 68, "within_above": 161, "equality_rule": "<=", "descriptive": true}
+    "threshold": {"low": 0.0068, "high": 0.0068, "intervals": [[0.0068, 0.0068]], "step": 0.0001, "between_at_or_below": 68, "within_above": 161, "equality_rule": "<=", "descriptive": true}
   },
   "unknowns": [
     "Whether specimens recorded as one haplotype are independent collections or repeated genets",
