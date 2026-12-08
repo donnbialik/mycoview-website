@@ -11,12 +11,14 @@ import shareImageSource from '../assets/featured-orange-mushrooms.png';
 
 /** tier: which design tier the page belongs to. 'field' and 'lab' pages show the Field / Lab switch. */
 /** kind: what the page is, for structured data (home, about, article or a plain page). */
-interface Props { title?: string; description?: string; tier?: 'field' | 'lab'; kind?: PageKind; }
+/** noindex: keep the page out of search engines and the sitemap (unlisted pages shared by link). */
+interface Props { title?: string; description?: string; tier?: 'field' | 'lab'; kind?: PageKind; noindex?: boolean; }
 const {
   title = 'MycoView',
   description = 'Explore the fungal world through field discoveries, practical science, open research tools, and people worth meeting.',
   tier,
   kind,
+  noindex = false,
 } = Astro.props;
 const tierLinks = [['field', 'Field: better collections', '/investigate/field/'], ['lab', 'Lab: taxonomy and research', '/investigate/#workbench']];
 
@@ -31,7 +33,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 // Preview image used when a page is shared on Facebook, iNaturalist forums, Discord, etc.
 const shareImage = await getImage({ src: shareImageSource, width: 1200, height: 630, fit: 'cover', format: 'jpg', quality: 80 });
 const shareImageUrl = new URL(shareImage.src, Astro.site);
-const isPrivate = Astro.url.pathname.startsWith('/admin/') || Astro.url.pathname.startsWith('/explorer/') || Astro.url.pathname.startsWith('/404');
+const isPrivate = noindex || Astro.url.pathname.startsWith('/admin/') || Astro.url.pathname.startsWith('/explorer/') || Astro.url.pathname.startsWith('/404');
 const pageDates = isPrivate ? {} : pageDatesFor(Astro.url.pathname);
 const jsonLd = isPrivate ? '' : pageJsonLd({ path: Astro.url.pathname, title, description, kind: kind ?? (Astro.url.pathname === '/' ? 'home' : 'page'), image: shareImageUrl.href });
 import NewsletterForm from '../components/NewsletterForm.astro';
@@ -45,6 +47,7 @@ import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoview
   <title>{pageTitle}</title>
   <meta name="description" content={description} />
   <link rel="canonical" href={canonical} />
+  {noindex && <meta name="robots" content="noindex, nofollow" />}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   {tier === 'lab' && <script is:inline>try{var t=localStorage.getItem('mv.labTheme');if(t==='night'||t==='day')document.documentElement.dataset.theme=t;}catch(e){}</script>}
 
