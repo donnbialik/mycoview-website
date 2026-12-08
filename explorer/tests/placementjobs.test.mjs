@@ -86,7 +86,7 @@ test('worker endpoints: refuse people, other service tokens, and everything with
 
 test('paper files: owner uploads with a citation; checked, fingerprinted, listed, downloadable, never duplicated', async () => {
   const tree = Buffer.from('((A_MH1:0.1,B_MH2:0.2):0.05,(C_MH3:0.1,D:0.3));\n');
-  const meta = { kind: 'tree', genus: 'Clitocybula', filename: 'tree.nwk', citation: 'Na et al. 2024, MycoKeys 105', doi: '10.3897/mycokeys.105.119201' };
+  const meta = { kind: 'tree', genus: 'Clitocybula', filename: 'tree.nwk', citation: 'Na et al. 2024, MycoKeys 105', doi: '10.3897/mycokeys.105.118826' };
   assert.equal((await upload(R1, tree, meta)).status, 403);
   const noCite = await upload(OWNER, tree, { ...meta, citation: '' });
   assert.equal(noCite.status, 400);
@@ -170,4 +170,10 @@ test('inspectSource: alignment, unaligned FASTA, NEXUS tree, specimen table', ()
   const t = inspectSource('specimen_table', enc('Species\tVoucher\tGenBank ITS\nC. oculus\tTENN 1\tMH1\n'));
   assert.equal(t.summary.rows, 1); assert.equal(t.warnings.length, 0);
   assert.equal(validateResult({}, null).length > 0, true);
+});
+
+test('inspectSource: support values on internal nodes are not counted as tips', () => {
+  const enc = s => new TextEncoder().encode(s);
+  const s = inspectSource('tree', enc("((A|MH1:0.1,'B c':0.2)95.2/100:0.05,(C:0.1,D:0.3)88/97:0.2);")).summary;
+  assert.equal(s.tips, 4);
 });
