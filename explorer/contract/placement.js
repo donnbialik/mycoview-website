@@ -20,11 +20,13 @@ export const SOURCE_KINDS = {
 };
 export const MAX_SOURCE_BYTES = 50 * 1024 * 1024;
 
-// Verdicts the spec allows, in plain words for the page.
+// Verdicts the spec allows, in plain words for the page. They are exploratory readings, not species delimitation
+// (Atlas decision of 7 Dec 2026, docs/atlas/DESIGN.md): ASAP and mPTP propose groupings that can split populations as
+// readily as species, and species that share ITS are lumped. The codes are unchanged; only the words shown change.
 export const VERDICTS = {
-  matches_known: 'Matches a known species',
-  merge_with_provisional: 'Same as another provisional',
-  new_candidate: 'Possibly new',
+  matches_known: 'Groups with a known species (exploratory)',
+  merge_with_provisional: 'Groups with another provisional (exploratory)',
+  new_candidate: 'Stands apart from documented species (exploratory)',
   unresolved: 'Cannot tell yet',
 };
 
