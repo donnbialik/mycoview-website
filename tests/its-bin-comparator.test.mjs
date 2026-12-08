@@ -199,31 +199,36 @@ test('genus standard is shown for context but never sets the verdict cutoff (202
     assert.notEqual(P.t.rec.cls, 'distinct', P.t.rec.evidence.join(' | '));
   });
 });
-test('an Ambiguous verdict is not given a support level', async () => {
+test('an Ambiguous verdict is not checked: one "no call made" note, no overall level', async () => {
   await pageWithCal(stdCase(), { setMinFixed: 2 }, calFixture(0.25), async P => {
     assert.equal(P.t.rec.cls, 'ambiguous');
-    assert.equal(P.t.trust.level, 'Not assessable');
+    assert.equal(P.t.trust.level, undefined);
+    assert.equal(JSON.stringify(P.t.trust.checks.map(c => c.id)), "[10]");
   });
 });
 
-// ---------- evidence support rating (audit fix 5) ----------
-test('evidence support: a single-sequence group is Weak, with the reasons and next steps named', async () => {
+// ---------- checks on the evidence (audit fix 5; overall level retired 2026-12-07) ----------
+test('checks: a single-sequence group is a serious concern, with the reasons and next steps named; no overall level', async () => {
   // 2026-12-04: the earlier fixture now gives an Ambiguous verdict, which is not rated; this one gives a call (one group of one sequence).
   const F1 = FX.fixtures, one = { A: 'A', B: 'B', seqs: [{ label: 'a1', group: 'A', raw: F1.base }, { label: 'a2', group: 'A', raw: F1.ts1 }, { label: 'b1', group: 'B', raw: F1.base }] };
   await withPage(one, {}, async P => {
     const tr = P.t.trust;
     assert.notEqual(P.t.rec.cls, 'ambiguous');
-    assert.equal(tr.level, 'Weak');
-    const ids = tr.checks.map(c => c.id);
-    assert.ok(ids.includes(1), ids.join(','));
+    assert.equal(tr.level, undefined);
+    const c1 = tr.checks.find(c => c.id === 1);
+    assert.ok(c1, tr.checks.map(c => c.id).join(','));
+    assert.equal(c1.level, 'Weak');
     assert.ok(tr.checks.every(c => c.weak && c.next));
-    assert.match(P.report, /Evidence support/); assert.ok(!/Heuristic confidence/.test(P.report));
+    assert.ok(Array.isArray(tr.clear));
+    assert.equal(new Set([...tr.checks.map(c => c.name), ...tr.clear]).size, tr.checks.length + tr.clear.length, 'a check is either a concern or clear, never both');
+    assert.match(P.report, /Checks on the evidence/); assert.match(P.report, /serious concern/);
+    assert.ok(!/Evidence support/.test(P.report) && !/Heuristic confidence/.test(P.report));
   });
 });
-test('evidence support: 3 vs 3 without type material is never Strong, and the rating is reproducible', async () => {
+test('checks: 3 vs 3 without type material flags group size and anchoring, reproducibly', async () => {
   let first;
   for (let k = 0; k < 2; k++) await withPage(FX.page_cases.homopolymer_fixed, {}, async P => {
-    assert.notEqual(P.t.trust.level, 'Strong');
+    assert.equal(P.t.trust.level, undefined);
     assert.ok(P.t.trust.checks.some(c => c.id === 1) && P.t.trust.checks.some(c => c.id === 2));
     const sig = JSON.stringify(P.t.trust.checks.map(c => [c.id, c.level, c.weak]));
     if (first === undefined) first = sig; else assert.equal(sig, first);
@@ -257,12 +262,12 @@ test('"does not separate" from a group of ITS2-only reads says it rests on ITS2,
     assert.equal(P.t.rec.cls, 'conspecific');
     assert.match(P.t.rec.label, /over ITS2 only/);
     assert.ok(P.t.rec.evidence.some(e => /ITS1 was not compared/.test(e)));
-    assert.equal(P.t.trust.level, 'Weak');
+    assert.equal(P.t.trust.checks.find(c => c.id === 9).level, 'Weak');
   });
   await withPage({ A: 'x', B: 'y', seqs: [...seqsOf('x', ['base', 'ts1', 'hp1']), ...seqsOf('y', ['base', 'tv1', 'ambY'])] }, {}, async P => {
     assert.equal(P.t.rec.cls, 'conspecific');
-    assert.equal(P.t.trust.level, 'Weak');
-    assert.ok(P.t.trust.checks.some(c => c.id === 9));
+    assert.equal(P.t.trust.checks.find(c => c.id === 9).level, 'Weak');
+    assert.ok(!P.t.trust.clear.includes('ITS resolution'));
   });
 });
 
@@ -287,6 +292,34 @@ test('genus portrait: finds identical differently named taxa, groups without nam
     assert.equal(r.isolated.length, 1);
     assert.equal(r.isolated[0].sp, 'G gamma');
     assert.deepEqual(r.srcCounts, { 'GenBank type': 2, 'GenBank vouchered': 2 });
+  });
+});
+
+// ---------- 2026-12-07 Atlas Phase 1: portrait headline and label provenance ----------
+test('genus portrait headline: local findings first, gap count with denominators, no genus-wide judgement', async () => {
+  const F5 = FX.fixtures;
+  await withPage({ A: 'x', B: 'y', seqs: [{ label: 'a', group: 'x', raw: F5.base }, { label: 'b', group: 'y', raw: F5.ts1 }] }, {}, async P => {
+    const lines = JSON.parse(P.ev(`JSON.stringify(portraitLines({genus:'G',nSp:20,gapN:9,gapOf:16,opts:{mode:'all'},
+      rows:[...Array(16)].map(()=>({n:3})).concat([{n:1},{n:1},{n:1},{n:2}]),
+      portrait:{n:60,identical:[{a:{sp:'G a'},b:{sp:'G b'},types:2}],groups:[{t:1.5,nGroups:12,nNames:20,multi:[{}],split:[]}],isolated:[],gapGeo:null}}))`));
+    const txt = lines.join(' | ');
+    assert.ok(lines.findIndex(l => /identical/.test(l)) < lines.findIndex(l => /Barcode gap/.test(l)), txt);
+    assert.ok(lines.findIndex(l => /groups at 1.5%/.test(l)) < lines.findIndex(l => /Barcode gap/.test(l)), txt);
+    assert.match(txt, /9 of 16 measurable species show one, 7 do not; 3 species have one sequence, so their variation is unknown \(not zero\); 1 could not be compared/);
+    assert.ok(!/ITS often does not separate|separates some .* species but not others|Most sampled .* are separated/.test(txt), txt);
+    assert.match(txt, /says nothing on its own about any section, complex or species pair/);
+  });
+});
+test('label provenance: only a name-bearing type gets source "type"; every grade is unknown', async () => {
+  const F5 = FX.fixtures;
+  await withPage({ A: 'x', B: 'y', seqs: [{ label: 'a', group: 'x', raw: F5.base }, { label: 'b', group: 'y', raw: F5.ts1 }] }, {}, async P => {
+    const lp = m => JSON.parse(P.ev(`JSON.stringify(labelProvenanceOf(${JSON.stringify(m)}))`));
+    assert.equal(lp({ source: 'GenBank', meta: { gbStatus: 'type', typeKind: 'holotype', typeEvidence: 'ncbi' } }).source, 'type');
+    assert.equal(lp({ source: 'GenBank', meta: { gbStatus: 'type', typeKind: 'paratype' } }).source, 'unknown');
+    assert.match(lp({ source: 'GenBank', meta: { gbStatus: 'type', typeKind: 'paratype' } }).origin, /does not fix the name/);
+    assert.match(lp({ source: 'iNat', meta: { prov: "Mycena sp. 'IN10'" } }).origin, /provisional/);
+    for (const m of [{ source: 'GenBank', meta: { vouchers: ['X 1'] } }, { source: 'iNat', meta: {} }, { source: 'Manual', meta: {} }])
+      assert.equal(lp(m).grade, 'unknown');
   });
 });
 
