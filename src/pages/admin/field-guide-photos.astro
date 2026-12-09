@@ -22,9 +22,14 @@ import { PHOTO_PAGES, PHOTO_STEPS } from '../../lib/field-guide-photos.js';
         <label><span id="photo-slot-label">Guide step</span>
           <select id="photo-step">{PHOTO_STEPS.map(([id, label]) => <option value={id}>{label}</option>)}</select>
         </label>
+        <p id="photo-slot-brief" class="slot-brief" hidden></p>
+        <details id="photo-overview-box" open>
+          <summary>All slots on this page</summary>
+          <div id="photo-overview"></div>
+        </details>
         <p id="photo-library-label" aria-live="polite"></p>
         <div id="photo-library"></div>
-        <label>Or upload a photo for this step <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp"></label>
+        <label>Or upload a photo for this slot <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp"></label>
         <figure id="photo-preview" hidden>
           <div class="preview-pair">
             <div>
@@ -89,8 +94,22 @@ import { PHOTO_PAGES, PHOTO_STEPS } from '../../lib/field-guide-photos.js';
   #photo-publish-status { margin: 0; }
   #photo-publish-status[data-error] { font-weight: 700; }
 </style>
+<style is:global>
+  .slot-brief { margin: 4px 0 12px; padding: 10px 12px; border-left: 4px solid currentColor; background: rgba(0,0,0,.04); }
+  .slot-brief strong { display: block; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+  #photo-overview-box { margin: 0 0 14px; }
+  #photo-overview-box summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+  .overview-group { margin: 0 0 10px; }
+  .overview-group h3 { font-size: .95rem; margin: 0 0 6px; }
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .overview-grid button { display: grid; gap: 4px; text-align: left; padding: 4px; font: inherit; font-size: .78rem; line-height: 1.25; cursor: pointer; }
+  .overview-grid button[aria-current=true] { outline: 3px solid currentColor; }
+  .overview-thumb { aspect-ratio: 4 / 3; background: rgba(0,0,0,.06); display: grid; place-items: center; font-size: .72rem; overflow: hidden; }
+  .overview-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+</style>
 <script>
   import { loadObservation, MAX_UPLOAD, observationId, observationPhotos, photoFrame, photoFrameStyle, PHOTO_PAGES, PHOTO_STEPS, photoPageName } from '../../lib/field-guide-photos.js';
+  import { GENUS_BULLET_SLOTS } from '../../lib/genus-notes.js';
   import { photoUrl } from '../../lib/feature-sheet.js';
 
   const get = <T extends HTMLElement>(id: string) => document.getElementById('photo-' + id) as T;
@@ -116,6 +135,19 @@ import { PHOTO_PAGES, PHOTO_STEPS } from '../../lib/field-guide-photos.js';
   pageSelect.value = page;
   const slots = () => PHOTO_PAGES[page as keyof typeof PHOTO_PAGES].slots as unknown as [string, string][];
   let dirty = false;
+  // Slots grouped for display: genus notes by genus, with the short bullet label; others in one group.
+  const bulletInfo = new Map(GENUS_BULLET_SLOTS.map(([id, short, genus, text]) => [id, { short, genus, text }]));
+  function slotGroups(): [string, [string, string][]][] {
+    if (page !== 'genus-notes') return [['', slots()]];
+    const groups = new Map<string, [string, string][]>();
+    for (const [id] of slots()) {
+      const info = bulletInfo.get(id);
+      if (!info) continue;
+      if (!groups.has(info.genus)) groups.set(info.genus, []);
+      groups.get(info.genus)?.push([id, info.short]);
+    }
+    return [...groups];
+  }
 
   async function api(body?: typeof photos) {
     const response = await fetch(`/api/admin/field-guide-photos?page=${encodeURIComponent(page)}`, body ? {
@@ -212,9 +244,39 @@ import { PHOTO_PAGES, PHOTO_STEPS } from '../../lib/field-guide-photos.js';
       return button;
     }));
     for (const option of step.options) {
-      const label = slots().find(([id]) => id === option.value)?.[1];
+      const label = page === 'genus-notes' ? bulletInfo.get(option.value)?.short : slots().find(([id]) => id === option.value)?.[1];
       option.textContent = photos[option.value] ? `${label} · photo assigned` : label || '';
     }
+    const brief = get('slot-brief');
+    const info = page === 'genus-notes' ? bulletInfo.get(step.value) : undefined;
+    brief.hidden = !info;
+    if (info) brief.replaceChildren(Object.assign(document.createElement('strong'), { textContent: `${info.genus} · what this photo should show` }), document.createTextNode(info.text));
+    get('overview').replaceChildren(...slotGroups().map(([group, items]) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'overview-group';
+      if (group) wrap.append(Object.assign(document.createElement('h3'), { textContent: group }));
+      const grid = document.createElement('div');
+      grid.className = 'overview-grid';
+      grid.append(...items.map(([id, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-current', String(id === step.value));
+        const thumb = document.createElement('span');
+        thumb.className = 'overview-thumb';
+        const assigned = photos[id];
+        if (assigned) {
+          const img = document.createElement('img');
+          img.alt = '';
+          img.src = assigned.kind === 'inat' ? photoUrl(assigned, 'square') : 'data:image/webp;base64,' + assigned.data;
+          thumb.append(img);
+        } else thumb.textContent = 'No photo';
+        button.append(thumb, document.createTextNode(label));
+        button.onclick = () => { step.value = id; render(); get('preview').scrollIntoView?.({ block: 'nearest' }); };
+        return button;
+      }));
+      wrap.append(grid);
+      return wrap;
+    }));
   }
 
   async function run(action: () => Promise<void>, feedback = status) {
@@ -316,7 +378,14 @@ import { PHOTO_PAGES, PHOTO_STEPS } from '../../lib/field-guide-photos.js';
     const info = PHOTO_PAGES[page as keyof typeof PHOTO_PAGES];
     get('slot-label').textContent = info.slotLabel;
     get<HTMLAnchorElement>('public-link').href = info.path + info.anchor;
-    step.replaceChildren(...slots().map(([id, label]) => new Option(label, id)));
+    step.replaceChildren(...slotGroups().map(([group, items]) => {
+      const options = items.map(([id, label]) => new Option(label, id));
+      if (!group) return options;
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = group;
+      optgroup.append(...options);
+      return [optgroup];
+    }).flat());
     const url = new URL(location.href);
     url.searchParams.set('page', page);
     history.replaceState(null, '', url);

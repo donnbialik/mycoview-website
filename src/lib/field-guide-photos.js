@@ -1,4 +1,5 @@
 import { OWN_LOGINS, draftFromObservation, esc, photoUrl } from './feature-sheet.js';
+import { GENUS_BULLET_SLOTS } from './genus-notes.js';
 
 export const PHOTO_STEPS = [
   ['in-place', 'In place'],
@@ -10,18 +11,12 @@ export const PHOTO_STEPS = [
   ['scale', 'Scale and number'],
 ];
 export const PHOTO_KEY = 'field-guide-photos:photography';
-export const GENUS_SLOTS = [
-  ['amanita', 'Amanita'],
-  ['cortinarius', 'Cortinarius'],
-  ['lactarius', 'Lactarius and milkcaps'],
-  ['russula', 'Russula'],
-  ['boletes', 'Boletes'],
-  ['waxcaps', 'Waxcaps'],
-];
+// One slot per Genus notes bullet: [slot id, label shown in the editor].
+export const GENUS_SLOTS = GENUS_BULLET_SLOTS.map(([id, short, genus]) => [id, `${genus}: ${short}`]);
 // Pages whose photo slots the editor manages. Each page's photos are stored under their own key.
 export const PHOTO_PAGES = {
   photography: { key: PHOTO_KEY, label: 'Phone photos', path: '/investigate/field/photography/', anchor: '#shots', slotLabel: 'Guide step', slots: PHOTO_STEPS },
-  'genus-notes': { key: 'field-guide-photos:genus-notes', label: 'Genus notes', path: '/investigate/field/genus-notes/', anchor: '#cards', slotLabel: 'Genus card', slots: GENUS_SLOTS },
+  'genus-notes': { key: 'field-guide-photos:genus-notes', label: 'Genus notes', path: '/investigate/field/genus-notes/', anchor: '#cards', slotLabel: 'Bullet point', slots: GENUS_SLOTS },
 };
 /** @param {unknown} name */
 export const photoPageName = name => (typeof name === 'string' && Object.hasOwn(PHOTO_PAGES, name) ? name : 'photography');
