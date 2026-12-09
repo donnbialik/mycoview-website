@@ -1,0 +1,176 @@
+---
+// Illustrations for the Specimen tracking guide.
+interface Props { kind: string; label: string }
+const { kind, label } = Astro.props;
+
+const ink = 'var(--ds-ink, #1A120A)';
+const blue = 'var(--ds-data-match, #1F48C4)';
+const red = 'var(--ds-data-far, #C02A22)';
+const green = '#1E6B3A';
+const cap = '#D98A5B';
+const stem = '#F0D27A';
+const kraft = '#C9A77A';
+const font = 'system-ui, sans-serif';
+
+// Dehydrator tray: eight collections placed clockwise from 12 o'clock.
+const TRAY = Array.from({ length: 8 }, (_, i) => {
+  const a = (i * 45 - 90) * (Math.PI / 180);
+  return { n: i + 1, x: 120 + Math.cos(a) * 62, y: 92 + Math.sin(a) * 62 };
+});
+const JOURNEY = [
+  ['In the field', 'number it'],
+  ['In the field', 'number in photo'],
+  ['After posting', 'both numbers'],
+  ['When drying', 'label on rack'],
+  ['Once dry', 'label in bag'],
+  ['Later', 'plate, ITS, GenBank'],
+];
+---
+{kind === 'linked' && (
+  <svg class="mv-track-art mv-track-art--wide" viewBox="0 0 640 220" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    {/* on their own */}
+    <text x="20" y="20" font-size="13" font-weight="700" fill={red} font-family={font}>On their own</text>
+    <rect x="20" y="40" width="86" height="64" rx="4" fill="#E9EFE1" stroke={ink} stroke-width="1.5" />
+    <path d="M44 92 Q63 60 82 92Z" fill={cap} stroke={ink} stroke-width="1.2" /><rect x="59" y="92" width="8" height="10" fill={stem} />
+    <text x="63" y="120" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>a photo</text>
+    <text x="63" y="134" font-size="10.5" text-anchor="middle" fill={red} font-family={font}>can’t be sequenced</text>
+    <rect x="20" y="150" width="140" height="30" rx="4" fill="#FFFFFF" stroke={ink} stroke-width="1.5" />
+    <text x="90" y="170" font-size="12" text-anchor="middle" fill={ink} font-family="ui-monospace, monospace">ACGTTGCA…</text>
+    <text x="90" y="198" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>a sequence</text>
+    <text x="90" y="212" font-size="10.5" text-anchor="middle" fill={red} font-family={font}>wrong name? nobody can check</text>
+    <line x1="220" y1="16" x2="220" y2="210" stroke="#D9CCB6" stroke-width="1.5" stroke-dasharray="4 4" />
+
+    {/* linked */}
+    <text x="250" y="20" font-size="13" font-weight="700" fill={green} font-family={font}>Linked by one number: checkable for years</text>
+    <g stroke={blue} stroke-width="2.5">
+      <line x1="330" y1="70" x2="530" y2="70" /><line x1="330" y1="70" x2="330" y2="170" /><line x1="530" y1="70" x2="530" y2="170" /><line x1="330" y1="170" x2="530" y2="170" />
+    </g>
+    <rect x="378" y="98" width="104" height="44" rx="6" fill={blue} />
+    <text x="430" y="116" font-size="12" font-weight="700" text-anchor="middle" fill="#fff" font-family={font}>F-017</text>
+    <text x="430" y="133" font-size="11" text-anchor="middle" fill="#fff" font-family={font}>iNat 123456789</text>
+    <g stroke={blue} stroke-width="1.5" stroke-dasharray="3 3"><line x1="378" y1="104" x2="346" y2="82" /><line x1="482" y1="104" x2="514" y2="82" /><line x1="378" y1="136" x2="346" y2="158" /><line x1="482" y1="136" x2="514" y2="158" /></g>
+    {/* specimen bag */}
+    <rect x="296" y="42" width="68" height="56" rx="4" fill={kraft} stroke={ink} stroke-width="1.5" />
+    <rect x="306" y="62" width="48" height="22" fill="#fff" stroke={ink} stroke-width="1" /><text x="330" y="77" font-size="9.5" text-anchor="middle" fill={ink} font-family={font}>F-017</text>
+    <text x="330" y="36" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>specimen</text>
+    {/* photos */}
+    <rect x="496" y="42" width="68" height="56" rx="4" fill="#E9EFE1" stroke={ink} stroke-width="1.5" />
+    <path d="M508 86 Q522 64 536 86Z" fill={cap} stroke={ink} stroke-width="1" /><rect x="540" y="72" width="18" height="12" fill="#fff" stroke={ink} stroke-width=".8" />
+    <text x="530" y="36" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>photos</text>
+    {/* record */}
+    <rect x="296" y="142" width="68" height="56" rx="4" fill="#FFFFFF" stroke={ink} stroke-width="1.5" />
+    <path d="M306 156 h48 M306 166 h40 M306 176 h44 M306 186 h30" stroke={ink} stroke-width="1.2" />
+    <text x="330" y="214" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>record</text>
+    {/* sequence */}
+    <rect x="496" y="142" width="68" height="56" rx="4" fill="#FFFFFF" stroke={ink} stroke-width="1.5" />
+    {['A', 'C', 'G', 'T', 'T', 'G', 'C', 'A'].map((b, i) => <rect x={504 + i * 7} y="152" width="6" height="34" fill={({ A: '#3E8A57', C: '#1F48C4', G: '#B07A16', T: '#C0473F' } as Record<string, string>)[b]} />)}
+    <text x="530" y="196" font-size="8.5" text-anchor="middle" fill={ink} font-family="ui-monospace, monospace">ACGTTGCA</text>
+    <text x="530" y="214" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>sequence</text>
+  </svg>
+)}
+
+{kind === 'journey' && (
+  <svg class="mv-track-art mv-track-art--wide" viewBox="0 0 640 150" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <line x1="40" y1="62" x2="600" y2="62" stroke={blue} stroke-width="3" />
+    {JOURNEY.map(([when, what], i) => {
+      const cx = 52 + i * 107;
+      return <g>
+        <circle cx={cx} cy="62" r="26" fill="#FFFFFF" stroke={ink} stroke-width="2" />
+        {i === 0 && <g><rect x={cx - 14} y="50" width="28" height="20" fill="#fff" stroke={ink} stroke-width="1.2" /><text x={cx} y="64" font-size="8.5" text-anchor="middle" fill={ink} font-family={font}>F-017</text></g>}
+        {i === 1 && <g><rect x={cx - 15} y="48" width="30" height="24" rx="3" fill={ink} /><circle cx={cx} cy="60" r="7" fill="#5E6B80" /><rect x={cx + 6} y="44" width="12" height="9" fill="#fff" stroke={ink} stroke-width=".8" /></g>}
+        {i === 2 && <g><rect x={cx - 15} y="46" width="30" height="32" rx="2" fill="#fff" stroke={ink} stroke-width="1.2" /><text x={cx} y="58" font-size="7.5" text-anchor="middle" fill={ink} font-family={font}>F-017</text><text x={cx} y="70" font-size="7" text-anchor="middle" fill={blue} font-weight="700" font-family={font}>123456789</text></g>}
+        {i === 3 && <g><circle cx={cx} cy="62" r="18" fill="none" stroke={ink} stroke-width="1.2" /><circle cx={cx} cy="50" r="4" fill={cap} /><circle cx={cx + 11} cy="66" r="4" fill={cap} /><circle cx={cx - 11} cy="66" r="4" fill={cap} /><rect x={cx - 4} y="40" width="8" height="5" fill="#fff" stroke={ink} stroke-width=".6" /></g>}
+        {i === 4 && <g><path d={`M${cx - 14} 46 h28 v32 h-28Z`} fill="#EAF1F6" stroke={ink} stroke-width="1.2" /><rect x={cx - 9} y="58" width="18" height="12" fill="#fff" stroke={ink} stroke-width=".8" /><circle cx={cx} cy="52" r="3" fill={kraft} /></g>}
+        {i === 5 && <g>{[0, 1, 2].map(r => [0, 1, 2].map(c => <circle cx={cx - 10 + c * 10} cy={52 + r * 10} r="3.5" fill={r === 1 && c === 1 ? blue : '#E3DCCB'} stroke={ink} stroke-width=".6" />))}</g>}
+        <text x={cx} y="106" font-size="10.5" font-weight="700" text-anchor="middle" fill={ink} font-family={font}>{when}</text>
+        <text x={cx} y="121" font-size="10.5" text-anchor="middle" fill={ink} font-family={font}>{what}</text>
+      </g>;
+    })}
+    <text x="320" y="20" font-size="12" font-weight="700" text-anchor="middle" fill={blue} font-family={font}>the same number travels with the collection the whole way</text>
+  </svg>
+)}
+
+{kind === 'slip' && (
+  <svg class="mv-track-art" viewBox="0 0 360 170" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <rect x="0" y="0" width="360" height="170" rx="6" fill="#B9CFA6" opacity=".5" />
+    <path d="M40 122 Q90 46 140 122Z" fill={cap} stroke={ink} stroke-width="2" />
+    <path d="M82 122 Q78 140 84 160 L98 160 Q102 140 98 122Z" fill={stem} stroke={ink} stroke-width="1.5" />
+    <rect x="166" y="30" width="170" height="118" rx="3" fill="#FFFFFF" stroke={ink} stroke-width="1.8" />
+    <g stroke={ink} stroke-width="1.2"><line x1="178" y1="46" x2="324" y2="46" />{[178, 207, 236, 266, 295, 324].map(x => <line x1={x} y1="40" x2={x} y2="52" />)}</g>
+    <text x="178" y="76" font-size="15" font-weight="700" fill={ink} font-family={font}>F-017</text>
+    <text x="178" y="94" font-size="10.5" fill={ink} font-family={font}>9 Dec 2026 · oak, mossy bank</text>
+    <text x="178" y="126" font-size="12.5" font-weight="700" fill={blue} font-family={font}>iNaturalist 123456789</text>
+    <text x="178" y="140" font-size="9.5" fill={blue} font-family={font}>added after posting</text>
+  </svg>
+)}
+
+{kind.startsWith('break-') && (
+  <svg class="mv-track-icon" viewBox="0 0 160 90" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    {kind === 'break-basket' && <g>
+      <path d="M30 40 L130 40 L120 82 L40 82Z" fill={kraft} stroke={ink} stroke-width="1.8" />
+      <path d="M40 40 Q80 4 120 40" fill="none" stroke={ink} stroke-width="2.5" />
+      <path d="M56 46 Q70 30 84 46Z" fill="#9C6B3E" stroke={ink} stroke-width="1" /><path d="M76 50 Q90 34 104 50Z" fill="#A87444" stroke={ink} stroke-width="1" />
+      <text x="96" y="30" font-size="16" font-weight="700" fill={red} font-family={font}>?</text>
+    </g>}
+    {kind === 'break-upload' && <g>
+      {[0, 1, 2].map(i => <rect x="14" y={8 + i * 26} width="34" height="22" rx="2" fill="#E9EFE1" stroke={ink} stroke-width="1.2" />)}
+      {[0, 1].map(i => <rect x="112" y={18 + i * 32} width="36" height="26" rx="3" fill="#fff" stroke={ink} stroke-width="1.5" />)}
+      <path d="M50 19 L110 30" stroke={ink} stroke-width="1.5" /><path d="M50 45 L110 62" stroke={red} stroke-width="2" /><path d="M50 71 L110 34" stroke={ink} stroke-width="1.5" />
+      <text x="72" y="86" font-size="10" fill={red} font-family={font}>wrong record</text>
+    </g>}
+    {kind === 'break-dehydrator' && <g>
+      <circle cx="80" cy="46" r="38" fill="#F3EEE3" stroke={ink} stroke-width="1.8" />
+      <circle cx="80" cy="46" r="8" fill="none" stroke={ink} stroke-width="1.2" />
+      <circle cx="60" cy="30" r="7" fill={cap} /><circle cx="100" cy="30" r="7" fill="#9C6B3E" /><circle cx="64" cy="64" r="7" fill="#A87444" />
+      <rect x="112" y="64" width="22" height="12" fill="#fff" stroke={red} stroke-width="1.5" transform="rotate(25 123 70)" />
+      <text x="118" y="16" font-size="10" fill={red} font-family={font}>label slid off</text>
+    </g>}
+    {kind === 'break-bulk' && <g>
+      <path d="M30 80 Q80 30 130 80Z" fill={kraft} stroke={ink} stroke-width="1.5" />
+      {[[56, 66], [76, 56], [96, 66], [84, 72], [66, 74]].map(([x, y]) => <circle cx={x} cy={y} r="7" fill="#9C6B3E" stroke={ink} stroke-width=".8" />)}
+      {[[18, 30], [130, 26]].map(([x, y]) => <rect x={x} y={y} width="20" height="12" fill="#fff" stroke={ink} stroke-width="1" />)}
+      <text x="56" y="20" font-size="10" fill={red} font-family={font}>sort later?</text>
+    </g>}
+    {kind === 'break-record' && <g>
+      <rect x="40" y="6" width="80" height="78" rx="4" fill="#fff" stroke={ink} stroke-width="1.5" />
+      <path d="M50 20 h60 M50 30 h50" stroke={ink} stroke-width="1.2" />
+      {['voucher', 'sequence'].map((t, i) => <g><rect x="50" y={42 + i * 20} width="60" height="14" rx="2" fill="#FBE7E5" stroke={red} stroke-width="1" stroke-dasharray="3 2" /><text x="56" y={52 + i * 20} font-size="9" fill={red} font-family={font}>{t}: —</text></g>)}
+    </g>}
+  </svg>
+)}
+
+{kind === 'tackle' && (
+  <svg class="mv-track-art" viewBox="0 0 240 180" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <rect x="10" y="20" width="220" height="140" rx="8" fill="#DCE7EF" stroke={ink} stroke-width="2" />
+    {[0, 1, 2].map(r => [0, 1, 2, 3].map(c => {
+      const x = 18 + c * 53, y = 28 + r * 43, n = r * 4 + c + 1;
+      return <g>
+        <rect x={x} y={y} width="49" height="39" rx="3" fill="#F5F8FA" stroke={ink} stroke-width="1.2" />
+        {7 >= n && <path d={`M${x + 8} ${y + 30} Q${x + 20} ${y + 12} ${x + 32} ${y + 30}Z`} fill={n % 2 ? cap : '#A87444'} stroke={ink} stroke-width=".8" />}
+        {7 >= n && <text x={x + 44} y={y + 12} font-size="9" text-anchor="end" fill={ink} font-family={font}>F-{String(16 + n).padStart(3, '0')}</text>}
+      </g>;
+    }))}
+    <text x="120" y="176" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>one collection per compartment</text>
+  </svg>
+)}
+
+{kind === 'tray-clock' && (
+  <svg class="mv-track-art" viewBox="0 -16 240 222" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <circle cx="120" cy="92" r="84" fill="#F3EEE3" stroke={ink} stroke-width="2" />
+    <circle cx="120" cy="92" r="14" fill="none" stroke={ink} stroke-width="1.5" />
+    <path d="M120 22 A70 70 0 0 1 182 58" fill="none" stroke={blue} stroke-width="2" marker-end="url(#tarr)" />
+    <defs><marker id="tarr" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill={blue} /></marker></defs>
+    {TRAY.map(({ n, x, y }) => <g>
+      <circle cx={x} cy={y} r="14" fill={n === 1 ? blue : cap} opacity={n === 1 ? 1 : .85} stroke={ink} stroke-width="1" />
+      <text x={x} y={y + 4} font-size="11" font-weight="700" text-anchor="middle" fill="#fff" font-family={font}>{n}</text>
+    </g>)}
+    <text x="120" y="-2" font-size="11" text-anchor="middle" fill={blue} font-weight="700" font-family={font}>start at 12 o’clock</text>
+    <text x="120" y="198" font-size="11" text-anchor="middle" fill={ink} font-family={font}>in observation order · photo every tray</text>
+  </svg>
+)}

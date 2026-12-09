@@ -1,5 +1,6 @@
 ---
 import FieldGuide from '../../../components/FieldGuide.astro';
+import TrackingArt from '../../../components/TrackingArt.astro';
 // Specimen tracking: why the link between a specimen, its photos, its record and its sequence matters, and how to keep it.
 const sources = [
   { cite: 'Nilsson RH et al. (2006). Taxonomic reliability of DNA sequences in public sequence databases: a fungal perspective. <em>PLoS ONE</em> 1: e59.', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC1762357/' },
@@ -26,6 +27,7 @@ const tour = [
   <h2>Names in databases are often wrong. Specimens let us fix them.</h2>
   <p>When scientists compare a new sequence with the public databases, they’re trusting that each stored sequence carries the right name. A 2006 study of fungal sequences found that trust is often misplaced: it estimated that <strong>about 20% of fungal sequences in the public databases may be misidentified to species</strong>.<sup class="mv-ref"><a href="#sources">1</a></sup></p>
   <p>Mistakes like that can only be corrected if someone can go back to the mushroom the sequence came from. When every sequence is linked to a kept specimen, a later expert can re-examine it, and names can be revised. A 2013 barcoding project built on herbarium specimens did exactly that: because every sequence was tied to a voucher, the team could correct species names attached to sequences.<sup class="mv-ref"><a href="#sources">2</a></sup></p>
+  <TrackingArt kind="linked" label="On their own, a photo can't be sequenced and a sequence with a wrong name can't be checked. Linked by one number, F-017 and iNaturalist 123456789, the specimen, photos, record and sequence can be checked for years." />
   <div class="mv-guide-grid">
     <div class="mv-guide-card"><h3>A photo</h3><p>Shows what it looked like. It can’t be sequenced or examined under a microscope.</p></div>
     <div class="mv-guide-card"><h3>A sequence on its own</h3><p>Tells you what the DNA says. If the name on it is wrong, nobody can check.</p></div>
@@ -38,7 +40,11 @@ const tour = [
 
   <h2>Link the field number to the observation number.</h2>
   <p>Start with a temporary field number. After posting, add the iNaturalist or Mushroom Observer observation number to the same slip or collection log. Keeping both numbers together lets you match the original photos to the online record and the dried specimen.<sup class="mv-ref"><a href="#sources">3</a></sup><sup class="mv-ref"><a href="#sources">5</a></sup></p>
+  <div class="mv-track-example">
+  <TrackingArt kind="slip" label="A mushroom photographed beside its field slip. The slip shows a scale bar, field number F-017, the date and habitat, and iNaturalist 123456789 written in after posting." />
   <p class="mv-guide-note"><strong>Example:</strong> You photograph the mushroom with field slip <strong>F-017</strong>. After posting, the observation link ends in <strong>/observations/123456789</strong>. Write <strong>iNaturalist 123456789</strong> beside <strong>F-017</strong> on the slip. Keep that slip with the dried specimen.</p>
+  </div>
+  <TrackingArt kind="journey" label="Six stages along one line: number it in the field, put the number in the photo, write both numbers after posting, label it on the drying rack, keep the label in the bag once dry, and later add the plate, ITS sequence and GenBank accession. The same number travels the whole way." />
   <ol class="mv-guide-steps">
     <li><span class="mv-guide-when">In the field</span><h3>Number it before it goes in the basket</h3><p>A field slip (or any pre-numbered tag) goes with the collection, in its own container or wrap. Note the number on your phone or slip with anything you notice: smell, host tree, colour changes.</p></li>
     <li><span class="mv-guide-when">In the field</span><h3>Put the number in the photos</h3><p>Photograph the slip beside the mushroom. Now the photos and the specimen share a number, even before anything is uploaded.<sup class="mv-ref"><a href="#sources">3</a></sup></p></li>
@@ -47,18 +53,17 @@ const tour = [
     <li><span class="mv-guide-when">Once dry</span><h3>Bag it with its label inside</h3><p>Bag one collection at a time. Keep the matched slip with the specimen. If you use a printed label, check its observation number against the slip before sealing the bag.<sup class="mv-ref"><a href="#sources">5</a></sup></p></li>
     <li><span class="mv-guide-when">Later</span><h3>Sequencing, then back to the record</h3><p>Note the sequencing plate and well on the observation, add the ITS sequence when it arrives, and the GenBank accession once it’s deposited. Now every piece points to every other.</p></li>
   </ol>
-  <div class="mv-guide-photo">Photo to come: a field slip in the photo, beside the mushroom</div>
 </section>
 
 <section id="breaks">
 
   <h2>Most mix-ups happen at the same few moments.</h2>
   <div class="mv-guide-grid">
-    <div class="mv-guide-card"><h3>The basket</h3><p>Two similar brown mushrooms, loose in the same bag, and nothing to tell them apart by evening. Separate containers (a tackle box works well), one collection each.</p></div>
-    <div class="mv-guide-card"><h3>Upload order</h3><p>Photos from twenty collections, uploaded in a rush, and one set lands on the wrong observation. The slip in the photo is what lets you catch it.</p></div>
-    <div class="mv-guide-card"><h3>The dehydrator</h3><p>Labels slide off, pieces fall through the trays, collections touch, and some mushrooms dry to look nothing like they did. Labels or a fixed order on the rack, space between, and a photo of each tray.</p></div>
-    <div class="mv-guide-card"><h3>Bagging in bulk</h3><p>Taking everything off and sorting later. Bag one, label it, then the next.</p></div>
-    <div class="mv-guide-card"><h3>The record that never got updated</h3><p>A specimen exists, but the observation doesn’t say so, or a sequence came back and was never added. The <a href="/investigate/collection-check/">Collection Check</a> finds these.</p></div>
+    <div class="mv-guide-card"><TrackingArt kind="break-basket" label="Two similar brown mushrooms loose in one basket, with a question mark." /><h3>The basket</h3><p>Two similar brown mushrooms, loose in the same bag, and nothing to tell them apart by evening. Separate containers (a tackle box works well), one collection each.</p></div>
+    <div class="mv-guide-card"><TrackingArt kind="break-upload" label="Three photos with arrows to observations; one arrow goes to the wrong record." /><h3>Upload order</h3><p>Photos from twenty collections, uploaded in a rush, and one set lands on the wrong observation. The slip in the photo is what lets you catch it.</p></div>
+    <div class="mv-guide-card"><TrackingArt kind="break-dehydrator" label="A dehydrator tray with three mushrooms and a label that has slid off." /><h3>The dehydrator</h3><p>Labels slide off, pieces fall through the trays, collections touch, and some mushrooms dry to look nothing like they did. Labels or a fixed order on the rack, space between, and a photo of each tray.</p></div>
+    <div class="mv-guide-card"><TrackingArt kind="break-bulk" label="A pile of dried mushrooms with labels set aside to sort later." /><h3>Bagging in bulk</h3><p>Taking everything off and sorting later. Bag one, label it, then the next.</p></div>
+    <div class="mv-guide-card"><TrackingArt kind="break-record" label="An observation record with empty voucher and sequence fields." /><h3>The record that never got updated</h3><p>A specimen exists, but the observation doesn’t say so, or a sequence came back and was never added. The <a href="/investigate/collection-check/">Collection Check</a> finds these.</p></div>
   </div>
 </section>
 
@@ -80,11 +85,21 @@ const tour = [
   </div>
   <h3 style="margin-top:18px">How I keep things matched</h3>
   <div class="mv-guide-grid">
-    <div class="mv-guide-card"><h3>In the field</h3><p>Tackle boxes, one collection per compartment. I almost never have a mix-up at this stage.</p></div>
-    <div class="mv-guide-card"><h3>On the dehydrator</h3><p>Laid out in the order I made the observations, starting at 12 o’clock, with a photo of every tray, because some mushrooms dry to look very different.</p></div>
+    <div class="mv-guide-card"><TrackingArt kind="tackle" label="A tackle box with one mushroom per compartment, each labelled with its field number." /><h3>In the field</h3><p>Tackle boxes, one collection per compartment. I almost never have a mix-up at this stage.</p></div>
+    <div class="mv-guide-card"><TrackingArt kind="tray-clock" label="A round dehydrator tray with eight collections numbered clockwise from 12 o’clock, in the order the observations were made." /><h3>On the dehydrator</h3><p>Laid out in the order I made the observations, starting at 12 o’clock, with a photo of every tray, because some mushrooms dry to look very different.</p></div>
     <div class="mv-guide-card"><h3>When in doubt</h3><p>If I can’t confidently match a dried mushroom to its collection, it’s discarded, or I make a new observation of it in the lab and note what happened.</p></div>
     <div class="mv-guide-card"><h3>Next season</h3><p>I’m adding voucher slips, using Alan Rockefeller’s voucher slip generator, so a number travels with each collection from the start.</p></div>
   </div>
 </section>
 
 </FieldGuide>
+<style is:global>
+  .mv-track-art { display: block; width: 100%; height: auto; max-width: 360px; margin: 8px 0 14px; }
+  .mv-track-art--wide { max-width: 680px; background: var(--ds-panel, #fff); border: 1px solid #D9CCB6; border-radius: 8px; padding: 10px; box-sizing: border-box; }
+  .mv-track-icon { display: block; width: 100%; max-width: 160px; height: auto; margin: 0 0 8px; }
+  .mv-guide-card .mv-track-art { max-width: 220px; margin: 0 auto 10px; }
+  .mv-track-example { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 18px; align-items: center; max-width: 900px; }
+  .mv-track-example .mv-track-art { margin: 0; }
+  .mv-track-example .mv-guide-note { margin: 0; }
+  @media (max-width: 700px) { .mv-track-example { grid-template-columns: 1fr; } }
+</style>
