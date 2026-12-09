@@ -23,7 +23,16 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
         <div id="photo-library"></div>
         <label>Or upload a photo for this step <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp"></label>
         <figure id="photo-preview" hidden>
-          <div id="photo-frame" class="mv-photo-frame"><img id="photo-preview-image" alt=""></div>
+          <div class="preview-pair">
+            <div>
+              <p class="preview-label">Wide screens <span id="photo-shape-note">(as on the guide page)</span></p>
+              <div id="photo-frame" class="mv-photo-frame"><img id="photo-preview-image" alt=""></div>
+            </div>
+            <div>
+              <p class="preview-label">Phones</p>
+              <div id="photo-frame-phone" class="mv-photo-frame"><img id="photo-preview-image-phone" alt=""></div>
+            </div>
+          </div>
           <figcaption id="photo-preview-credit"></figcaption>
         </figure>
         <div id="photo-details" hidden>
@@ -64,7 +73,12 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
   #photo-library button[aria-pressed=true] { outline: 3px solid currentColor; }
   #photo-library img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
   #photo-preview { margin: 0; }
-  #photo-preview .mv-photo-frame { max-width: 420px; }
+  .preview-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+  .preview-pair .mv-photo-frame { width: 100%; position: relative; }
+  .preview-pair .mv-photo-frame > img { position: absolute; inset: 0; }
+  .preview-label { margin: 0 0 4px; font-size: .85rem; font-weight: 600; }
+  .preview-label span { font-weight: 400; }
+  @media (max-width: 600px) { .preview-pair { grid-template-columns: 1fr; } }
   .framing { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
   @media (max-width: 500px) { .framing { grid-template-columns: 1fr; } }
   #photo-preview-credit { overflow-wrap: anywhere; }
@@ -120,8 +134,37 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
     y.value = String(frame.y);
     zoom.value = String(frame.zoom);
     fit.value = frame.fit;
-    get('frame').setAttribute('style', photoFrameStyle(frame));
+    const style = photoFrameStyle(frame);
+    const shape = pageShapes.get(step.value);
+    get('frame').setAttribute('style', `${style};aspect-ratio:${shape ? shape.toFixed(4) : '4 / 3'}`);
+    get('frame-phone').setAttribute('style', `${style};aspect-ratio:4 / 3`);
+    get('shape-note').textContent = shape ? '(same shape as on the guide page)' : '(4:3 until the guide page has been measured)';
   }
+
+  // The guide page stretches each photo to the height of its step's text on wide screens, so the
+  // frame shape differs by step. Measure it from the real page in a hidden, same-site frame.
+  const pageShapes = new Map<string, number>();
+  const measurer = document.createElement('iframe');
+  measurer.setAttribute('aria-hidden', 'true');
+  measurer.tabIndex = -1;
+  measurer.style.cssText = 'position:absolute;left:-10000px;top:0;width:1280px;height:900px;border:0;visibility:hidden';
+  measurer.src = '/investigate/field/photography/';
+  measurer.addEventListener('load', () => {
+    try {
+      const doc = measurer.contentDocument;
+      if (!doc) return;
+      for (const [id] of PHOTO_STEPS) {
+        const holder = doc.querySelector(`[data-step-photo="${id}"]`);
+        if (!holder) continue;
+        if (!holder.querySelector('.mv-photo-frame')) holder.innerHTML = '<figure class="mv-step-photo"><div class="mv-photo-frame"></div></figure>';
+        const box = holder.querySelector('.mv-photo-frame')?.getBoundingClientRect();
+        if (box && box.width > 0 && box.height > 0) pageShapes.set(id, box.width / box.height);
+      }
+    } catch { /* Keep 4:3 if the page can't be measured. */ }
+    measurer.remove();
+    if (photos[step.value]) renderFrame(photos[step.value].frame);
+  });
+  document.body.append(measurer);
 
   function render() {
     const entry = photos[step.value];
@@ -129,8 +172,10 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
     get('details').hidden = !entry;
     get('upload-details').hidden = entry?.kind !== 'upload';
     const image = get<HTMLImageElement>('preview-image');
+    const phoneImage = get<HTMLImageElement>('preview-image-phone');
     if (entry) image.src = entry.kind === 'inat' ? photoUrl(entry, 'large') : 'data:image/webp;base64,' + entry.data;
     else image.removeAttribute('src');
+    if (image.src) phoneImage.src = image.src; else phoneImage.removeAttribute('src');
     image.alt = entry?.alt || '';
     renderFrame(entry?.frame);
     get('preview-credit').textContent = entry?.credit || '';
