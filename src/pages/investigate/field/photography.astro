@@ -2,6 +2,7 @@
 import '../../../styles/field-photo-frame.css';
 import FieldGuide from '../../../components/FieldGuide.astro';
 import FieldContext from '../../../components/FieldContext.astro';
+import ShotDiagram from '../../../components/ShotDiagram.astro';
 import { PHOTO_STEPS } from '../../../lib/field-guide-photos.js';
 // Phone photography for identification: the shot list, getting it in focus, and checking before you leave.
 const sources = [
@@ -20,14 +21,29 @@ const tour = [
   { sel: '#light', title: 'Light and colour', body: '<p>Even light, no harsh sun or flash glare, and a slip or card in frame. Colour is evidence, and some of it fades within minutes.</p>' },
   { sel: '#check', title: 'Check before you leave', body: '<p>Zoom into one photo on the screen. If the gills aren’t crisp at full size, retake it now: you can’t go back for it later.</p>' },
 ];
+// [title, what to show, source, diagram description, focus tip]
 const shots = [
-  ['In place', 'Before you touch it: the mushroom where it grew, with the host tree, wood or soil visible.', '1'],
-  ['Top of the cap', 'Colour, texture, scales or warts, sliminess. A slight angle often shows texture better than straight down.', '1'],
-  ['Underside', 'Gills, pores or teeth, and how they meet the stem. This is the most commonly missing photo.', '1'],
-  ['Side profile', 'Cap shape, stem shape, any ring. Try a low angle while it’s still in place.', '2'],
-  ['The whole base', 'Photograph any base you can see. If you’re collecting with permission, lift the mushroom with its base intact. Bulbs, cups (volvas) and rooting bases are often underground.', '1'],
-  ['Cut in half', 'If you’ve collected a specimen, cut from top to bottom through cap and stem to show flesh colour, whether the stem is hollow or solid, and any colour change. Photograph it again after a few minutes if it changes.', '2'],
-  ['Scale and number', 'A ruler, coin or your field slip in at least one shot. The slip also ties the photos to the specimen.', '1'],
+  ['In place', 'Before you touch it: the mushroom where it grew, with the host tree, wood or soil visible.', '1',
+    'Diagram: the mushroom grows near the roots of a labelled host tree, with a rotting log and leaf litter also in the frame. Tap the cap to focus. The phone is held at arm’s length, angled down.',
+    'Tap the cap, not the leaves in front of it. If the phone keeps focusing on foreground plants, step back and use the 2× lens rather than leaning in.'],
+  ['Top of the cap', 'Colour, texture, scales or warts, sliminess. A slight angle often shows texture better than straight down.', '1',
+    'Diagram: the cap fills most of the frame. Tap the middle of the cap. The phone is above the cap, tilted slightly off straight down.',
+    'Tilt the phone only slightly off straight down, enough for light to rake across the texture but not so much that the far edge goes soft. Tap the centre of the cap and lock focus.'],
+  ['Underside', 'Gills, pores or teeth, and how they meet the stem. This is the most commonly missing photo.', '1',
+    'Diagram: two close-ups side by side. On the left, gills radiate from the stem to the cap edge, labelled attachment, spacing and margin. On the right, a pore surface is labelled size and count, and shape and pattern. Tap where the gills meet the stem. The phone is close in, above the mushroom, which is held by the stem.',
+    'Get close enough that single gills or pores are easy to count. For gills, keep the stem and the cap edge in the shot, so attachment, spacing and margin all show. For pores, fill the frame so their size, shape and pattern are clear. Turn the surface to face the phone squarely, then tap where the gills or pores meet the stem.'],
+  ['Side profile', 'Cap shape, stem shape, any ring. Try a low angle while it’s still in place.', '2',
+    'Diagram: the whole mushroom, from the top of the cap to the base, is centred in the frame. Tap the top of the stem. The phone rests on the ground at cap height.',
+    'Rest the phone on the ground at cap height. Tap the top of the stem, lock focus, and take two or three shots without moving the phone.'],
+  ['The whole base', 'Photograph any base you can see. If you’re collecting with permission, lift the mushroom with its base intact. Bulbs, cups (volvas) and rooting bases are often underground.', '1',
+    'Diagram: the lower stem comes in from the top with the base and its soil in the centre. Tap the base itself. The specimen lies on a plain surface with the phone straight above.',
+    'Tap the base itself, not the clean stem above it. Lay it on a plain surface so the phone has one thing to focus on.'],
+  ['Cut in half', 'If you’ve collected a specimen, cut from top to bottom through cap and stem to show flesh colour, whether the stem is hollow or solid, and any colour change. Photograph it again after a few minutes if it changes.', '2',
+    'Diagram: both halves lie side by side, cut side up, filling the width of the frame. Tap the cut flesh. The phone is straight above and parallel to the cut surfaces.',
+    'Lay both halves flat, cut side up, so the cut surfaces sit in one plane. Tap the flesh and lock focus, and keep the same position for the second shot a few minutes later.'],
+  ['Scale and number', 'A ruler, coin or your field slip in at least one shot. The slip also ties the photos to the specimen.', '1',
+    'Diagram: the mushroom lies across the frame with the field slip just below it. In the side view, the slip is propped up so it sits in the same plane as the mushroom, with the phone straight above both. Tap the slip.',
+    'Keep the scale and the mushroom in the same plane: right beside it, not in front or behind, and at the same height. For a thick mushroom, prop the slip up level with it. Tap the slip: if its number is sharp when you zoom in, the mushroom beside it will be too, and the scale will read true.'],
 ];
 ---
 <FieldGuide title="Phone photos for identification" description="How to photograph mushrooms with a phone so they can be identified: the shot list, sharp close-ups, light and colour, and a quick check before you leave." eyebrow="FIELD RESEARCH TOOLKIT / PHONE PHOTOGRAPHY" heading="Sharp, complete, <em>and on a phone.</em>" lead="You don’t need a macro lens. You need the right views, a locked focus point, and ten seconds to check before you leave." tourKey="field-photography" tour={tour} sources={sources} current="photo">
@@ -40,8 +56,13 @@ const shots = [
   </div>
   <p>A photo-only observation can be useful. If you’re leaving the mushroom in place, photograph the features you can see and skip any step that would disturb it. Where collecting is permitted, a dried, labeled specimen can be examined or sequenced later. See <a href="/investigate/field/start-to-finish/#before-collecting">how to decide whether to keep a specimen</a>.</p>
   <p>FunDiS asks for the cap, the gill or pore surface and the stem, plus the bulb or volva and any staining where they apply, with something for scale and the host or substrate visible.<sup class="mv-ref"><a href="#sources">1</a></sup> Their in-depth guide adds all sides, close-ups of details, and the hidden base.<sup class="mv-ref"><a href="#sources">2</a></sup></p>
-  <ol class="mv-guide-steps">{shots.map(([t, b, s], index) => <li class="mv-photo-step">
-    <div><h3>{t}</h3><p>{b}<sup class="mv-ref"><a href="#sources">{s}</a></sup></p></div>
+  <p>Each step has a sketch of the composition: what fills the frame, the spot to tap for focus (<span class="mv-focus-key" aria-hidden="true">◎</span>), and where the phone sits.</p>
+  <ol class="mv-guide-steps">{shots.map(([t, b, s, diagram, tip], index) => <li class="mv-photo-step">
+    <div>
+      <h3>{t}</h3><p>{b}<sup class="mv-ref"><a href="#sources">{s}</a></sup></p>
+      <ShotDiagram kind={PHOTO_STEPS[index][0]} label={diagram} />
+      <p class="mv-focus-tip"><strong>Keep it sharp:</strong> {tip}</p>
+    </div>
     <div data-step-photo={PHOTO_STEPS[index][0]}></div>
   </li>)}</ol>
 </section>
@@ -101,6 +122,9 @@ const shots = [
 <style is:global>
   .mv-photo-step > [data-step-photo]:empty { display: none; }
   .mv-step-photo { margin: 12px 0 0; min-width: 0; }
+  .mv-shot-diagram { display: block; width: 100%; max-width: 460px; height: auto; margin: 14px 0 10px; }
+  .mv-focus-tip { font-size: .93rem; }
+  .mv-focus-key { color: var(--ds-data-match, #1F48C4); font-weight: 700; }
   .mv-step-photo figcaption { margin-top: 6px; font-size: .85rem; overflow-wrap: anywhere; }
   @media (min-width: 701px) {
     .mv-photo-step:has(.mv-step-photo) {

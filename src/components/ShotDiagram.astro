@@ -1,0 +1,250 @@
+---
+// Composition diagram for one step of the Phone photos guide.
+// Left panel: what the frame should look like, with the spot to tap for focus.
+// Right panel: where the phone sits relative to the mushroom (side view).
+interface Props { kind: string; label: string }
+const { kind, label } = Astro.props;
+
+const ink = 'var(--ds-ink, #1A120A)';
+const focus = 'var(--ds-data-match, #1F48C4)';
+const cap = '#D98A5B';
+const capDark = '#B8653A';
+const stem = '#F0D27A';
+const flesh = '#F3E2A6';
+const soil = '#7A5A3A';
+const leaf = '#9CB98A';
+
+// Frame panel is 232 x 174 (4:3) at (4, 4). Side panel spans x 262–396.
+const FX = 4, FY = 4, FW = 232, FH = 174;
+
+// Where to tap for focus, in frame coordinates.
+const TARGETS: Record<string, [number, number]> = {
+  'in-place': [114, 92], cap: [120, 91], underside: [44, 52], side: [120, 92],
+  base: [121, 112], section: [65, 104], scale: [132, 138],
+};
+const at = TARGETS[kind] ?? [120, 91];
+
+// Phone in the side view: position, rotation, the point it looks at, and a caption.
+const PHONES: Record<string, { x: number; y: number; r: number; tx: number; ty: number; cap: string }> = {
+  'in-place': { x: 282, y: 62, r: -40, tx: 330, ty: 136, cap: 'angled down' },
+  cap: { x: 306, y: 58, r: 68, tx: 328, ty: 126, cap: 'above, slight tilt' },
+  underside: { x: 308, y: 76, r: 60, tx: 326, ty: 120, cap: 'close in, above' },
+  side: { x: 284, y: 140, r: 0, tx: 318, ty: 140, cap: 'on the ground' },
+  base: { x: 330, y: 66, r: 90, tx: 330, ty: 144, cap: 'straight above' },
+  section: { x: 330, y: 66, r: 90, tx: 330, ty: 144, cap: 'above, parallel' },
+  scale: { x: 330, y: 62, r: 90, tx: 330, ty: 144, cap: 'straight above' },
+};
+const ph = PHONES[kind] ?? PHONES.cap;
+
+const FRAME_CAPTIONS: Record<string, string> = {
+  'in-place': 'Habitat and host in frame',
+  cap: 'Cap fills most of the frame',
+  underside: 'Close-up: gills or pores',
+  side: 'Cap top to base, centred',
+  base: 'Base and soil, nothing trimmed',
+  section: 'Both halves, cut side up',
+  scale: 'Slip beside it, in the same plane',
+};
+---
+<svg class="mv-shot-diagram" viewBox="0 0 400 206" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+  <title>{label}</title>
+  <defs>
+    <clipPath id={`frame-${kind}`}><rect x={FX} y={FY} width={FW} height={FH} rx="3" /></clipPath>
+  </defs>
+
+  {/* ---------- Frame panel ---------- */}
+  <rect x={FX} y={FY} width={FW} height={FH} rx="3" fill="#FAF7F0" stroke={ink} stroke-width="2" />
+  <g clip-path={`url(#frame-${kind})`}>
+    {/* rule-of-thirds guides */}
+    <g stroke="#C9BBA4" stroke-width="1" stroke-dasharray="3 4">
+      <line x1={FX + FW / 3} y1={FY} x2={FX + FW / 3} y2={FY + FH} />
+      <line x1={FX + 2 * FW / 3} y1={FY} x2={FX + 2 * FW / 3} y2={FY + FH} />
+      <line x1={FX} y1={FY + FH / 3} x2={FX + FW} y2={FY + FH / 3} />
+      <line x1={FX} y1={FY + 2 * FH / 3} x2={FX + FW} y2={FY + 2 * FH / 3} />
+    </g>
+
+    {kind === 'in-place' && <g>
+      <rect x="0" y="0" width="240" height="120" fill="#EEF3E6" />
+      <path d="M0 116 Q60 108 120 114 T240 110 L240 184 L0 184Z" fill="#CDB892" />
+      {/* host tree with root flare */}
+      <path d="M26 0 L60 0 L62 104 Q70 116 86 120 L4 120 Q20 114 24 104Z" fill="#8C6A47" stroke="#1A120A" stroke-width="1.5" />
+      <path d="M34 10 L34 60 M44 20 L44 90 M52 6 L52 50" stroke="#6E5236" stroke-width="2" />
+      {/* fallen log with moss */}
+      <rect x="150" y="96" width="96" height="22" rx="11" fill="#9C7A55" stroke="#1A120A" stroke-width="1.5" />
+      <ellipse cx="156" cy="107" rx="8" ry="11" fill="#C9A77A" stroke="#1A120A" stroke-width="1.2" />
+      <ellipse cx="156" cy="107" rx="3.5" ry="5" fill="none" stroke="#8C6A47" />
+      <path d="M170 96 Q190 88 212 96Z" fill="#7FA86A" />
+      {/* leaf litter */}
+      <g fill="#B07A45" opacity=".75">
+        <ellipse cx="30" cy="140" rx="12" ry="4" transform="rotate(-20 30 140)" />
+        <ellipse cx="70" cy="158" rx="11" ry="4" transform="rotate(25 70 158)" />
+        <ellipse cx="150" cy="150" rx="12" ry="4" transform="rotate(-10 150 150)" />
+        <ellipse cx="200" cy="138" rx="10" ry="3.5" transform="rotate(30 200 138)" />
+        <ellipse cx="112" cy="168" rx="12" ry="4" transform="rotate(-30 112 168)" />
+      </g>
+      {/* mushroom near the roots */}
+      <path d="M108 122 Q106 108 110 98 L118 98 Q121 108 120 122Z" fill={stem} stroke="#1A120A" stroke-width="1.2" />
+      <path d="M96 100 Q114 78 132 100Z" fill={cap} stroke="#1A120A" stroke-width="1.5" />
+      {/* labels */}
+      <rect x="66" y="22" width="56" height="15" rx="2" fill="#FFFFFF" opacity=".9" />
+      <text x="70" y="33" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">host tree</text>
+      <line x1="66" y1="30" x2="58" y2="36" stroke="#1A120A" stroke-width="1" />
+      <rect x="158" y="62" width="66" height="15" rx="2" fill="#FFFFFF" opacity=".9" />
+      <text x="162" y="73" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">rotting log</text>
+      <rect x="140" y="160" width="92" height="15" rx="2" fill="#FFFFFF" opacity=".9" />
+      <text x="144" y="171" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">litter and soil</text>
+    </g>}
+
+    {kind === 'cap' && <g>
+      <rect x="0" y="0" width="240" height="184" fill="#B9CFA6" opacity=".55" />
+      <circle cx="120" cy="91" r="70" fill={cap} stroke={ink} stroke-width="2" />
+      <g fill={capDark} opacity=".8">
+        <circle cx="96" cy="70" r="3" /><circle cx="138" cy="62" r="2.5" /><circle cx="150" cy="96" r="3" />
+        <circle cx="92" cy="112" r="2.5" /><circle cx="124" cy="124" r="3" /><circle cx="70" cy="90" r="2" />
+        <circle cx="168" cy="120" r="2" /><circle cx="112" cy="48" r="2" />
+      </g>
+    </g>}
+
+    {kind === 'underside' && <g>
+      <clipPath id="gill-half"><rect x="4" y="4" width="116" height="174" /></clipPath>
+      <g clip-path="url(#gill-half)">
+        <rect x="4" y="4" width="116" height="174" fill="#F4EEDD" />
+        <path d="M34 40 L122 40 A88 88 0 0 1 34 128Z" fill={flesh} />
+        <g stroke="#B08A4A" stroke-width="1.6">
+          {Array.from({ length: 16 }, (_, i) => {
+            const a = (i * 6) * Math.PI / 180;
+            return <line x1={34 + Math.cos(a) * 15} y1={40 + Math.sin(a) * 15} x2={34 + Math.cos(a) * 88} y2={40 + Math.sin(a) * 88} />;
+          })}
+        </g>
+        <g stroke="#B08A4A" stroke-width="1.1">
+          {Array.from({ length: 15 }, (_, i) => {
+            const a = (i * 6 + 3) * Math.PI / 180;
+            return <line x1={34 + Math.cos(a) * 52} y1={40 + Math.sin(a) * 52} x2={34 + Math.cos(a) * 88} y2={40 + Math.sin(a) * 88} />;
+          })}
+        </g>
+        <path d="M122 40 A88 88 0 0 1 34 128" fill="none" stroke={capDark} stroke-width="4" />
+        <circle cx="34" cy="40" r="15" fill="#F7C948" stroke="#1A120A" stroke-width="1.5" />
+        <rect x="56" y="10" width="62" height="15" rx="2" fill="#FFFFFF" />
+        <text x="60" y="21" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">attachment</text>
+        <line x1="58" y1="22" x2="48" y2="40" stroke="#1A120A" stroke-width="1" />
+        <rect x="6" y="138" width="50" height="15" rx="2" fill="#FFFFFF" />
+        <text x="10" y="149" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">spacing</text>
+        <line x1="30" y1="138" x2="44" y2="112" stroke="#1A120A" stroke-width="1" />
+        <rect x="70" y="138" width="46" height="15" rx="2" fill="#FFFFFF" />
+        <text x="74" y="149" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">margin</text>
+        <line x1="92" y1="138" x2="96" y2="110" stroke="#1A120A" stroke-width="1" />
+        <text x="8" y="172" font-size="11" font-weight="700" fill="#1A120A" font-family="system-ui, sans-serif">Gills</text>
+      </g>
+      <line x1="120" y1="4" x2="120" y2="178" stroke="#1A120A" stroke-width="1.5" />
+      <clipPath id="pore-half"><rect x="120" y="4" width="116" height="174" /></clipPath>
+      <g clip-path="url(#pore-half)">
+        <rect x="120" y="4" width="116" height="174" fill="#E9C84A" />
+        {Array.from({ length: 15 }, (_, row) => Array.from({ length: 10 }, (_, col) => {
+          const x = 122 + col * 13 + (row % 2) * 6.5, y = 10 + row * 11.5;
+          const pts = Array.from({ length: 6 }, (_, k) => { const a = (k * 60 + 30) * Math.PI / 180; return `${(x + Math.cos(a) * 4.6).toFixed(1)},${(y + Math.sin(a) * 4.2).toFixed(1)}`; }).join(' ');
+          return <polygon points={pts} fill="#7A5A10" />;
+        }))}
+        <rect x="126" y="22" width="76" height="15" rx="2" fill="#FFFFFF" />
+        <text x="130" y="33" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">size and count</text>
+        <line x1="135" y1="46" x2="174" y2="46" stroke="#1A120A" stroke-width="1.5" />
+        <line x1="135" y1="42" x2="135" y2="50" stroke="#1A120A" stroke-width="1.5" />
+        <line x1="174" y1="42" x2="174" y2="50" stroke="#1A120A" stroke-width="1.5" />
+        <rect x="126" y="138" width="92" height="15" rx="2" fill="#FFFFFF" />
+        <text x="130" y="149" font-size="10.5" fill="#1A120A" font-family="system-ui, sans-serif">shape and pattern</text>
+        <text x="200" y="172" font-size="11" font-weight="700" fill="#1A120A" font-family="system-ui, sans-serif">Pores</text>
+      </g>
+    </g>}
+
+    {kind === 'side' && <g>
+      <rect x="0" y="138" width="240" height="50" fill="#A9C28F" />
+      <path d="M110 140 Q106 110 112 70 L128 70 Q134 110 130 140Z" fill={stem} stroke={ink} stroke-width="1.5" />
+      <path d="M72 74 Q120 20 168 74 Z" fill={cap} stroke={ink} stroke-width="2" />
+      <line x1="66" y1="34" x2="66" y2="144" stroke={ink} stroke-width="1" />
+      <line x1="62" y1="34" x2="70" y2="34" stroke={ink} stroke-width="1" />
+      <line x1="62" y1="144" x2="70" y2="144" stroke={ink} stroke-width="1" />
+    </g>}
+
+    {kind === 'base' && <g>
+      <path d="M108 0 L134 0 Q138 60 136 96 L106 96 Q104 60 108 0Z" fill={stem} stroke={ink} stroke-width="1.5" />
+      <path d="M104 94 Q96 112 102 124 Q120 136 140 124 Q146 110 138 94Z" fill="#EFE7D6" stroke={ink} stroke-width="1.5" />
+      <path d="M96 120 Q90 146 108 154 Q128 162 148 150 Q156 132 144 118 Q120 132 96 120Z" fill={soil} />
+      <path d="M108 154 l-10 16 M128 158 l2 16 M146 150 l12 12" stroke={soil} stroke-width="1.5" />
+    </g>}
+
+    {kind === 'section' && <g>
+      <path d="M22 82 Q66 22 110 82 L72 82 L72 160 L58 160 L58 82Z" fill={flesh} stroke={ink} stroke-width="1.8" />
+      <path d="M22 82 Q66 22 110 82" fill="none" stroke={capDark} stroke-width="4" />
+      <path d="M130 82 Q174 22 218 82 L182 82 L182 160 L168 160 L168 82Z" fill={flesh} stroke={ink} stroke-width="1.8" />
+      <path d="M130 82 Q174 22 218 82" fill="none" stroke={capDark} stroke-width="4" />
+      <ellipse cx="70" cy="62" rx="16" ry="8" fill="#8FB7A0" opacity=".7" />
+    </g>}
+
+    {kind === 'scale' && <g>
+      <path d="M30 70 L150 64 L150 86 L30 82Z" fill={stem} stroke={ink} stroke-width="1.5" />
+      <path d="M146 40 Q190 75 146 110 Z" fill={cap} stroke={ink} stroke-width="2" />
+      <rect x="40" y="112" width="120" height="40" rx="2" fill="#FFFFFF" stroke={ink} stroke-width="1.5" />
+      <g stroke={ink} stroke-width="1.2">
+        <line x1="48" y1="122" x2="152" y2="122" />
+        {[48, 69, 90, 111, 132, 152].map(x => <line x1={x} y1="116" x2={x} y2="128" />)}
+      </g>
+      <text x="78" y="146" font-size="12" text-anchor="middle" fill={ink} font-family="system-ui, sans-serif" font-weight="600">MG-1234</text>
+    </g>}
+  </g>
+
+  {/* Focus target: where to tap */}
+  <g stroke={focus} stroke-width="2.5" fill="none">
+    <circle cx={at[0]} cy={at[1]} r="11" />
+    <line x1={at[0] - 18} y1={at[1]} x2={at[0] - 6} y2={at[1]} />
+    <line x1={at[0] + 6} y1={at[1]} x2={at[0] + 18} y2={at[1]} />
+    <line x1={at[0]} y1={at[1] - 18} x2={at[0]} y2={at[1] - 6} />
+    <line x1={at[0]} y1={at[1] + 6} x2={at[0]} y2={at[1] + 18} />
+  </g>
+
+
+  <text x={FX} y="200" font-size="13" fill={ink} font-family="system-ui, sans-serif">{FRAME_CAPTIONS[kind]}</text>
+
+  {/* ---------- Side-view panel: where the phone goes ---------- */}
+  <text x="262" y="18" font-size="13" fill={ink} font-family="system-ui, sans-serif" font-weight="600">Phone position</text>
+  <line x1="262" y1="160" x2="396" y2="160" stroke={ink} stroke-width="1.5" />
+
+  {/* subject in side view */}
+  {(kind === 'in-place' || kind === 'side') && <g>
+    <path d="M326 160 Q325 148 327 138 L333 138 Q335 148 334 160Z" fill={stem} stroke={ink} stroke-width="1.2" />
+    <path d="M316 140 Q330 120 344 140Z" fill={cap} stroke={ink} stroke-width="1.5" />
+  </g>}
+  {kind === 'cap' && <g>
+    <path d="M326 160 Q325 148 327 138 L333 138 Q335 148 334 160Z" fill={stem} stroke={ink} stroke-width="1.2" />
+    <path d="M312 140 Q330 118 348 140Z" fill={cap} stroke={ink} stroke-width="1.5" />
+  </g>}
+  {kind === 'underside' && <g>
+    <path d="M327 106 L333 106 L334 128 L326 128Z" fill={stem} stroke={ink} stroke-width="1.2" />
+    <path d="M312 128 Q330 150 348 128Z" fill={cap} stroke={ink} stroke-width="1.5" />
+    <path d="M312 128 L348 128" stroke="#C9A43A" stroke-width="3" />
+    <path d="M330 106 q-4 -10 -14 -12" stroke={ink} stroke-width="1.2" fill="none" />
+    <text x="262" y="180" font-size="11" fill={ink} font-family="system-ui, sans-serif">held by the stem</text>
+  </g>}
+  {(kind === 'base' || kind === 'section') && <g>
+    <rect x="296" y="152" width="70" height="8" fill="#E3DCCB" stroke={ink} stroke-width="1" />
+    <path d="M304 150 L346 150 L346 146 L304 146Z" fill={stem} stroke={ink} stroke-width="1" />
+    <path d="M344 152 Q356 148 344 142Z" fill={cap} stroke={ink} stroke-width="1" />
+  </g>}
+  {kind === 'scale' && <g>
+    <path d="M326 160 L366 160 L366 138 L326 138Z" fill={stem} stroke={ink} stroke-width="1" />
+    <path d="M364 162 Q386 149 364 136Z" fill={cap} stroke={ink} stroke-width="1" />
+    <rect x="276" y="150" width="34" height="10" fill="#C9B79A" stroke={ink} stroke-width="1" />
+    <rect x="274" y="146" width="38" height="4" fill="#FFFFFF" stroke={ink} stroke-width="1" />
+    <line x1="264" y1="148" x2="396" y2="148" stroke={focus} stroke-width="1.5" stroke-dasharray="5 3" />
+    <text x="264" y="128" font-size="11" fill={focus} font-family="system-ui, sans-serif" font-weight="600">same plane</text>
+    <text x="264" y="176" font-size="10" fill={ink} font-family="system-ui, sans-serif">slip raised to match</text>
+  </g>}
+
+  {/* phone and sightline */}
+  <g>
+    <line x1={ph.x} y1={ph.y} x2={ph.tx} y2={ph.ty} stroke={focus} stroke-width="1.5" stroke-dasharray="4 3" />
+    <g transform={`translate(${ph.x} ${ph.y}) rotate(${ph.r})`}>
+      <rect x="-5" y="-16" width="10" height="32" rx="2.5" fill={ink} />
+      <rect x="-3" y="-13" width="6" height="26" rx="1" fill="#5E6B80" />
+    </g>
+    <text x="262" y="200" font-size="12" fill={ink} font-family="system-ui, sans-serif">{ph.cap}</text>
+  </g>
+</svg>
