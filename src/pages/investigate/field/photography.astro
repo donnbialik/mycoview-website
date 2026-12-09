@@ -126,13 +126,18 @@ const shots = [
   .mv-focus-tip { font-size: .93rem; }
   .mv-focus-key { color: var(--ds-data-match, #1F48C4); font-weight: 700; }
   .mv-step-photo figcaption { margin-top: 6px; font-size: .85rem; overflow-wrap: anywhere; }
+  .mv-step-photo figcaption:empty { display: none; }
   @media (min-width: 701px) {
     .mv-photo-step:has(.mv-step-photo) {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
-      align-items: start;
+      align-items: stretch;
       gap: 20px;
     }
-    .mv-step-photo { margin-top: 0; }
+    /* On wide screens the photo fills the full height of its card, never less than 4:3. */
+    .mv-photo-step > [data-step-photo] { display: flex; flex-direction: column; container-type: inline-size; }
+    .mv-step-photo { margin-top: 0; flex: 1; display: flex; flex-direction: column; }
+    .mv-step-photo .mv-photo-frame { flex: 1; aspect-ratio: auto; min-height: 75cqw; position: relative; }
+    .mv-step-photo .mv-photo-frame > img { position: absolute; inset: 0; }
   }
 </style>
