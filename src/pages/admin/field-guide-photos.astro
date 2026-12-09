@@ -1,22 +1,25 @@
 ---
 import '../../styles/field-photo-frame.css';
 import Base from '../../layouts/Base.astro';
-import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
+import { PHOTO_PAGES, PHOTO_STEPS } from '../../lib/field-guide-photos.js';
 ---
-<Base title="Phone Photos · Admin" tier="lab">
+<Base title="Field guide photos · Admin" tier="lab">
   <div class="station-page">
     <section class="station-content photo-editor">
-      <h1>Phone Photos editor</h1>
-      <p>Load an iNaturalist observation, choose a step, then pick the photo that demonstrates it. You can reuse the same observation across steps or load another one.</p>
-      <p><a href="/admin/feature/">Homepage specimen editor</a> · <a href="/investigate/field/photography/#shots">View the public guide</a></p>
+      <h1>Field guide photos editor</h1>
+      <p>Choose a page and a slot, load an iNaturalist observation, then pick the photo that demonstrates it (or upload one). You can reuse the same observation across slots or load another one.</p>
+      <p><a href="/admin/feature/">Homepage specimen editor</a> · <a id="photo-public-link" href="/investigate/field/photography/#shots">View the public page</a></p>
       <p id="photo-status" role="status">Checking your sign-in…</p>
       <fieldset id="photo-editor" disabled>
-        <legend>Edit step photos</legend>
+        <legend>Edit photos</legend>
+        <label>Page
+          <select id="photo-page">{Object.entries(PHOTO_PAGES).map(([id, page]) => <option value={id}>{page.label}</option>)}</select>
+        </label>
         <form id="photo-lookup">
           <label>iNaturalist observation number or link <input id="photo-lookup-id" required></label>
           <button type="submit">Load observation</button>
         </form>
-        <label>Guide step
+        <label><span id="photo-slot-label">Guide step</span>
           <select id="photo-step">{PHOTO_STEPS.map(([id, label]) => <option value={id}>{label}</option>)}</select>
         </label>
         <p id="photo-library-label" aria-live="polite"></p>
@@ -52,10 +55,10 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
             <label>Credit to show under the upload (optional) <input id="photo-credit" maxlength="250"></label>
             <label><input id="photo-rights" type="checkbox"> I have permission to publish this upload.</label>
           </div>
-          <button type="button" id="photo-remove">Remove from this step</button>
+          <button type="button" id="photo-remove">Remove from this slot</button>
         </div>
         <div class="publish-controls">
-          <button type="button" class="station-button" id="photo-save">Publish step photos</button>
+          <button type="button" class="station-button" id="photo-save">Publish photos for this page</button>
           <p id="photo-publish-status" role="status"></p>
         </div>
       </fieldset>
@@ -87,7 +90,7 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
   #photo-publish-status[data-error] { font-weight: 700; }
 </style>
 <script>
-  import { loadObservation, MAX_UPLOAD, observationId, observationPhotos, photoFrame, photoFrameStyle, PHOTO_STEPS } from '../../lib/field-guide-photos.js';
+  import { loadObservation, MAX_UPLOAD, observationId, observationPhotos, photoFrame, photoFrameStyle, PHOTO_PAGES, PHOTO_STEPS, photoPageName } from '../../lib/field-guide-photos.js';
   import { photoUrl } from '../../lib/feature-sheet.js';
 
   const get = <T extends HTMLElement>(id: string) => document.getElementById('photo-' + id) as T;
@@ -108,9 +111,14 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
   let loaded = '';
   let library: LibraryPhoto[] = [];
   let pending = false;
+  const pageSelect = get<HTMLSelectElement>('page');
+  let page = photoPageName(new URLSearchParams(location.search).get('page'));
+  pageSelect.value = page;
+  const slots = () => PHOTO_PAGES[page as keyof typeof PHOTO_PAGES].slots as unknown as [string, string][];
+  let dirty = false;
 
   async function api(body?: typeof photos) {
-    const response = await fetch('/api/admin/field-guide-photos', body ? {
+    const response = await fetch(`/api/admin/field-guide-photos?page=${encodeURIComponent(page)}`, body ? {
       method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     } : {});
     if (response.redirected || response.status === 401) throw new Error('Your sign-in expired. Sign in again in another tab, then retry here to keep your draft.');
@@ -135,10 +143,10 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
     zoom.value = String(frame.zoom);
     fit.value = frame.fit;
     const style = photoFrameStyle(frame);
-    const shape = pageShapes.get(step.value);
+    const shape = page === 'photography' ? pageShapes.get(step.value) : undefined;
     get('frame').setAttribute('style', `${style};aspect-ratio:${shape ? shape.toFixed(4) : '4 / 3'}`);
     get('frame-phone').setAttribute('style', `${style};aspect-ratio:4 / 3`);
-    get('shape-note').textContent = shape ? '(same shape as on the guide page)' : '(4:3 until the guide page has been measured)';
+    get('shape-note').textContent = page !== 'photography' ? '(4:3, as on the page)' : shape ? '(same shape as on the guide page)' : '(4:3 until the guide page has been measured)';
   }
 
   // The guide page stretches each photo to the height of its step's text on wide screens, so the
@@ -204,7 +212,7 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
       return button;
     }));
     for (const option of step.options) {
-      const label = PHOTO_STEPS.find(([id]) => id === option.value)?.[1];
+      const label = slots().find(([id]) => id === option.value)?.[1];
       option.textContent = photos[option.value] ? `${label} · photo assigned` : label || '';
     }
   }
@@ -289,7 +297,7 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
     });
   };
   get('save').onclick = () => void run(async () => {
-    for (const [id, label] of PHOTO_STEPS) {
+    for (const [id, label] of slots()) {
       const entry = photos[id];
       if (!entry) continue;
       if (!entry.alt.trim() || (entry.kind === 'upload' && !entry.rights)) {
@@ -300,13 +308,45 @@ import { PHOTO_STEPS } from '../../lib/field-guide-photos.js';
     }
     publishStatus.textContent = 'Publishing…';
     photos = await api(photos);
+    dirty = false;
     render();
-    publishStatus.textContent = 'Published. The public guide may take a minute to update.';
+    publishStatus.textContent = 'Published. The public page may take a minute to update.';
   }, publishStatus);
-  api().then(saved => {
-    photos = saved;
+  function showPage() {
+    const info = PHOTO_PAGES[page as keyof typeof PHOTO_PAGES];
+    get('slot-label').textContent = info.slotLabel;
+    get<HTMLAnchorElement>('public-link').href = info.path + info.anchor;
+    step.replaceChildren(...slots().map(([id, label]) => new Option(label, id)));
+    const url = new URL(location.href);
+    url.searchParams.set('page', page);
+    history.replaceState(null, '', url);
+  }
+  function loadPage() {
+    showPage();
+    photos = {};
+    dirty = false;
     render();
-    editor.disabled = false;
-    status.textContent = 'Ready to edit.';
-  }).catch(error => { status.textContent = error.message; });
+    editor.disabled = true;
+    status.textContent = 'Loading saved photos…';
+    api().then(saved => {
+      photos = saved;
+      render();
+      editor.disabled = false;
+      status.textContent = 'Ready to edit.';
+    }).catch(error => { status.textContent = error.message; editor.disabled = false; });
+  }
+  pageSelect.onchange = () => {
+    if (dirty && !window.confirm('You have unpublished changes on this page. Switch anyway and discard them?')) {
+      pageSelect.value = page;
+      return;
+    }
+    page = photoPageName(pageSelect.value);
+    loadPage();
+  };
+  editor.addEventListener('input', event => { const id = (event.target as HTMLElement).id; if (event.target !== pageSelect && event.target !== step && id !== 'photo-lookup-id') dirty = true; });
+  editor.addEventListener('click', event => {
+    const target = event.target as HTMLElement;
+    if (target.closest('#photo-library button, #photo-remove, #photo-reset-frame')) dirty = true;
+  });
+  loadPage();
 </script>

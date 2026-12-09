@@ -10,6 +10,21 @@ export const PHOTO_STEPS = [
   ['scale', 'Scale and number'],
 ];
 export const PHOTO_KEY = 'field-guide-photos:photography';
+export const GENUS_SLOTS = [
+  ['amanita', 'Amanita'],
+  ['cortinarius', 'Cortinarius'],
+  ['lactarius', 'Lactarius and milkcaps'],
+  ['russula', 'Russula'],
+  ['boletes', 'Boletes'],
+  ['waxcaps', 'Waxcaps'],
+];
+// Pages whose photo slots the editor manages. Each page's photos are stored under their own key.
+export const PHOTO_PAGES = {
+  photography: { key: PHOTO_KEY, label: 'Phone photos', path: '/investigate/field/photography/', anchor: '#shots', slotLabel: 'Guide step', slots: PHOTO_STEPS },
+  'genus-notes': { key: 'field-guide-photos:genus-notes', label: 'Genus notes', path: '/investigate/field/genus-notes/', anchor: '#cards', slotLabel: 'Genus card', slots: GENUS_SLOTS },
+};
+/** @param {unknown} name */
+export const photoPageName = name => (typeof name === 'string' && Object.hasOwn(PHOTO_PAGES, name) ? name : 'photography');
 export const MAX_UPLOAD = 600_000;
 const LICENSES = new Set(['cc0', 'cc-by', 'cc-by-nc', 'cc-by-sa', 'cc-by-nc-sa', 'cc-by-nd', 'cc-by-nc-nd']);
 export const observationLink = id => `https://www.inaturalist.org/observations/${id}`;
@@ -61,11 +76,11 @@ export function photoFrameStyle(value) {
   return `--photo-x:${x}%;--photo-y:${y}%;--photo-zoom:${zoom};--photo-fit:${fit}`;
 }
 
-export async function validatePhotos(input, fetchObservation = loadObservation) {
+export async function validatePhotos(input, fetchObservation = loadObservation, slots = PHOTO_STEPS) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a set of step photos.');
   const output = {};
   const observations = new Map();
-  for (const [step, label] of PHOTO_STEPS) {
+  for (const [step, label] of slots) {
     const entry = input[step];
     if (!entry) continue;
     const frame = photoFrame(entry.frame);
@@ -88,9 +103,9 @@ export async function validatePhotos(input, fetchObservation = loadObservation) 
   return output;
 }
 
-export function renderStepPhoto(step, entry) {
+export function renderStepPhoto(step, entry, page = 'photography') {
   // iNat 'large' is about 1 MB; serve 'medium' (500 px) by default and 'large' only to screens that need it.
-  const url = entry.kind === 'inat' ? photoUrl(entry, 'medium') : `/api/field-guide-photo?step=${step}`;
+  const url = entry.kind === 'inat' ? photoUrl(entry, 'medium') : `/api/field-guide-photo?step=${step}${page === 'photography' ? '' : `&page=${page}`}`;
   const srcset = entry.kind === 'inat' ? ` srcset="${esc(photoUrl(entry, 'medium'))} 500w, ${esc(photoUrl(entry, 'large'))} 1024w" sizes="(max-width: 700px) 90vw, 360px"` : '';
   const link = entry.observation ? `<a href="${observationLink(entry.observation)}">View iNaturalist observation</a>` : '';
   return `<figure class="mv-step-photo"><div class="mv-photo-frame" style="${photoFrameStyle(entry.frame)}"><img src="${esc(url)}"${srcset} alt="${esc(entry.alt)}" loading="lazy" decoding="async"></div><figcaption>${[link, esc(entry.credit)].filter(Boolean).join(' · ')}</figcaption></figure>`;
