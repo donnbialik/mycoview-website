@@ -1,0 +1,175 @@
+---
+// Illustrations for the light, ten-second check and observation sections of the Phone photos guide.
+interface Props { kind: string; label: string }
+const { kind, label } = Astro.props;
+
+const ink = 'var(--ds-ink, #1A120A)';
+const blue = 'var(--ds-data-match, #1F48C4)';
+const red = 'var(--ds-data-far, #C02A22)';
+const green = '#1E6B3A';
+const cap = '#D98A5B';
+const stem = '#F0D27A';
+const gill = '#E8CFA0';
+const flesh = '#F3E2A6';
+const font = 'system-ui, sans-serif';
+
+// A small mushroom centred at (cx, base y), width w.
+const shroom = (cx: number, by: number, w: number) => ({
+  cap: `M${cx - w / 2} ${by - w * 0.55} Q${cx} ${by - w * 1.15} ${cx + w / 2} ${by - w * 0.55}Z`,
+  stem: { x: cx - w * 0.1, y: by - w * 0.55, w: w * 0.2, h: w * 0.55 },
+});
+const m = shroom(60, 96, 50);
+
+// Gill lines radiating from the stem in the ten-second-check drawing.
+const GILL_LINES = Array.from({ length: 14 }, (_, i) => {
+  const a = (i * Math.PI) / 7;
+  return [52 + Math.cos(a) * 8, 50 + Math.sin(a) * 8, 52 + Math.cos(a) * 32, 50 + Math.sin(a) * 32];
+});
+---
+{kind === 'light-do' && (
+  <svg class="mv-page-art" viewBox="0 0 360 124" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    {/* shade it */}
+    <circle cx="16" cy="18" r="9" fill="#F5C518" />
+    <g stroke="#F5C518" stroke-width="2">{[0, 45, 90, 135, 180, 225, 270, 315].map(a => <line x1={16 + Math.cos(a * Math.PI / 180) * 12} y1={18 + Math.sin(a * Math.PI / 180) * 12} x2={16 + Math.cos(a * Math.PI / 180) * 16} y2={18 + Math.sin(a * Math.PI / 180) * 16} />)}</g>
+    <path d="M24 26 L112 96 L64 96Z" fill="#000" opacity=".12" />
+    <circle cx="96" cy="30" r="8" fill="none" stroke={ink} stroke-width="2" /><path d="M86 24 L106 24" stroke={ink} stroke-width="3" />
+    <path d="M96 38 L96 70 M96 46 L84 60 M96 70 L88 96 M96 70 L104 96" stroke={ink} stroke-width="2.2" fill="none" />
+    <path d="M58 88 Q70 70 82 88Z" fill={cap} stroke={ink} stroke-width="1.2" /><rect x="67" y="88" width="6" height="8" fill={stem} stroke={ink} stroke-width=".8" />
+    <line x1="4" y1="96" x2="116" y2="96" stroke={ink} stroke-width="1.2" />
+    <text x="60" y="116" font-size="11.5" font-weight="700" text-anchor="middle" fill={green} font-family={font}>shade it</text>
+
+    {/* white card in frame */}
+    <rect x="124" y="4" width="112" height="92" rx="4" fill="#E9EFE1" stroke={ink} stroke-width="1.2" />
+    <path d="M140 70 Q160 40 180 70Z" fill={cap} stroke={ink} stroke-width="1.2" /><rect x="156" y="70" width="8" height="18" fill={stem} stroke={ink} stroke-width="1" />
+    <rect x="188" y="52" width="40" height="34" fill="#FFFFFF" stroke={ink} stroke-width="1.2" />
+    <g stroke={ink} stroke-width="1"><line x1="192" y1="60" x2="224" y2="60" />{[192, 200, 208, 216, 224].map(x => <line x1={x} y1="56" x2={x} y2="64" />)}</g>
+    <text x="208" y="78" font-size="8" text-anchor="middle" fill={ink} font-family={font}>MG-1234</text>
+    <text x="180" y="116" font-size="11.5" font-weight="700" text-anchor="middle" fill={green} font-family={font}>white card in frame</text>
+
+    {/* again after 5 minutes */}
+    <path d="M250 58 Q270 30 290 58 L274 58 L274 92 L266 92 L266 58Z" fill={flesh} stroke={ink} stroke-width="1.2" />
+    <path d="M304 58 Q324 30 344 58 L328 58 L328 92 L320 92 L320 58Z" fill={flesh} stroke={ink} stroke-width="1.2" />
+    <ellipse cx="324" cy="52" rx="12" ry="5" fill="#5B8FC9" opacity=".8" /><rect x="320" y="58" width="8" height="18" fill="#5B8FC9" opacity=".6" />
+    <text x="270" y="108" font-size="10" text-anchor="middle" fill={ink} font-family={font}>cut</text>
+    <text x="324" y="108" font-size="10" text-anchor="middle" fill={ink} font-family={font}>5 min later</text>
+    <path d="M292 74 L302 74" stroke={ink} stroke-width="1.5" marker-end="url(#arr)" />
+    <defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill={ink} /></marker></defs>
+    <text x="298" y="122" font-size="11.5" font-weight="700" text-anchor="middle" fill={green} font-family={font}>shoot again</text>
+  </svg>
+)}
+
+{kind === 'light-avoid' && (
+  <svg class="mv-page-art" viewBox="0 0 360 124" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <defs>
+      <filter id="soft"><feGaussianBlur stdDeviation="3" /></filter>
+      <clipPath id="dapple-cap"><path d="M24 80 Q60 20 96 80Z" /></clipPath>
+    </defs>
+    {/* dappled sun */}
+    <path d="M24 80 Q60 20 96 80Z" fill={cap} stroke={ink} stroke-width="1.5" />
+    <g clip-path="url(#dapple-cap)">
+      <ellipse cx="48" cy="58" rx="10" ry="7" fill="#FFF3C4" /><ellipse cx="74" cy="66" rx="8" ry="6" fill="#FFF3C4" />
+      <ellipse cx="62" cy="44" rx="9" ry="5" fill="#5A3A22" opacity=".6" /><ellipse cx="86" cy="76" rx="9" ry="5" fill="#5A3A22" opacity=".6" />
+    </g>
+    <rect x="54" y="80" width="12" height="16" fill={stem} stroke={ink} stroke-width="1" />
+    <line x1="4" y1="96" x2="116" y2="96" stroke={ink} stroke-width="1.2" />
+    <text x="60" y="116" font-size="11.5" font-weight="700" text-anchor="middle" fill={red} font-family={font}>dappled sun</text>
+
+    {/* flash up close */}
+    <rect x="128" y="20" width="16" height="60" rx="4" fill={ink} />
+    <path d="M150 34 L158 34 L154 44 L162 44 L148 62 L152 48 L146 48Z" fill="#F5C518" stroke={ink} stroke-width=".8" />
+    <path d="M176 60 Q206 26 236 60Z" fill={cap} stroke={ink} stroke-width="1.5" />
+    <path d="M178 60 L234 60 L228 68 L184 68Z" fill="#FFFFFF" stroke={ink} stroke-width="1" />
+    <rect x="200" y="68" width="12" height="26" fill={stem} stroke={ink} stroke-width="1" />
+    <text x="206" y="82" font-size="9" text-anchor="middle" fill={red} font-family={font}> </text>
+    <text x="182" y="116" font-size="11.5" font-weight="700" text-anchor="middle" fill={red} font-family={font}>flash up close</text>
+
+    {/* portrait blur on the subject */}
+    <g>
+      <path d="M262 72 Q298 16 334 72Z" fill={cap} stroke={ink} stroke-width="1.5" />
+      <rect x="292" y="72" width="12" height="22" fill={stem} stroke={ink} stroke-width="1" />
+    </g>
+    <g filter="url(#soft)" opacity=".95">
+      <path d="M300 72 Q318 34 336 72Z" fill={cap} />
+      <rect x="298" y="72" width="8" height="22" fill={stem} />
+    </g>
+    <line x1="250" y1="96" x2="356" y2="96" stroke={ink} stroke-width="1.2" />
+    <text x="300" y="116" font-size="11.5" font-weight="700" text-anchor="middle" fill={red} font-family={font}>portrait-mode blur</text>
+    {[60, 182, 300].map(cx => <g stroke={red} stroke-width="2.5"><line x1={cx + 36} y1="6" x2={cx + 48} y2="18" /><line x1={cx + 48} y1="6" x2={cx + 36} y2="18" /></g>)}
+  </svg>
+)}
+
+{kind === 'check' && (
+  <svg class="mv-page-art" viewBox="0 0 360 120" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    {/* 1 zoom in on the underside */}
+    <circle cx="52" cy="50" r="34" fill={gill} stroke={ink} stroke-width="1.5" />
+    <g stroke="#B08A4A" stroke-width="1.4">{GILL_LINES.map(([x1, y1, x2, y2]) => <line x1={x1} y1={y1} x2={x2} y2={y2} />)}</g>
+    <circle cx="52" cy="50" r="7" fill={stem} stroke={ink} stroke-width="1" />
+    <circle cx="70" cy="40" r="16" fill="none" stroke={ink} stroke-width="3" /><line x1="82" y1="52" x2="96" y2="66" stroke={ink} stroke-width="4" stroke-linecap="round" />
+    <text x="56" y="108" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}><tspan font-weight="700">1</tspan> underside crisp?</text>
+
+    {/* 2 base in a photo */}
+    <rect x="150" y="10" width="64" height="72" rx="3" fill="#FFFFFF" stroke={ink} stroke-width="1.5" />
+    <rect x="176" y="14" width="12" height="40" fill={stem} stroke={ink} stroke-width="1" />
+    <path d="M172 52 Q166 62 174 70 Q182 76 192 70 Q198 62 192 52Z" fill="#EFE7D6" stroke={ink} stroke-width="1" />
+    <path d="M168 66 Q166 80 182 80 Q198 80 198 66 Q182 74 168 66Z" fill="#7A5A3A" />
+    <text x="182" y="108" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}><tspan font-weight="700">2</tspan> base in a photo?</text>
+
+    {/* 3 slip or scale */}
+    <rect x="262" y="30" width="80" height="40" fill="#FFFFFF" stroke={ink} stroke-width="1.5" />
+    <g stroke={ink} stroke-width="1.2"><line x1="268" y1="40" x2="336" y2="40" />{[268, 285, 302, 319, 336].map(x => <line x1={x} y1="34" x2={x} y2="46" />)}</g>
+    <text x="302" y="62" font-size="11" font-weight="700" text-anchor="middle" fill={ink} font-family={font}>MG-1234</text>
+    <text x="302" y="108" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}><tspan font-weight="700">3</tspan> slip or scale?</text>
+    {[[96, 14], [222, 14], [346, 14]].map(([x, y]) => <g><circle cx={x} cy={y} r="10" fill={green} /><path d={`M${x - 5} ${y} l3.5 4 l6.5 -8`} stroke="#fff" stroke-width="2.4" fill="none" /></g>)}
+  </svg>
+)}
+
+{kind === 'observation' && (
+  <svg class="mv-page-art" viewBox="0 0 360 150" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <defs><marker id="arr2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill={ink} /></marker></defs>
+    {/* three photos from one find */}
+    {[[8, 'cap'], [56, 'underside'], [104, 'habitat']].map(([y, t]) => <g>
+      <rect x="6" y={Number(y)} width="62" height="40" rx="3" fill="#E9EFE1" stroke={ink} stroke-width="1.2" />
+      {t === 'cap' && <circle cx="37" cy={Number(y) + 20} r="14" fill={cap} stroke={ink} stroke-width="1" />}
+      {t === 'underside' && <g><circle cx="37" cy={Number(y) + 20} r="14" fill={gill} stroke={ink} stroke-width="1" /><circle cx="37" cy={Number(y) + 20} r="4" fill={stem} /></g>}
+      {t === 'habitat' && <g><rect x="12" y={Number(y) + 6} width="10" height="30" fill="#8C6A47" /><path d={`M34 ${Number(y) + 30} Q42 ${Number(y) + 18} 50 ${Number(y) + 30}Z`} fill={cap} stroke={ink} stroke-width=".8" /><rect x="40" y={Number(y) + 30} width="4" height="6" fill={stem} /></g>}
+      <text x="74" y={Number(y) + 24} font-size="10" fill={ink} font-family={font}>{t}</text>
+      <path d={`M124 ${Number(y) + 20} L160 75`} stroke={ink} stroke-width="1.2" fill="none" marker-end="url(#arr2)" />
+    </g>)}
+    {/* one observation */}
+    <rect x="166" y="10" width="188" height="130" rx="6" fill="#FFFFFF" stroke={ink} stroke-width="1.8" />
+    <text x="176" y="28" font-size="11.5" font-weight="700" fill={ink} font-family={font}>One observation</text>
+    <g>{[0, 1, 2].map(i => <rect x={176 + i * 36} y="36" width="32" height="24" rx="2" fill="#E9EFE1" stroke={ink} stroke-width="1" />)}</g>
+    <path d="M182 74 a5 5 0 1 1 10 0 c0 5 -5 9 -5 9 s-5 -4 -5 -9Z" fill={red} />
+    <text x="198" y="82" font-size="10" fill={ink} font-family={font}>date and pin match the find</text>
+    <text x="176" y="102" font-size="10" fill={ink} font-family={font} font-style="italic">“On a fallen log, shaded hardwoods”</text>
+    <rect x="176" y="112" width="168" height="20" rx="3" fill="#F6F1E7" stroke={ink} stroke-width="1" />
+    <text x="182" y="126" font-size="10.5" fill={ink} font-family={font}>ID: <tspan font-weight="700">genus you’re sure of</tspan></text>
+  </svg>
+)}
+
+{kind === 'id-ladder' && (
+  <svg class="mv-page-art mv-page-art--ladder" viewBox="0 0 360 196" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    {[['Fungi', 'kingdom'], ['Boletales', 'order'], ['Boletaceae', 'family'], ['Genus', 'e.g. a bolete genus'], ['Species', 'or provisional']].map(([t, s], i) => {
+      const y = 8 + i * 36, sure = 3 >= i;
+      return <g>
+        <rect x="20" y={y} width="160" height="28" rx="5" fill={sure ? '#DCEBDD' : '#FFFFFF'} stroke={ink} stroke-width={sure ? 1.5 : 1.2} stroke-dasharray={sure ? '' : '5 4'} />
+        <text x="30" y={y + 18} font-size="12.5" font-weight="700" fill={ink} font-family={font}>{t}</text>
+        <text x="172" y={y + 18} font-size="10" text-anchor="end" fill={ink} font-family={font}>{s}</text>
+      </g>;
+    })}
+    <line x1="10" y1="12" x2="10" y2="140" stroke={green} stroke-width="3" />
+    <text x="196" y="30" font-size="11.5" font-weight="700" fill={green} font-family={font}>Go as far as you’re sure.</text>
+    <text x="196" y="46" font-size="10.5" fill={ink} font-family={font}>Fungi is fine. Genus is usually</text>
+    <text x="196" y="60" font-size="10.5" fill={ink} font-family={font}>the best choice.</text>
+    <path d="M186 130 L196 122" stroke={green} stroke-width="1.5" />
+    <text x="196" y="124" font-size="11.5" font-weight="700" fill={green} font-family={font}>Stop here unless certain</text>
+    <text x="196" y="166" font-size="10.5" fill={blue} font-weight="700" font-family={font}>Sequencing usually gets</text>
+    <text x="196" y="180" font-size="10.5" fill={blue} font-weight="700" font-family={font}>here later</text>
+    <path d="M192 168 Q186 168 182 166" stroke={blue} stroke-width="1.5" fill="none" />
+  </svg>
+)}

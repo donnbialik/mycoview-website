@@ -4,6 +4,7 @@ import FieldGuide from '../../../components/FieldGuide.astro';
 import FieldContext from '../../../components/FieldContext.astro';
 import ShotDiagram from '../../../components/ShotDiagram.astro';
 import FocusArt from '../../../components/FocusArt.astro';
+import PageArt from '../../../components/PageArt.astro';
 import { LENS_RANGES, PHONES } from '../../../lib/phone-focus.js';
 import { PHOTO_STEPS } from '../../../lib/field-guide-photos.js';
 // Phone photography for identification: the shot list, getting it in focus, and checking before you leave.
@@ -19,6 +20,12 @@ const sources = [
   { cite: 'Google. <em>9 things to know about Pixel 9 cameras</em> (ultra-wide focuses as close as 2 cm).', url: 'https://blog.google/products/pixel/google-pixel-9-ai-camera-features/' },
   { cite: 'Halide technical readout for iPhone 15 Pro (copy): ultra-wide 2 cm, main 20 cm, 3× telephoto 60 cm.', url: 'https://gist.github.com/extratone/2c9c6b183f21cdd057b5111c574e255a' },
   { cite: 'GSMArena. <em>Google Pixel 9 Pro XL review</em> (5× telephoto focuses from about 75 cm).', url: 'https://m.gsmarena.com/google_pixel_9_pro_xl-review-2738p5.php' },
+  { cite: 'iNaturalist Help. <em>What is an Identification?</em> (add identifications at a level you are confident of, supported by the evidence).', url: 'https://help.inaturalist.org/en/support/solutions/articles/151000170241' },
+  { cite: 'iNaturalist. <em>New iNaturalist app for iPhone</em> (the match screen shows how confident the suggestions are).', url: 'https://www.inaturalist.ca/blog/108940-new-inaturalist-app-for-iphone' },
+  { cite: 'iNaturalist Community Forum. Request to bring the iPhone app’s match percentage for suggestions to Android.', url: 'https://forum.inaturalist.org/t/feature-parity-request-ai-match-percentage-confidence-score-for-android-app/79843' },
+  { cite: 'iNaturalist Australia (ALA). <em>iNat tips and tricks</em> (agreeing without checking can make observations Research Grade by mistake).', url: 'https://inaturalist.ala.org.au/posts/18538-01-inat-tips-tricks-cassi' },
+  { cite: 'Rewilding Report. <em>How to take better iNaturalist photos and recordings</em> (the percentage reflects visual similarity, not a guarantee).', url: 'https://rewildingreport.com/actions/inaturalist-observation-best-practices' },
+  { cite: 'iNaturalist. <em>Getting started</em> (a coarser ID added after a finer one can read as disagreement).', url: 'https://www.inaturalist.org/pages/getting+started' },
 ];
 const tour = [
   { title: 'Phone photos that can be identified', body: '<p>Most unidentifiable observations aren’t bad mushrooms, they’re missing views or out of focus. This walk-through covers the shots to take, how to get them sharp on a phone, and a ten-second check before you walk away.</p>' },
@@ -177,14 +184,15 @@ const shots = [
   <h2>Colour is evidence. Some of it doesn’t last.</h2>
   <p>FunDiS notes that photographs may not show colours accurately, which is why written notes on colour still matter.<sup class="mv-ref"><a href="#sources">2</a></sup> Some colour changes take minutes to appear after cutting (their guide shows a <em>Russula</em> turning pink-brown five minutes after it was cut),<sup class="mv-ref"><a href="#sources">2</a></sup> and others, like a bolete’s blue bruise, can fade.</p>
   <div class="mv-guide-do">
-    <div><h3>Do</h3><ul><li>Shade the mushroom with your body or hat in harsh sun</li><li>Get your field slip or a white card in one frame, for a colour reference</li><li>If you cut a collected specimen, photograph the surface straight away and again a few minutes later</li></ul></div>
-    <div><h3>Avoid</h3><ul><li>Dappled sun across the cap, which hides real colours</li><li>Flash straight on at close range, which blows out pale gills</li><li>“Beauty” filters and portrait-mode blur on the subject</li></ul></div>
+    <div><h3>Do</h3><PageArt kind="light-do" label="Three ways to get true colour: a person standing so their shadow shades the mushroom from the sun, a white card with a ruler beside the mushroom, and a cut mushroom photographed again five minutes later after it has stained blue." /><ul><li>Shade the mushroom with your body or hat in harsh sun</li><li>Get your field slip or a white card in one frame, for a colour reference</li><li>If you cut a collected specimen, photograph the surface straight away and again a few minutes later</li></ul></div>
+    <div><h3>Avoid</h3><PageArt kind="light-avoid" label="Three things to avoid, each crossed out: dappled sun making bright and dark patches on the cap, a phone flash washing pale gills out to white, and portrait mode blurring half of the mushroom." /><ul><li>Dappled sun across the cap, which hides real colours</li><li>Flash straight on at close range, which blows out pale gills</li><li>“Beauty” filters and portrait-mode blur on the subject</li></ul></div>
   </div>
 </section>
 
 <section id="check">
 
   <h2>The ten-second check.</h2>
+  <PageArt kind="check" label="Three checks, each ticked: 1, a magnifier over the gills to see they are crisp; 2, a photo that includes the base with its soil; 3, a field slip with a scale." />
   <ol class="mv-guide-steps">
     <li><p>If you could photograph the underside, zoom in. Are the gills, pores or teeth crisp?</p></li>
     <li><p>If the base was visible or you collected the mushroom whole, is the base in at least one photo?</p></li>
@@ -201,8 +209,46 @@ const shots = [
     <li><p>Add the photos you took of this mushroom.</p></li>
     <li><p>Check that the date and map pin match when and where you found it.</p></li>
     <li><p>In the notes, record what it was growing on and a detail about the habitat. For example, “On a fallen log in a shaded hardwood forest.” Add any feature the photos missed, such as a colour change you saw.</p></li>
-    <li><p>Use the most specific identification you can support. Choose <strong>Fungi</strong> if that’s all you know.</p></li>
+    <li>
+      <p><strong>Identify only as far as you’re sure.</strong> A confident-looking species guess that turns out wrong muddies the record for everyone who uses it.<sup class="mv-ref"><a href="#sources">12</a></sup> Choose a genus if you know it, and <strong>Fungi</strong> if that’s all you know.</p>
+      <p>The iNaturalist iPhone app shows a match percentage beside its suggestions.<sup class="mv-ref"><a href="#sources">13</a></sup><sup class="mv-ref"><a href="#sources">14</a></sup> Unless you’re certain of the species, the genus is usually the best choice. If the mushroom is sequenced, the DNA result will usually take it to a species or a provisional name later.</p>
+      <PageArt kind="id-ladder" label="A ladder of identification levels from Fungi through order, family and genus to species. The levels down to genus are shaded as safe to use when you are sure; a marker says stop at genus unless certain; species is dashed, with a note that sequencing usually gets there later." />
+      <div class="mv-focus-more">
+        <button type="button" data-open="id-why">Why not guess the species?</button>
+        <button type="button" data-open="id-percent">Reading the app’s match percentage</button>
+        <button type="button" data-open="id-dna">Where sequencing fits</button>
+      </div>
+      <dialog id="id-why" class="mv-focus-dialog" aria-labelledby="id-why-h">
+        <button type="button" class="mv-dialog-close" data-close aria-label="Close">×</button>
+        <h4 id="id-why-h">Why not guess the species?</h4>
+        <p>iNaturalist asks for identifications at a level you’re confident of and that the photos support.<sup class="mv-ref"><a href="#sources">12</a></sup> A wrong species name is harder to fix than a correct genus:</p>
+        <ul>
+          <li>Others may agree with it without checking, and the observation can reach Research Grade by mistake.<sup class="mv-ref"><a href="#sources">15</a></sup></li>
+          <li>People searching for that species, and anyone mapping it, pick up the wrong record.</li>
+          <li>Pulling it back later is awkward: a coarser ID added after a finer one reads as disagreement.<sup class="mv-ref"><a href="#sources">17</a></sup></li>
+        </ul>
+        <p>A correct genus, or even just Fungi, sends the observation to people who know that group, and nothing has to be undone.</p>
+      </dialog>
+      <dialog id="id-percent" class="mv-focus-dialog" aria-labelledby="id-percent-h">
+        <button type="button" class="mv-dialog-close" data-close aria-label="Close">×</button>
+        <h4 id="id-percent-h">Reading the app’s match percentage</h4>
+        <p>The iNaturalist iPhone app shows a percentage beside each suggestion, and its match screen puts your photo next to photos of the suggested taxon.<sup class="mv-ref"><a href="#sources">13</a></sup><sup class="mv-ref"><a href="#sources">14</a></sup> The percentage measures how closely your photo resembles that taxon. It isn’t a guarantee, and unusual angles or look-alike species can throw it off.<sup class="mv-ref"><a href="#sources">16</a></sup></p>
+        <ul>
+          <li><strong>High percentage, features you can check yourself:</strong> the species may be fine.</li>
+          <li><strong>High percentage, but you can’t say why:</strong> choose the genus.</li>
+          <li><strong>Several suggestions close together:</strong> go up to the level they all share, often the genus or family.</li>
+        </ul>
+      </dialog>
+      <dialog id="id-dna" class="mv-focus-dialog" aria-labelledby="id-dna-h">
+        <button type="button" class="mv-dialog-close" data-close aria-label="Close">×</button>
+        <h4 id="id-dna-h">Where sequencing fits</h4>
+        <p>If you keep a dried specimen and it’s sequenced, its DNA barcode is posted back to the observation. That result will usually take the identification to a species, or to a provisional name when it doesn’t match a described species.</p>
+        <p>So a genus-level ID loses nothing. It’s a sound starting point that sequencing can build on, while a wrong species name has to be corrected first.</p>
+        <p>See the <a href="/investigate/provisional-taxonomist/">Provisional Taxonomist Guide</a> for what to do when a provisional name comes back.</p>
+      </dialog>
+    </li>
   </ol>
+  <PageArt kind="observation" label="Cap, underside and habitat photos from one find, with arrows joining them into a single iNaturalist observation that has a matching date and map pin, a habitat note, and an ID at a genus you are sure of." />
   <p><strong>Try it on your next walk.</strong> Choose one mushroom you would usually photograph only from above. Add a sharp underside view if you can get it in place, write down what it grew on, and post the find to iNaturalist.</p>
   <p><a href="https://www.inaturalist.org/observations/upload">Upload on the web</a> · <a href="https://help.inaturalist.org/en/support/solutions/articles/151000192921-how-to-make-an-observation">How to post from your phone</a></p>
   <p>Before you submit, check that the cap, underside, and habitat photos from this find are grouped into one observation. Use separate observations for different finds.</p>
@@ -246,6 +292,10 @@ const shots = [
 
 <style is:global>
   .mv-focus-lead { max-width: 760px; }
+  .mv-page-art { display: block; width: 100%; max-width: 360px; height: auto; margin: 6px 0 12px; }
+  .mv-page-art--ladder { max-width: 420px; }
+  #check > .mv-page-art, #observation > .mv-page-art { max-width: 480px; background: var(--ds-panel, #fff); border: 1px solid #D9CCB6; border-radius: 8px; padding: 10px 12px; box-sizing: border-box; }
+  .mv-guide-steps li .mv-focus-more { margin-top: 4px; }
   .mv-focus-core { font-size: 1.08rem; max-width: 700px; margin: 0 0 14px; }
   .mv-focus-tiles { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
   .mv-focus-tiles li { background: #F6F1E7; border: 1px solid #E0D3BC; border-radius: 8px; padding: 12px 14px; display: grid; gap: 2px; }
