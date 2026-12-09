@@ -1,0 +1,174 @@
+---
+// Illustrations for the "Tell the phone what to focus on" section of the Phone photos guide.
+interface Props { kind: string; label: string }
+const { kind, label } = Astro.props;
+
+const ink = 'var(--ds-ink, #1A120A)';
+const blue = 'var(--ds-data-match, #1F48C4)';
+const red = 'var(--ds-data-far, #C02A22)';
+const cap = '#D98A5B';
+const stem = '#F0D27A';
+const gill = '#E8CFA0';
+const leaf = '#8DB07A';
+const font = 'system-ui, sans-serif';
+
+// Distance chart: log scale from 1 cm to 100 cm.
+const X0 = 150, X1 = 610;
+const x = (cm: number) => X0 + (X1 - X0) * Math.log10(cm) / 2;
+const LANES: [string, number, number][] = [
+  ['0.5× ultra-wide', 2, 5],
+  ['1× main', 10, 20],
+  ['2×–5× tele', 20, 75],
+];
+const TICKS = [1, 2, 5, 10, 20, 50, 100];
+---
+{kind === 'distance' && (
+  <svg class="mv-focus-art mv-focus-art--wide" viewBox="0 0 640 236" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <defs>
+      <pattern id="blur-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="8" height="8" fill="#F3E3DF" /><line x1="0" y1="0" x2="0" y2="8" stroke="#E2B8AF" stroke-width="3" />
+      </pattern>
+      <linearGradient id="maybe" x1="0" x2="1"><stop offset="0" stop-color="#F3E3DF" /><stop offset="1" stop-color="#DCEBDD" /></linearGradient>
+    </defs>
+    {/* phone at the left edge, lens facing right */}
+    <rect x="122" y="36" width="14" height="140" rx="5" fill={ink} />
+    <circle cx="140" cy="58" r="5" fill="#5E6B80" stroke={ink} stroke-width="2" />
+    <text x="20" y="22" font-size="13" font-weight="700" fill={ink} font-family={font}>Closest sharp distance, measured from the lens</text>
+    {LANES.map(([name, lo, hi], i) => {
+      const y = 44 + i * 46;
+      return <g>
+        <text x="20" y={y + 20} font-size="12.5" fill={ink} font-family={font}>{name}</text>
+        <rect x={X0} y={y} width={x(lo) - X0} height="30" fill="url(#blur-hatch)" />
+        <rect x={x(lo)} y={y} width={x(hi) - x(lo)} height="30" fill="url(#maybe)" />
+        <rect x={x(hi)} y={y} width={X1 - x(hi)} height="30" fill="#DCEBDD" />
+        <rect x={X0} y={y} width={X1 - X0} height="30" fill="none" stroke={ink} stroke-width="1" />
+        <text x={(X0 + x(lo)) / 2} y={y + 19} font-size="11" text-anchor="middle" fill={red} font-family={font} font-weight="600">{x(lo) - X0 > 70 ? 'too close' : ''}</text>
+        <text x={x(lo) + 6} y={y + 19} font-size="11" fill="#1E6B3A" font-family={font} font-weight="600">sharp from about {lo}–{hi} cm</text>
+      </g>;
+    })}
+    {/* scale */}
+    <line x1={X0} y1="186" x2={X1} y2="186" stroke={ink} stroke-width="1.5" />
+    {TICKS.map(t => <g>
+      <line x1={x(t)} y1="182" x2={x(t)} y2="192" stroke={ink} stroke-width="1.5" />
+      <text x={x(t)} y="206" font-size="11.5" text-anchor="middle" fill={ink} font-family={font}>{t} cm</text>
+    </g>)}
+    <rect x="20" y="216" width="14" height="10" fill="url(#blur-hatch)" stroke={ink} stroke-width=".8" />
+    <text x="40" y="225" font-size="11.5" fill={ink} font-family={font}>can’t focus</text>
+    <rect x="130" y="216" width="14" height="10" fill="url(#maybe)" stroke={ink} stroke-width=".8" />
+    <text x="150" y="225" font-size="11.5" fill={ink} font-family={font}>depends on the phone</text>
+    <rect x="300" y="216" width="14" height="10" fill="#DCEBDD" stroke={ink} stroke-width=".8" />
+    <text x="320" y="225" font-size="11.5" fill={ink} font-family={font}>sharp</text>
+    <text x="620" y="225" font-size="11" text-anchor="end" fill={ink} font-family={font} font-style="italic">log scale</text>
+  </svg>
+)}
+
+{kind === 'tap' && (
+  <svg class="mv-focus-art" viewBox="0 0 300 180" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <rect x="70" y="6" width="160" height="168" rx="16" fill={ink} />
+    <rect x="78" y="16" width="144" height="148" rx="8" fill="#E9EFE1" />
+    <ellipse cx="98" cy="44" rx="26" ry="12" fill={leaf} opacity=".55" />
+    <ellipse cx="206" cy="132" rx="30" ry="14" fill={leaf} opacity=".55" />
+    <ellipse cx="200" cy="40" rx="20" ry="9" fill={leaf} opacity=".45" />
+    <path d="M100 150 Q150 136 200 150 L222 164 L78 164Z" fill="#C9B28C" />
+    <path d="M142 146 Q140 120 144 104 L156 104 Q160 120 158 146Z" fill={stem} stroke={ink} stroke-width="1.2" />
+    <path d="M112 106 Q150 62 188 106Z" fill={cap} stroke={ink} stroke-width="1.5" />
+    <path d="M114 106 L186 106 L180 112 L120 112Z" fill={gill} stroke={ink} stroke-width="1" />
+    <rect x="126" y="92" width="48" height="34" fill="none" stroke="#F5C518" stroke-width="2.5" />
+    <circle cx="166" cy="124" r="13" fill="#F2C9A8" stroke={ink} stroke-width="1.5" opacity=".95" />
+    <text x="236" y="66" font-size="12" fill={ink} font-family={font}>tap the</text>
+    <text x="236" y="81" font-size="12" fill={ink} font-family={font}>gills or</text>
+    <text x="236" y="96" font-size="12" fill={ink} font-family={font}>pores</text>
+    <line x1="234" y1="90" x2="176" y2="106" stroke={ink} stroke-width="1" />
+    <text x="8" y="160" font-size="11" fill={red} font-family={font}>not the</text>
+    <text x="8" y="174" font-size="11" fill={red} font-family={font}>leaves</text>
+    <line x1="40" y1="150" x2="80" y2="44" stroke={red} stroke-width="1" stroke-dasharray="3 2" />
+  </svg>
+)}
+
+{kind === 'brace' && (
+  <svg class="mv-focus-art" viewBox="0 0 300 200" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <g stroke="#E0D3BC" stroke-width="1"><line x1="150" y1="0" x2="150" y2="200" /><line x1="0" y1="100" x2="300" y2="100" /></g>
+
+    {/* against a tree */}
+    <text x="6" y="14" font-size="11.5" font-weight="700" fill={ink} font-family={font}>against a tree</text>
+    <rect x="18" y="20" width="30" height="72" fill="#8C6A47" stroke={ink} stroke-width="1.2" />
+    <path d="M26 28 L26 84 M38 34 L38 88" stroke="#6E5236" stroke-width="2" />
+    <line x1="4" y1="92" x2="146" y2="92" stroke={ink} stroke-width="1.2" />
+    <path d="M48 52 L70 56 L70 70 L48 66Z" fill="#F2C9A8" stroke={ink} stroke-width="1.2" />
+    <rect x="70" y="44" width="7" height="30" rx="2" fill={ink} />
+    <line x1="77" y1="60" x2="118" y2="80" stroke={blue} stroke-width="1.5" stroke-dasharray="4 3" />
+    <path d="M112 84 Q120 74 128 84Z" fill={cap} stroke={ink} stroke-width="1" />
+    <rect x="118" y="84" width="4" height="8" fill={stem} stroke={ink} stroke-width=".8" />
+
+    {/* on a log */}
+    <text x="156" y="14" font-size="11.5" font-weight="700" fill={ink} font-family={font}>on a log</text>
+    <rect x="160" y="64" width="70" height="20" rx="10" fill="#9C7A55" stroke={ink} stroke-width="1.2" />
+    <ellipse cx="230" cy="74" rx="6" ry="10" fill="#C9A77A" stroke={ink} stroke-width="1" />
+    <line x1="154" y1="92" x2="296" y2="92" stroke={ink} stroke-width="1.2" />
+    <rect x="196" y="56" width="30" height="8" rx="2" fill={ink} />
+    <circle cx="226" cy="60" r="2" fill="#5E6B80" />
+    <line x1="228" y1="60" x2="268" y2="80" stroke={blue} stroke-width="1.5" stroke-dasharray="4 3" />
+    <path d="M262 84 Q270 74 278 84Z" fill={cap} stroke={ink} stroke-width="1" />
+    <rect x="268" y="84" width="4" height="8" fill={stem} stroke={ink} stroke-width=".8" />
+
+    {/* on the ground */}
+    <text x="6" y="114" font-size="11.5" font-weight="700" fill={ink} font-family={font}>flat on the ground</text>
+    <line x1="4" y1="186" x2="146" y2="186" stroke={ink} stroke-width="1.2" />
+    <rect x="16" y="177" width="40" height="9" rx="2" fill={ink} />
+    <circle cx="56" cy="181" r="2" fill="#5E6B80" />
+    <line x1="58" y1="181" x2="100" y2="176" stroke={blue} stroke-width="1.5" stroke-dasharray="4 3" />
+    <path d="M96 168 Q110 150 124 168Z" fill={cap} stroke={ink} stroke-width="1.2" />
+    <rect x="106" y="168" width="6" height="18" fill={stem} stroke={ink} stroke-width=".8" />
+
+    {/* elbows on knees */}
+    <text x="156" y="114" font-size="11.5" font-weight="700" fill={ink} font-family={font}>elbows on knees</text>
+    <line x1="154" y1="186" x2="296" y2="186" stroke={ink} stroke-width="1.2" />
+    <circle cx="184" cy="132" r="8" fill="none" stroke={ink} stroke-width="2" />
+    <path d="M186 140 L196 166 L218 166 L220 186 M196 166 L182 186 L170 186" stroke={ink} stroke-width="2.2" fill="none" stroke-linejoin="round" />
+    <path d="M190 150 L214 164 L230 150" stroke={ink} stroke-width="2.2" fill="none" stroke-linejoin="round" />
+    <circle cx="214" cy="164" r="4" fill="none" stroke={blue} stroke-width="1.8" />
+    <rect x="229" y="138" width="5" height="18" rx="1.5" fill={ink} transform="rotate(25 231 147)" />
+    <line x1="235" y1="152" x2="268" y2="176" stroke={blue} stroke-width="1.5" stroke-dasharray="4 3" />
+    <path d="M262 178 Q270 168 278 178Z" fill={cap} stroke={ink} stroke-width="1" />
+    <rect x="268" y="178" width="4" height="8" fill={stem} stroke={ink} stroke-width=".8" />
+  </svg>
+)}
+
+{kind === 'lock' && (
+  <svg class="mv-focus-art" viewBox="0 0 300 180" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <rect x="70" y="6" width="160" height="168" rx="16" fill={ink} />
+    <rect x="78" y="16" width="144" height="148" rx="8" fill="#E9EFE1" />
+    <rect x="104" y="26" width="92" height="20" rx="4" fill="#F5C518" />
+    <text x="150" y="40" font-size="11.5" font-weight="700" text-anchor="middle" fill={ink} font-family={font}>AE/AF LOCK</text>
+    <path d="M140 140 Q138 116 142 100 L158 100 Q162 116 160 140Z" fill={stem} stroke={ink} stroke-width="1.2" />
+    <path d="M108 102 Q150 58 192 102Z" fill={cap} stroke={ink} stroke-width="1.5" />
+    <rect x="124" y="84" width="52" height="36" fill="none" stroke="#F5C518" stroke-width="2.5" />
+    <circle cx="150" cy="118" r="20" fill="none" stroke={blue} stroke-width="2" stroke-dasharray="5 4" />
+    <circle cx="150" cy="118" r="12" fill="#F2C9A8" stroke={ink} stroke-width="1.5" />
+    <text x="236" y="104" font-size="12" fill={ink} font-family={font}>touch</text>
+    <text x="236" y="119" font-size="12" fill={ink} font-family={font}>and hold</text>
+    <text x="8" y="84" font-size="11.5" fill={ink} font-family={font}>focus and</text>
+    <text x="8" y="98" font-size="11.5" fill={ink} font-family={font}>exposure</text>
+    <text x="8" y="112" font-size="11.5" fill={ink} font-family={font}>stay put</text>
+  </svg>
+)}
+
+{kind === 'zoom' && (
+  <svg class="mv-focus-art" viewBox="0 0 300 180" role="img" aria-label={label} xmlns="http://www.w3.org/2000/svg">
+    <title>{label}</title>
+    <rect x="20" y="30" width="260" height="56" rx="28" fill={ink} opacity=".9" />
+    {['.5', '1×', '2', '3'].map((t, i) => <g>
+      <circle cx={62 + i * 58} cy="58" r="20" fill={t === '1×' ? '#F5C518' : '#3B3530'} />
+      <text x={62 + i * 58} y="63" font-size="14" font-weight="700" text-anchor="middle" fill={t === '1×' ? ink : '#FFFFFF'} font-family={font}>{t}</text>
+    </g>)}
+    <text x="150" y="20" font-size="12" text-anchor="middle" fill="#1E6B3A" font-weight="700" font-family={font}>use the lens buttons</text>
+    <rect x="94" y="110" width="112" height="40" rx="20" fill="#FFFFFF" stroke={ink} stroke-width="1.5" />
+    <text x="150" y="136" font-size="16" font-weight="700" text-anchor="middle" fill={ink} font-family={font}>2.7×</text>
+    <line x1="92" y1="152" x2="208" y2="108" stroke={red} stroke-width="3" />
+    <text x="150" y="172" font-size="12" text-anchor="middle" fill={red} font-family={font}>pinch-zoom in between loses detail</text>
+  </svg>
+)}

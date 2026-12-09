@@ -3,6 +3,8 @@ import '../../../styles/field-photo-frame.css';
 import FieldGuide from '../../../components/FieldGuide.astro';
 import FieldContext from '../../../components/FieldContext.astro';
 import ShotDiagram from '../../../components/ShotDiagram.astro';
+import FocusArt from '../../../components/FocusArt.astro';
+import { LENS_RANGES, PHONES } from '../../../lib/phone-focus.js';
 import { PHOTO_STEPS } from '../../../lib/field-guide-photos.js';
 // Phone photography for identification: the shot list, getting it in focus, and checking before you leave.
 const sources = [
@@ -13,6 +15,10 @@ const sources = [
   { cite: 'Engadget. <em>How to improve your smartphone photography</em> (use each camera at its native zoom; avoid in-between digital zoom).', url: 'https://www.engadget.com/cameras/how-to-improve-your-smartphone-photography-010037588.html' },
   { cite: 'Popsa. <em>Android macro photography guide</em> (many Android phones switch to macro mode automatically up close).', url: 'https://popsa.com/perspectives/android-macro-photography-guide/' },
   { cite: 'iNaturalist. <em>Smartphone Photography for iNaturalist</em> (blog, August 2026).', url: 'https://www.inaturalist.org/blog/134313-smartphone-photography-for-inaturalist' },
+  { cite: 'Lux (makers of Halide). <em>iPhone 14 Pro camera review</em> (main camera closest focus about 20 cm, so the phone switches to the ultra-wide macro camera more often).', url: 'https://www.lux.camera/iphone-14-pro-camera-review-a-small-step-a-huge-leap/' },
+  { cite: 'Google. <em>9 things to know about Pixel 9 cameras</em> (ultra-wide focuses as close as 2 cm).', url: 'https://blog.google/products/pixel/google-pixel-9-ai-camera-features/' },
+  { cite: 'Halide technical readout for iPhone 15 Pro (copy): ultra-wide 2 cm, main 20 cm, 3× telephoto 60 cm.', url: 'https://gist.github.com/extratone/2c9c6b183f21cdd057b5111c574e255a' },
+  { cite: 'GSMArena. <em>Google Pixel 9 Pro XL review</em> (5× telephoto focuses from about 75 cm).', url: 'https://m.gsmarena.com/google_pixel_9_pro_xl-review-2738p5.php' },
 ];
 const tour = [
   { title: 'Phone photos that can be identified', body: '<p>Most unidentifiable observations aren’t bad mushrooms, they’re missing views or out of focus. This walk-through covers the shots to take, how to get them sharp on a phone, and a ten-second check before you walk away.</p>' },
@@ -70,12 +76,99 @@ const shots = [
 <section id="focus">
 
   <h2>Tell the phone what to focus on, then hold still.</h2>
-  <div class="mv-guide-grid">
-    <div class="mv-guide-card"><h3>Tap the detail that matters</h3><p>The phone guesses where to focus, and with a mushroom on a busy forest floor it often guesses the leaves. Tap the gills, the pores or the stem base.<sup class="mv-ref"><a href="#sources">4</a></sup></p></div>
-    <div class="mv-guide-card"><h3>Lock it</h3><p>On an iPhone, touch and hold until “AE/AF Lock” appears; focus and exposure then stay put between shots.<sup class="mv-ref"><a href="#sources">4</a></sup> Most Android camera apps have a similar press-and-hold lock.</p></div>
-    <div class="mv-guide-card"><h3>Don’t creep closer</h3><p>Every phone lens has a closest distance it can focus. Too close and nothing is sharp, even after tapping. Back off a little until it locks.<sup class="mv-ref"><a href="#sources">4</a></sup> Many newer phones switch to a macro lens by themselves when you get close.<sup class="mv-ref"><a href="#sources">6</a></sup></p></div>
-    <div class="mv-guide-card"><h3>Use real lenses, not pinch-zoom</h3><p>Use the 1×, 2× or 3× buttons your phone offers. In-between digital zoom (like 2.7×) throws away detail.<sup class="mv-ref"><a href="#sources">5</a></sup> It’s better to crop a sharp photo later.</p></div>
-    <div class="mv-guide-card"><h3>Brace the phone</h3><p>Up close, tiny movements blur the shot. Rest your elbows on your knees or the phone on the ground, and take two or three of each view.</p></div>
+  <p class="mv-focus-lead">Two things decide whether a close-up is sharp: how far the lens is from the mushroom, and where the phone focuses. Steadiness does the rest. Here they are in order of importance.</p>
+
+  <div class="mv-focus-hero">
+    <span class="mv-focus-rank mv-focus-rank--top">1 · Most important</span>
+    <h3>Don’t creep closer</h3>
+    <p class="mv-focus-core">Every lens has a closest distance it can focus. Closer than that, the photo is blurry however often you tap.<sup class="mv-ref"><a href="#sources">4</a></sup></p>
+    <ul class="mv-focus-tiles" aria-label="Roughly how close each lens can focus">
+      <li><span class="mv-lens">0.5×</span><strong>2–5 cm</strong><span>ultra-wide, on phones with macro</span></li>
+      <li><span class="mv-lens">1×</span><strong>10–20 cm</strong><span>main lens</span></li>
+      <li><span class="mv-lens">2–5×</span><strong>20–75 cm</strong><span>telephoto</span></li>
+    </ul>
+    <p class="mv-focus-rule"><strong>Too close? Back off</strong> until the focus box snaps sharp. Need it bigger? Switch to 2× or crop later.</p>
+    <div class="mv-focus-more">
+      <button type="button" data-open="focus-why">Why it happens</button>
+      <button type="button" data-open="focus-lookup">How close can my phone focus?</button>
+      <button type="button" data-open="focus-test">Test your phone in 30 seconds</button>
+      <button type="button" data-open="focus-numbers">Where these numbers come from</button>
+    </div>
+
+    <dialog id="focus-why" class="mv-focus-dialog" aria-labelledby="focus-why-h">
+      <button type="button" class="mv-dialog-close" data-close aria-label="Close">×</button>
+      <h4 id="focus-why-h">Why it happens</h4>
+      <p>A phone lens can only focus so close. Inside that distance nothing is sharp, and on a small screen the photo can still look fine until you enlarge it.<sup class="mv-ref"><a href="#sources">4</a></sup> With a small mushroom the natural move is to lean in, which is exactly what pushes the lens inside its limit.</p>
+      <div class="mv-focus-chart" tabindex="0" aria-label="Lens distance chart; scroll sideways on small screens"><FocusArt kind="distance" label="Chart of the closest sharp distance for each kind of phone lens, on a log scale from 1 to 100 centimetres. The ultra-wide lens is sharp from about 2 to 5 centimetres, the main lens from about 10 to 20 centimetres, and the telephoto lenses from about 20 to 75 centimetres. Closer than that, the photo is blurry." /></div>
+      <h4>What to do instead</h4>
+      <ul class="mv-focus-do">
+        <li><strong>Back off</strong> until the focus box snaps sharp, then stop.</li>
+        <li><strong>Need it bigger?</strong> Use 2× or 3× from further back rather than leaning in at 1×, or crop the sharp photo later.<sup class="mv-ref"><a href="#sources">5</a></sup> On iPhones, 2× is a crop of the main camera, so it focuses as close as 1×.</li>
+        <li><strong>Let macro take over.</strong> Many newer phones switch to the ultra-wide macro camera by themselves when you get close; the view jumps slightly when it does.<sup class="mv-ref"><a href="#sources">6</a></sup><sup class="mv-ref"><a href="#sources">8</a></sup></li>
+        <li><strong>Zoom in on the photo</strong> before you leave. A soft close-up only shows when you enlarge it.</li>
+      </ul>
+    </dialog>
+
+    <dialog id="focus-lookup" class="mv-focus-dialog" aria-labelledby="focus-lookup-h">
+      <button type="button" class="mv-dialog-close" data-close aria-label="Close">×</button>
+      <h4 id="focus-lookup-h">How close can my phone focus?</h4>
+      <div class="mv-focus-lookup" data-focus-lookup>
+        <label for="phone-model">Type your phone’s make and model.</label>
+        <input id="phone-model" type="text" list="phone-models" autocomplete="off" placeholder="e.g. iPhone 15 Pro, Pixel 9 Pro, Galaxy S25 Ultra" />
+        <datalist id="phone-models">{PHONES.map(([name]) => <option value={name} />)}</datalist>
+        <div class="mv-focus-result" aria-live="polite" data-focus-result></div>
+      </div>
+      <p class="mv-focus-small">Figures are approximate and only listed where a review or maker has published them. For any other phone, the 30-second test gives you your own numbers.</p>
+    </dialog>
+
+    <dialog id="focus-test" class="mv-focus-dialog" aria-labelledby="focus-test-h">
+      <button type="button" class="mv-dialog-close" data-close aria-label="Close">×</button>
+      <h4 id="focus-test-h">Test your phone in 30 seconds</h4>
+      <ol>
+        <li>Lay a ruler or tape measure next to a page of small print.</li>
+        <li>Pick one lens (0.5×, 1×, 2×…) and start about 40 cm above the page.</li>
+        <li>Move slowly closer, tapping the text each time, until it won’t go sharp.</li>
+        <li>The distance just before that is the lens’s limit. Repeat for each lens and note them in your phone.</li>
+      </ol>
+      <p>This works for any phone, and it’s more reliable than published figures, which vary with how they were measured.</p>
+    </dialog>
+
+    <dialog id="focus-numbers" class="mv-focus-dialog" aria-labelledby="focus-numbers-h">
+      <button type="button" class="mv-dialog-close" data-close aria-label="Close">×</button>
+      <h4 id="focus-numbers-h">Where these numbers come from</h4>
+      <table class="mv-focus-table">
+        <thead><tr><th scope="col">Lens</th><th scope="col">Closest sharp distance</th></tr></thead>
+        <tbody>{LENS_RANGES.map(([lens, range, note]) => <tr><th scope="row">{lens}</th><td><strong>{range}</strong><span>{note}</span></td></tr>)}</tbody>
+      </table>
+      <p class="mv-focus-small">Rounded from published reviews and tests: ultra-wide about 2 cm,<sup class="mv-ref"><a href="#sources">9</a></sup><sup class="mv-ref"><a href="#sources">10</a></sup> main about 20 cm on recent iPhone Pro models,<sup class="mv-ref"><a href="#sources">8</a></sup> telephoto 60–75 cm on some phones.<sup class="mv-ref"><a href="#sources">10</a></sup><sup class="mv-ref"><a href="#sources">11</a></sup> Testers measure in different ways, so treat these as a starting point.</p>
+    </dialog>
+  </div>
+
+  <div class="mv-focus-grid">
+    <div class="mv-focus-card">
+      <FocusArt kind="tap" label="A phone screen showing a mushroom among leaves, with a finger tapping the gills under the cap and a yellow focus box there, not on the leaves." />
+      <span class="mv-focus-rank">2 · Essential</span>
+      <h3>Tap the detail that matters</h3>
+      <p>The phone guesses where to focus, and with a mushroom on a busy forest floor it often guesses the leaves. Tap the gills, the pores or the stem base.<sup class="mv-ref"><a href="#sources">4</a></sup></p>
+    </div>
+    <div class="mv-focus-card">
+      <FocusArt kind="brace" label="Four ways to steady the phone: hand and phone braced against a tree trunk, the phone resting on a log, the phone flat on the ground, and a kneeling person with elbows on their knees, each pointed at a mushroom." />
+      <span class="mv-focus-rank">3 · Essential</span>
+      <h3>Brace the phone</h3>
+      <p>Up close, tiny movements blur the shot. Lean your hand against a tree, rest the phone on a log or flat on the ground, or put your elbows on your knees. Then take two or three of each view.</p>
+    </div>
+    <div class="mv-focus-card">
+      <FocusArt kind="lock" label="A phone screen with a yellow AE/AF LOCK label at the top and a finger pressing and holding on the mushroom." />
+      <span class="mv-focus-rank">4 · Helpful</span>
+      <h3>Lock it</h3>
+      <p>On an iPhone, touch and hold until “AE/AF Lock” appears; focus and exposure then stay put between shots.<sup class="mv-ref"><a href="#sources">4</a></sup> Most Android camera apps have a similar press-and-hold lock.</p>
+    </div>
+    <div class="mv-focus-card">
+      <FocusArt kind="zoom" label="The camera app’s lens buttons, 0.5, 1×, 2 and 3, marked as the ones to use, and a crossed-out 2.7× pinch-zoom setting." />
+      <span class="mv-focus-rank">5 · Helpful</span>
+      <h3>Use real lenses, not pinch-zoom</h3>
+      <p>Use the 1×, 2× or 3× buttons your phone offers. In-between digital zoom (like 2.7×) throws away detail.<sup class="mv-ref"><a href="#sources">5</a></sup> It’s better to crop a sharp photo later.</p>
+    </div>
   </div>
 </section>
 
@@ -119,7 +212,93 @@ const shots = [
 
 </FieldGuide>
 
+<script>
+  import { PHONES, FOCUS_SOURCES, LENS_RANGES } from '../../../lib/phone-focus.js';
+  const box = document.querySelector('[data-focus-lookup]');
+  const input = box?.querySelector('input');
+  const out = box?.querySelector('[data-focus-result]');
+  const ENT: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  const esc = (t: unknown) => String(t).replace(/[&<>"]/g, (c) => ENT[c] ?? c);
+  const render = () => {
+    if (!input || !out) return;
+    const q = input.value.trim().toLowerCase();
+    if (q.length < 3) { out.innerHTML = ''; return; }
+    const hit = PHONES.find(([name, pats]) => name.toLowerCase() === q || pats.some((p) => new RegExp(p).test(q)));
+    if (hit) {
+      const [name, , lenses] = hit;
+      const src0 = (k: string) => FOCUS_SOURCES[k] ?? { label: 'source', url: '#sources' };
+      out.innerHTML = `<p><strong>${esc(name)}</strong>: closest sharp distance by lens (approximate)</p><table class="mv-focus-table"><tbody>${lenses.map(([lens, d, src]) => `<tr><th scope="row">${esc(lens)}</th><td><strong>${esc(d)}</strong><span><a href="${esc(src0(src).url)}" target="_blank" rel="noopener">${esc(src0(src).label)}</a></span></td></tr>`).join('')}</tbody></table><p class="mv-focus-small">Lenses not listed have no published figure we trust yet. The 30-second test below fills the gaps.</p>`;
+    } else {
+      out.innerHTML = `<p>We don’t have measured figures for that phone yet. Typical ranges: ${LENS_RANGES.map(([lens, range]) => `${esc(lens)} ${esc(range)}`).join('; ')}. The 30-second test below gives you your own phone’s numbers.</p>`;
+    }
+  };
+  input?.addEventListener('input', render);
+  input?.addEventListener('change', render);
+  document.querySelectorAll<HTMLButtonElement>('[data-open]').forEach((btn) => btn.addEventListener('click', () => {
+    const d = document.getElementById(btn.dataset.open ?? '') as HTMLDialogElement | null;
+    d?.showModal();
+  }));
+  document.querySelectorAll<HTMLDialogElement>('.mv-focus-dialog').forEach((d) => {
+    d.querySelector('[data-close]')?.addEventListener('click', () => d.close());
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  });
+</script>
+
 <style is:global>
+  .mv-focus-lead { max-width: 760px; }
+  .mv-focus-core { font-size: 1.08rem; max-width: 700px; margin: 0 0 14px; }
+  .mv-focus-tiles { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
+  .mv-focus-tiles li { background: #F6F1E7; border: 1px solid #E0D3BC; border-radius: 8px; padding: 12px 14px; display: grid; gap: 2px; }
+  .mv-focus-tiles strong { font-size: 1.6rem; line-height: 1.15; }
+  .mv-focus-tiles span:last-child { font-size: .86rem; color: var(--ds-ink-muted, #2A1E10); }
+  .mv-focus-tiles .mv-lens, .mv-focus-hero .mv-focus-rank--top { color: #fff !important; }
+  .mv-lens { justify-self: start; font: 700 .8rem var(--v5-mono, ui-monospace, monospace); background: var(--ds-ink, #1A120A); color: #fff; border-radius: 999px; padding: 2px 9px; }
+  .mv-focus-rule { font-size: 1.02rem; margin: 0 0 14px; }
+  .mv-focus-more { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mv-focus-more button { font: inherit; font-size: .9rem; background: #fff; border: 1.5px solid var(--ds-line-strong, #1A120A); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .mv-focus-more button:hover, .mv-focus-more button:focus-visible { background: var(--ds-ink, #1A120A); color: #fff; }
+  .mv-focus-dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 1px solid var(--ds-line-strong, #1A120A); border-radius: 10px; padding: 22px 24px; background: #fff; color: var(--ds-ink, #1A120A); }
+  .mv-focus-dialog::backdrop { background: rgba(26, 18, 10, .55); }
+  .mv-focus-dialog h4 { font-size: 1.1rem; margin: 0 0 8px; }
+  .mv-focus-dialog h4 + p, .mv-focus-dialog .mv-focus-chart { margin-bottom: 14px; }
+  .mv-dialog-close { position: absolute; top: 10px; right: 12px; font-size: 1.5rem; line-height: 1; background: none; border: 0; cursor: pointer; padding: 4px 8px; }
+  @media (max-width: 560px) { .mv-focus-tiles { grid-template-columns: 1fr; } .mv-focus-tiles li { grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; } .mv-focus-tiles span:last-child { grid-column: 1 / -1; } }
+  .mv-focus-rank { display: inline-block; font: 600 .7rem var(--v5-mono, ui-monospace, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--ds-ink, #1A120A); background: #EFE6D6; border-radius: 4px; padding: 3px 8px; margin: 0 0 6px; }
+  .mv-focus-rank--top { background: var(--ds-data-far, #C02A22); color: #fff; }
+  .mv-focus-hero { background: var(--ds-panel, #fff); border: 1px solid var(--ds-line-strong, #1A120A); border-left: 8px solid var(--ds-data-far, #C02A22); border-radius: 8px; padding: 22px 24px; margin: 18px 0 22px; }
+  .mv-focus-hero h3 { font-size: 1.45rem; margin: 0 0 6px; }
+  .mv-focus-hero h4 { font-size: 1rem; margin: 0 0 8px; }
+  .mv-focus-hero-head p { max-width: 760px; margin: 0; }
+  .mv-focus-hero-body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .mv-focus-art { display: block; width: 100%; height: auto; }
+  .mv-focus-art--wide { max-width: 760px; }
+  .mv-focus-chart { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .mv-focus-chart .mv-focus-art--wide { min-width: 600px; }
+  .mv-focus-table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  .mv-focus-table th, .mv-focus-table td { text-align: left; vertical-align: top; padding: 7px 8px; border-top: 1px solid #E4DACB; }
+  .mv-focus-table thead th { border-top: 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  .mv-focus-table td strong { display: block; }
+  .mv-focus-table td span { display: block; font-size: .84rem; color: var(--ds-ink-muted, #2A1E10); }
+  .mv-focus-small { font-size: .84rem; margin-top: 8px; }
+  .mv-focus-do { margin: 0; padding-left: 18px; }
+  .mv-focus-do li { margin: 0 0 8px; }
+  .mv-focus-lookup { margin-bottom: 10px; }
+  .mv-focus-lookup label { display: block; margin-bottom: 8px; }
+  .mv-focus-lookup input { width: 100%; max-width: 460px; font: inherit; padding: 9px 12px; border: 1.5px solid var(--ds-line-strong, #1A120A); border-radius: 6px; background: #fff; }
+  .mv-focus-result:not(:empty) { margin-top: 12px; }
+  .mv-focus-result p { margin: 0 0 8px; }
+  .mv-focus-test { margin-top: 12px; }
+  .mv-focus-test summary { cursor: pointer; font-weight: 600; }
+  .mv-focus-test ol { margin: 8px 0; }
+  .mv-focus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .mv-focus-card { background: var(--ds-panel, #fff); border: 1px solid #D9CCB6; border-radius: 8px; padding: 16px 18px; }
+  .mv-focus-card .mv-focus-art { max-width: 300px; margin: 0 auto 10px; }
+  .mv-focus-card h3 { margin: 0 0 6px; }
+  .mv-focus-card p { margin: 0; font-size: .95rem; }
+  @media (max-width: 760px) {
+    .mv-focus-hero { padding: 18px 16px; }
+    .mv-focus-hero-body, .mv-focus-grid { grid-template-columns: 1fr; }
+  }
   .mv-photo-step > [data-step-photo]:empty { display: none; }
   .mv-step-photo { margin: 12px 0 0; min-width: 0; }
   .mv-shot-diagram { display: block; width: 100%; max-width: 460px; height: auto; margin: 14px 0 10px; }
