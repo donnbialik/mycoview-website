@@ -821,9 +821,9 @@ function analyse() {
 // with records. Method version survey-chao2/2 (Dec 2026); before that this page had its own formulas, which differed
 // in edge cases (docs/methods/2026-12-survey-report-shared-chao2.md).
 function chao2(units, m) {
-  const C = FHX.coverage, y = [...units.values()].map(u => u.days.size);
-  const s = C.stats({ T: m, y }), U = s.U;
-  if (m < 2) return { S: s.Sobs, Q1: s.Q1, Q2: s.Q2, m, est: null };
+  const y = [...units.values()].map(u => u.days.size);
+  if (m < 2) return { S: units.size, Q1: y.filter(k => k === 1).length, Q2: y.filter(k => k === 2).length, m, est: null };
+  const C = FHX.coverage, s = C.stats({ T: m, y }), U = s.U;
   const r = C.chao2(s, 0.95), cov = C.coverageAt(s, m);
   return { S: s.Sobs, Q1: s.Q1, Q2: s.Q2, m, U, est: r.est, lo: r.lcl, hi: r.ucl, cov: Number.isFinite(cov) ? cov : null, form: r.form };
 }

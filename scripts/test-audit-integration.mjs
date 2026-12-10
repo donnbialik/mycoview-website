@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { test } from 'node:test';
+import { createRequire } from 'node:module';
+// Survey Report loads the shared estimator engine (/investigate/shared/coverage.js) before its own script.
+const FHX = createRequire(import.meta.url)('../tools/shared-engine/test/load.cjs');
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const survey = read('public/investigate/survey-report/index.html');
@@ -54,7 +57,7 @@ test('counting choices still distinguish provisional vs species-rank units', () 
 test('summary explains estimates and handles insufficient dates without a future-discovery guarantee', () => {
   const elements = new Map();
   const $ = selector => { if (!elements.has(selector)) elements.set(selector, {}); return elements.get(selector); };
-  const ctx = vm.createContext({ $, S: {}, A: { units: new Map([['a', {days: new Set(['d1'])}], ['b', {days: new Set(['d1', 'd2'])}]]), days: new Map([['d1', {units: new Set(['a', 'b'])}], ['d2', {units: new Set(['b'])}]]) }, fmt: n => String(Math.round(n)), tile: (v, k) => `${k}: ${v}` });
+  const ctx = vm.createContext({ FHX, $, S: {}, A: { units: new Map([['a', {days: new Set(['d1'])}], ['b', {days: new Set(['d1', 'd2'])}]]), days: new Map([['d1', {units: new Set(['a', 'b'])}], ['d2', {units: new Set(['b'])}]]) }, fmt: n => String(Math.round(n)), tile: (v, k) => `${k}: ${v}` });
   vm.runInContext(between(survey, 'function chao2(', '/* ---------- 4. render ---------- */'), ctx);
   vm.runInContext(between(survey, 'function renderCompleteness()', 'function renderGroups()'), ctx);
   vm.runInContext('renderCompleteness()', ctx);
