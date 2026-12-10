@@ -94,8 +94,8 @@ validated, so "ready" below means *ready to expose with its experimental status 
   (1) no doubletons: Survey Report's sample coverage is `1 − Q1/U`, the engine follows iNEXT (e.g. 0.818 vs 0.831);
   (2) nothing undetected: Survey Report collapses the interval to [Sobs, Sobs], the engine gives iNEXT's interval;
   (3) one singleton and no doubletons: coverage 0.909 vs 1. Survey Report also uses z = 1.96 rather than the exact
-  quantile (negligible). **Recommendation:** have Survey Report call the shared engine (a method change for that
-  page, so it goes through a methods note and review). Until then the difference is pinned by the test.
+  quantile (negligible). **Resolved 10 Dec 2026:** Survey Report now calls the shared engine (method version
+  `survey-chao2/2`; docs/methods/2026-12-survey-report-shared-chao2.md).
 - **Suitability.** **2** (and redundant with `/ecology/completeness` for the statistics).
 
 ### Seasonality Explorer, Foray Report, Plan a Visit
@@ -149,7 +149,7 @@ validated, so "ready" below means *ready to expose with its experimental status 
 
 ## Cross-cutting findings
 
-1. **Two Chao2 implementations** (above). Recommendation: one engine.
+1. **Two Chao2 implementations** (above). Resolved 10 Dec 2026: one engine.
 2. **Input validation defect, fixed:** the `/api/env/` relay read a missing `lat` or `lon` as 0. Fixed in
    `parsePoint()`; baseline tests document it.
 3. **Unsurveyed soil is not flagged** on the website (NOTCOM placeholder). The API flags it.

@@ -9,7 +9,8 @@ scientific readiness first, value to outside researchers second, effort third.
 - [x] `/api/v1/ecology/site`, `/ecology/sites`, `/ecology/completeness`
 - [x] Response standard, OpenAPI 3.1, developer guide, examples, ADRs, feedback templates
 - [x] Parity, malformed-input and edge-case tests in CI
-- [ ] **Owner review**, then: enable GitHub Discussions, add the Cloudflare rate-limiting rule, merge, deploy
+- [x] Owner review; merged 10 Dec 2026 (#201)
+- [ ] Owner: enable GitHub Discussions, add the Cloudflare rate-limiting rule, set Functions to fail open
 - [ ] Announce to a few known users (e.g. MycoMap) and ask for one real integration to test against
 
 ## Stage 1: harden the pilot (after a few weeks of real use)
@@ -17,7 +18,7 @@ scientific readiness first, value to outside researchers second, effort third.
 - Add a "Use this through the API" note to the Ecology Profile, Habitat Profiler and Coverage Check pages
 - Add `api` fields to `src/data/tools.ts` so the Toolbox shows which tools have an endpoint
 - Decide on bootstrap intervals for completeness (needs the $5 Workers plan, or a smaller B within 10 ms)
-- Make Survey Report use the shared Chao2 engine (methods note first; see audit)
+- [x] Make Survey Report use the shared Chao2 engine (done 10 Dec 2026; docs/methods/2026-12-survey-report-shared-chao2.md)
 - Flag NOTCOM soil on the Habitat Profiler and Ecology Profile pages (same rule as the API)
 - Speed up the engine's effort-to-target search (fewer bisection steps or a closed form for rarefaction) as a
   documented, test-guarded change, so it fits larger inventories
