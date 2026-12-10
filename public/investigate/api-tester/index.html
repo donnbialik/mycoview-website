@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en" data-tier="lab">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/investigate/toolbar.js" defer></script><!-- MycoView tool bar (built from src/data/tools.ts) -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/fonts/mycoview.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<title>API Tester: try MycoView’s research API · MycoView</title>
+<!-- seo:start (written by scripts/tool-seo.mjs; edit there) -->
+<meta name="description" content="Try MycoView’s free research API without code: mapped vegetation and soil at a collection site, and how complete a survey’s species list is.">
+<link rel="canonical" href="https://mycoview.com/investigate/api-tester/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MycoView">
+<meta property="og:title" content="API Tester: try MycoView’s research API · MycoView">
+<meta property="og:description" content="Try MycoView’s free research API without code: mapped vegetation and soil at a collection site, and how complete a survey’s species list is.">
+<meta property="og:url" content="https://mycoview.com/investigate/api-tester/">
+<meta property="og:image" content="https://mycoview.com/images/share/mycoview-share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"API Tester","description":"Try MycoView’s free research API without code: mapped vegetation and soil at a collection site, and how complete a survey’s species list is.","url":"https://mycoview.com/investigate/api-tester/","applicationCategory":"ScienceApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","@id":"https://mycoview.com/about/#donn","name":"Donn Bialik"},"publisher":{"@type":"Organization","@id":"https://mycoview.com/#organization","name":"MycoView"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MycoView","item":"https://mycoview.com/"},{"@type":"ListItem","position":2,"name":"Investigate","item":"https://mycoview.com/investigate/"},{"@type":"ListItem","position":3,"name":"API Tester","item":"https://mycoview.com/investigate/api-tester/"}]}]}</script>
+<!-- seo:end -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 var(--f-body);background:var(--wb-bg);color:var(--wb-ink)}
+main{padding:8px max(16px,env(safe-area-inset-right)) 60px;max-width:1240px;margin:0 auto}
+section{background:var(--wb-surface);border:1px solid var(--wb-line);border-radius:10px;padding:18px 20px;margin:14px 0}
+h2{margin:0 0 6px;font-size:17px}
+h2 .n{display:inline-block;width:24px;height:24px;border-radius:50%;background:var(--wb-accent);color:var(--wb-accent-ink);text-align:center;font-size:13px;line-height:24px;margin-right:8px}
+.muted{color:var(--wb-muted)} .small{font-size:13px}
+a{color:var(--wb-accent)}
+.row{display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--wb-muted)}
+input[type=text],select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--wb-line);border-radius:6px;background:var(--wb-surface);color:var(--wb-ink)}
+.btn{font:500 13.5px var(--f-body);padding:8px 16px;border-radius:7px;border:1px solid var(--wb-accent);background:var(--wb-accent);color:var(--wb-accent-ink);cursor:pointer}
+.btn.sec{background:transparent;color:var(--wb-accent)}
+.btn:disabled{opacity:.45;cursor:default}
+progress{width:260px;height:12px}
+.err{padding:8px 12px;border-radius:7px;background:var(--wb-surface-2);border-left:4px solid var(--wb-bad);font-size:13px;margin:10px 0}
+.note{padding:8px 12px;border-radius:7px;background:var(--wb-surface-2);font-size:13px;margin:10px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:10px}
+.card{border:1px solid var(--wb-line);border-radius:9px;padding:14px 16px;border-top:4px solid var(--wb-accent);display:flex;flex-direction:column;gap:4px}
+.card .k{font:500 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--wb-muted)}
+.card .v{font:600 32px/1.1 var(--f-display);color:var(--wb-ink)}
+.card .d{font-size:13px;color:var(--wb-muted)}
+.card a.more{font-size:13px;margin-top:auto;padding-top:6px}
+.card.wait .v{color:var(--wb-muted)}
+.card.na{border-top-color:var(--wb-line)}
+.sub{margin-top:14px}
+.sub h3{font-size:14.5px;margin:0 0 6px}
+.scroll{max-height:340px;overflow:auto;border:1px solid var(--wb-line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border-bottom:1px solid var(--wb-line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--wb-surface-2);position:sticky;top:0}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font:500 12px var(--f-mono);color:var(--wb-muted);margin:4px 0 2px}
+.chain b{color:var(--wb-ink);font-weight:600}
+.wb-hint{font-size:12.5px;color:var(--wb-muted)}
+.hidden{display:none!important}
+/* ---- MycoView Research Workbench frame (same as the other Workbench tools) ---- */
+:root{--f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --wb-bg:#F2F5F3;--wb-surface:#FFFFFF;--wb-surface-2:#E8EFEB;--wb-ink:#15201B;--wb-muted:#56655E;--wb-line:#D2DCD7;--wb-accent:#1D6B55;--wb-accent-ink:#FFFFFF;--wb-good:#2E7D4F;--wb-warn:#A86E14;--wb-bad:#B4412F}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--wb-bg:#0E1412;--wb-surface:#151D1A;--wb-surface-2:#1C2622;--wb-ink:#E2EAE6;--wb-muted:#93A39B;--wb-line:#2A3631;--wb-accent:#5CC3A2;--wb-accent-ink:#0B1310;--wb-good:#5FC08A;--wb-warn:#E0A84A;--wb-bad:#E57A66}}
+:root[data-theme="dark"]{--wb-bg:#0E1412;--wb-surface:#151D1A;--wb-surface-2:#1C2622;--wb-ink:#E2EAE6;--wb-muted:#93A39B;--wb-line:#2A3631;--wb-accent:#5CC3A2;--wb-accent-ink:#0B1310;--wb-good:#5FC08A;--wb-warn:#E0A84A;--wb-bad:#E57A66}
+body{font-family:var(--f-body)}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
+.wb-top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px max(16px,env(safe-area-inset-left)) 14px max(16px,env(safe-area-inset-right));border-bottom:1px solid var(--wb-line);background:var(--wb-surface);color:var(--wb-ink);margin:0}
+.wb-brand{display:flex;flex-direction:column;gap:2px}
+.wb-brand h1{font-size:22px;margin:0;color:var(--wb-ink)}
+.wb-brand p{margin:0;color:var(--wb-muted);font-size:12.5px;line-height:1.5}
+.wb-top .site-home{align-self:flex-start;font-size:12px;font-weight:600;color:var(--wb-accent);text-decoration:none;margin-bottom:2px}
+.wb-top .site-home:hover{text-decoration:underline}
+.wb-sources{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wb-top .srcchip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--wb-line);border-radius:999px;font-size:12px;background:var(--wb-surface);color:var(--wb-ink);white-space:nowrap;cursor:help}
+.wb-top .srcchip .dot{width:8px;height:8px;border-radius:50%;background:var(--wb-muted)}
+.wb-top .srcchip.live .dot{background:var(--wb-good)} .wb-top .srcchip.fail .dot{background:var(--wb-bad)}
+.wb-top .srcchip .st{color:var(--wb-muted)}
+.wb-top button{font:500 12px var(--f-body);border:1px solid var(--wb-line);background:transparent;color:var(--wb-ink);border-radius:5px;padding:6px 12px;cursor:pointer;margin:0;height:auto}
+.wb-top button:hover{border-color:var(--wb-accent)}
+.wb-steps{background:var(--wb-surface-2);border-bottom:1px solid var(--wb-line);padding:10px max(16px,env(safe-area-inset-right));color:var(--wb-ink);margin:0;border-radius:0}
+.wb-steps ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px}
+.wb-steps li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5}
+.wb-steps .stepn{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--wb-accent);color:var(--wb-accent-ink);font:600 12px/1 var(--f-body);margin-top:-1px}
+
+
+/* ---- API Tester ---- */
+.tabs{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap}
+.tab{font:500 14px var(--f-body);padding:9px 16px;border:1px solid var(--wb-line);border-bottom:none;border-radius:9px 9px 0 0;background:var(--wb-surface-2);color:var(--wb-ink);cursor:pointer}
+.tab.on{background:var(--wb-surface);border-color:var(--wb-accent);box-shadow:inset 0 3px 0 var(--wb-accent)}
+.tabs + section{margin-top:0;border-top-left-radius:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;margin-top:10px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+#map{height:340px;border:1px solid var(--wb-line);border-radius:8px}
+.row{margin:8px 0}
+.checks{display:flex;gap:14px;align-items:center;font-size:13.5px}
+label.f.full{display:flex;width:100%}
+label.f.grow{flex:1 1 320px}
+label.f.grow input{width:100%}
+textarea{font:13px/1.45 var(--f-mono);width:100%;padding:8px 10px;border:1px solid var(--wb-line);border-radius:6px;background:var(--wb-surface);color:var(--wb-ink);resize:vertical}
+code{font-family:var(--f-mono);font-size:.92em}
+.card.wide{grid-column:span 2} @media (max-width:820px){.card.wide{grid-column:auto}}
+.card .v.sm{font-size:20px;line-height:1.25}
+.card{min-width:0}
+.tscroll{overflow-x:auto;margin-top:6px}
+.grid2>div{min-width:0}
+main{overflow-x:hidden}
+.warns{padding:10px 14px;border-radius:7px;background:var(--wb-surface-2);border-left:4px solid var(--wb-warn);margin:12px 0}
+.warns h3,.cols2 h3{font-size:14.5px;margin:0 0 6px}
+.warns ul,.cols2 ul{margin:0;padding-left:18px;font-size:13px}
+.warns li,.cols2 li{margin:3px 0}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}
+@media (max-width:820px){.cols2{grid-template-columns:1fr}}
+.dnm{border-left:4px solid var(--wb-bad);padding-left:12px}
+details{border:1px solid var(--wb-line);border-radius:7px;padding:8px 12px;margin:8px 0;background:var(--wb-surface)}
+details summary{cursor:pointer;font-weight:600;font-size:13.5px}
+.kind{font:500 12px var(--f-mono);text-transform:uppercase;letter-spacing:.04em}
+pre{font:12px/1.45 var(--f-mono);background:var(--wb-surface-2);border:1px solid var(--wb-line);border-radius:6px;padding:10px;overflow:auto;max-height:420px;white-space:pre-wrap;word-break:break-word}
+.rawhead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.btn.mini{padding:3px 10px;font-size:12px}
+.curve{margin:12px 0}
+.curve svg{width:100%;max-width:640px;height:auto;font:11px var(--f-body);fill:var(--wb-muted)}
+.curve .gl{stroke:var(--wb-line);stroke-width:1}
+.curve .ln{fill:none;stroke:var(--wb-accent);stroke-width:2.5}
+.curve .ln.ex{stroke-dasharray:6 5}
+.curve .pt{fill:var(--wb-accent);stroke:var(--wb-surface);stroke-width:2}
+</style>
+<link rel="stylesheet" href="/investigate/shared/lab-tool.css"><!-- Lab tier theme -->
+<script src="/investigate/shared/lab-theme.js"></script>
+</head>
+<body>
+<header class="wb-top">
+  <div class="wb-brand">
+    <a id="siteHome" class="site-home" href="/investigate/#workbench">← MycoView Research Workbench</a>
+    <h1>API Tester</h1>
+    <p>Try MycoView’s public research API without writing code. Every result here is exactly what a program calling the API receives.</p>
+  </div>
+  <div class="wb-sources">
+    <span class="srcchip" id="wb-src-api" title="MycoView API (/api/v1/)"><span class="dot"></span>MycoView API <span class="st">checking…</span></span>
+    <button id="wbThemeBtn" type="button">Theme</button>
+  </div>
+</header>
+<nav class="wb-steps" aria-label="How to use this page">
+  <ol>
+    <li><span class="stepn">1</span><span><strong>Pick a test</strong>: what a collection site looks like on national maps, or how complete a species list is</span></li>
+    <li><span class="stepn">2</span><span><strong>Give it data</strong>: click the map, or paste the species seen on each visit</span></li>
+    <li><span class="stepn">3</span><span><strong>Read the whole answer</strong>: results, warnings, what they do not mean, and the raw response</span></li>
+  </ol>
+</nav>
+<main>
+  <div class="tabs" role="tablist">
+    <button class="tab on" role="tab" aria-selected="true" data-tab="site">Collection-site environment</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="comp">Inventory completeness</button>
+  </div>
+
+  <!-- ===================== SITE ===================== -->
+  <section id="tab-site">
+    <h2>Collection-site environment</h2>
+    <p class="muted small">The vegetation type LANDFIRE maps for the 30 m pixel at a point, and the USDA soil map unit there. United States only. Endpoint: <code>POST /api/v1/ecology/sites</code> (POST keeps the coordinate out of web addresses and logs).</p>
+    <div class="grid2">
+      <div>
+        <div id="map" aria-label="Map: click to choose a point"></div>
+        <p class="muted small">Click the map to place the point, or type coordinates.</p>
+      </div>
+      <div>
+        <div class="row">
+          <label class="f">Latitude<input id="lat" type="text" inputmode="decimal" value="41.2213"></label>
+          <label class="f">Longitude<input id="lon" type="text" inputmode="decimal" value="-81.5797"></label>
+        </div>
+        <div class="row">
+          <label class="f">Coordinate uncertainty (m)<input id="unc" type="text" inputmode="decimal" value="10" placeholder="e.g. iNat accuracy"></label>
+          <label class="f">Your label (optional)<input id="pid" type="text" placeholder="e.g. iNat 123456789" maxlength="64"></label>
+        </div>
+        <div class="row checks">
+          <label><input type="checkbox" id="lyVeg" checked> Vegetation</label>
+          <label><input type="checkbox" id="lySoil" checked> Soil</label>
+        </div>
+        <div class="row"><button class="btn" id="siteGo" type="button">Look up this point</button><span id="siteBusy" class="muted small"></span></div>
+        <p class="muted small">Try: <a href="#" data-pt="41.2213,-81.5797,10">a NE Ohio woodland</a> · <a href="#" data-pt="44.0,-71.5,30">an unsurveyed soil area</a> · <a href="#" data-pt="41.2213,-81.5797,28000">an obscured iNat location</a> · <a href="#" data-pt="51.5,-0.12,10">outside the US</a> · <a href="#" data-pt="95,0,">a bad coordinate</a></p>
+        <p class="note small">Don’t test with unpublished or sensitive localities you would not share: the point is sent to USGS and USDA to look it up (MycoView does not store it).</p>
+      </div>
+    </div>
+    <div id="siteOut"></div>
+  </section>
+
+  <!-- ===================== COMPLETENESS ===================== -->
+  <section id="tab-comp" class="hidden">
+    <h2>Inventory completeness</h2>
+    <p class="muted small">From the species recorded on each visit (or day, or foray): sample coverage, Chao2 with its confidence interval, how many visits to reach a target coverage, and how many new species 10 more visits should add. Same calculation as Coverage Check and Survey Report. Endpoint: <code>POST /api/v1/ecology/completeness</code>. Your data are not stored.</p>
+    <div class="row checks" role="radiogroup" aria-label="Input type">
+      <label><input type="radio" name="cmode" value="visits" checked> Species per visit</label>
+      <label><input type="radio" name="cmode" value="freq"> Frequencies</label>
+    </div>
+    <div id="cVisits">
+      <label class="f full"><span>One visit per line; species on a line separated by commas. A visit where nothing was found still counts: write it as <code>-</code>.</span>
+        <textarea id="visits" rows="9" spellcheck="false"></textarea></label>
+      <div class="row">
+        <label class="f"><span>…or load a CSV with columns <code>unit</code> (the visit, e.g. a date) and <code>taxon</code></span><input type="file" id="csv" accept=".csv,text/csv"></label>
+        <span id="csvInfo" class="muted small"></span>
+      </div>
+    </div>
+    <div id="cFreq" class="hidden">
+      <div class="row">
+        <label class="f">Number of visits (T)<input id="fT" type="text" inputmode="numeric" value="12"></label>
+        <label class="f grow">Visits each species was found in, comma-separated<input id="fY" type="text" value="1, 1, 1, 2, 2, 3, 5, 12, 1, 4"></label>
+      </div>
+    </div>
+    <div class="row">
+      <label class="f">Target coverage(s)<input id="targets" type="text" value="0.8, 0.9"></label>
+      <label class="f">Confidence level<select id="conf"><option>0.9</option><option selected>0.95</option><option>0.99</option></select></label>
+      <label class="checks"><input type="checkbox" id="curve" checked> Draw the species curve</label>
+    </div>
+    <div class="row"><button class="btn" id="compGo" type="button">Calculate</button><span id="compBusy" class="muted small"></span>
+      <span class="muted small">Examples: <a href="#" data-ex="small">a small foray list</a> · <a href="#" data-ex="park">a park-sized survey</a> · <a href="#" data-ex="thin">too little data</a></span></div>
+    <div id="compOut"></div>
+  </section>
+
+  <section class="small">
+    <h2>Using the API yourself</h2>
+    <p>Free, no key. <a href="https://github.com/donnbialik/mycoview-website/blob/main/docs/api/DEVELOPER-GUIDE.md" target="_blank" rel="noopener">Developer guide</a> (what results mean and do not mean, examples in Python and JavaScript) · <a href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI specification</a> · <a href="/api/v1/" target="_blank" rel="noopener">API index</a> · <a href="https://github.com/donnbialik/mycoview-website/discussions" target="_blank" rel="noopener">Questions and ideas</a> · <a href="https://github.com/donnbialik/mycoview-website/issues/new/choose" target="_blank" rel="noopener">Requests and concerns</a></p>
+    <p class="muted">This page is a thin front end: it sends your input to the API and shows the API’s answer unchanged. If something here looks wrong, the API is wrong, and we want to hear about it.</p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var API = '/api/v1';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var num = function (v, d) { return v == null || !isFinite(v) ? '—' : (+v).toFixed(d == null ? 2 : d); };
+
+  // ---- theme and status chip ----
+  var r = document.documentElement, KEY = 'apitester.theme';
+  try { var t = JSON.parse(localStorage.getItem(KEY)); if (t) r.dataset.theme = t; } catch (e) {}
+  $('wbThemeBtn').addEventListener('click', function () { var cur = r.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); r.dataset.theme = cur === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(KEY, JSON.stringify(r.dataset.theme)); } catch (e) {} });
+  (function chip() {
+    var c = $('wb-src-api'); var set = function (cls, txt) { c.classList.remove('live', 'fail'); c.classList.add(cls); c.querySelector('.st').textContent = txt; };
+    fetch(API + '/').then(function (x) { return x.ok ? x.json() : Promise.reject(); }).then(function (j) { set('live', 'live · ' + j.api_version); }, function () { set('fail', 'not reachable'); });
+  })();
+
+  // ---- tabs ----
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+      $('tab-site').classList.toggle('hidden', b.dataset.tab !== 'site');
+      $('tab-comp').classList.toggle('hidden', b.dataset.tab !== 'comp');
+      if (b.dataset.tab === 'site' && map) setTimeout(function () { map.invalidateSize(); }, 0);
+    });
+  });
+
+  // ---- shared rendering of the envelope ----
+  function call(path, body) {
+    var t0 = performance.now();
+    return fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (res) { return res.text().then(function (txt) { var j = null; try { j = JSON.parse(txt); } catch (e) {} return { status: res.status, ok: res.ok, json: j, text: txt, ms: Math.round(performance.now() - t0) }; }); });
+  }
+  function curlFor(path, body) {
+    return "curl -X POST '" + location.origin + API + path + "' \\\n  -H 'content-type: application/json' \\\n  -d '" + JSON.stringify(body).replace(/'/g, "'\\''") + "'";
+  }
+  function problemHtml(res) {
+    var p = res.json || {};
+    var errs = (p.errors || []).map(function (e) { return '<li><code>' + esc(e.field) + '</code>: ' + esc(e.message) + '</li>'; }).join('');
+    return '<div class="err"><strong>' + esc(res.status) + ' ' + esc(p.title || 'Error') + '</strong> (<code>' + esc(p.code || '') + '</code>): ' + esc(p.detail || res.text) + (errs ? '<ul>' + errs + '</ul>' : '') + '<div class="muted small">This is how the API refuses input it cannot answer honestly: a standard error (RFC 9457) naming the field at fault. Nothing was looked up or calculated.</div></div>';
+  }
+  function envelopeHtml(e) {
+    var w = e.warnings.length
+      ? '<div class="warns"><h3>Warnings (' + e.warnings.length + ')</h3><ul>' + e.warnings.map(function (x) { return '<li><code>' + esc(x.code) + '</code> ' + esc(x.message) + '</li>'; }).join('') + '</ul></div>'
+      : '<div class="note small">No warnings for this request.</div>';
+    var ev = Object.keys(e.evidence.fields).map(function (k) { var f = e.evidence.fields[k]; return '<li><code>' + esc(k) + '</code>: <span class="kind">' + esc(f.kind.replace(/_/g, ' ')) + '</span>' + (f.note ? ' — ' + esc(f.note) : '') + '</li>'; }).join('');
+    var src = e.provenance.sources.map(function (s) {
+      var when = s.retrieved_at && typeof s.retrieved_at === 'object' ? (s.retrieved_at.earliest || '').slice(0, 10) : (s.retrieved_at || '').slice(0, 10);
+      return '<li>' + (s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>' : esc(s.name)) + (s.version ? ' — ' + esc(s.version) : '') + (s.license ? '; ' + esc(s.license) : '') + (when ? '; retrieved ' + esc(when) : '') + '</li>';
+    }).join('');
+    var refs = e.references.map(function (x) { return '<li>' + esc(x.citation) + (x.doi ? ' <a href="https://doi.org/' + esc(x.doi) + '" target="_blank" rel="noopener">doi:' + esc(x.doi) + '</a>' : x.url ? ' <a href="' + esc(x.url) + '" target="_blank" rel="noopener">link</a>' : '') + '</li>'; }).join('');
+    return w +
+      '<div class="cols2"><div><h3>What this means</h3><ul>' + e.interpretation.means.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="dnm"><h3>What this does <em>not</em> mean</h3><ul>' + e.interpretation.does_not_mean.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' +
+      '<details><summary>Method, validation and kind of evidence</summary><p class="small"><strong>' + esc(e.tool.name) + '</strong> · method <code>' + esc(e.tool.method_version) + '</code> · API <code>' + esc(e.api_version) + '</code> · ' + esc(e.tool.lifecycle) + ' · validation: <strong>' + esc(e.tool.validation_status) + '</strong></p><p class="small muted">' + esc(e.tool.validation_scope) + '</p><ul class="small">' + ev + '</ul></details>' +
+      '<details><summary>Limitations (' + e.limitations.length + ')</summary><ul class="small">' + e.limitations.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>' +
+      '<details><summary>Sources and references</summary><ul class="small">' + src + '</ul><ul class="small">' + refs + '</ul><p class="small muted">Engine: <a href="' + esc(e.reproducibility.engine_source) + '" target="_blank" rel="noopener">source code</a>' + (e.reproducibility.build_commit ? ' · build <code>' + esc(e.reproducibility.build_commit.slice(0, 7)) + '</code>' : '') + '</p></details>';
+  }
+  function rawHtml(res, path, body) {
+    var id = 'raw' + Math.random().toString(36).slice(2, 8);
+    return '<details class="raw"><summary>The exact request and raw response (' + esc(res.status) + ', ' + res.ms + ' ms)</summary>' +
+      '<div class="rawhead"><span class="muted small">Request, as a command you can run in a terminal</span><button class="btn sec mini" data-copy="' + id + 'c" type="button">Copy</button></div><pre id="' + id + 'c">' + esc(curlFor(path, body)) + '</pre>' +
+      '<div class="rawhead"><span class="muted small">Response</span><button class="btn sec mini" data-copy="' + id + 'r" type="button">Copy</button></div><pre id="' + id + 'r">' + esc(res.json ? JSON.stringify(res.json, null, 2) : res.text) + '</pre></details>';
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-copy]'); if (!b) return;
+    var t = $(b.dataset.copy).textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); }, function () { b.textContent = 'Select and copy'; });
+  });
+
+  // ---- site ----
+  var map = null, marker = null;
+  try {
+    map = L.map('map', { scrollWheelZoom: false }).setView([41.2213, -81.5797], 11);
+    L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17, maxNativeZoom: 16, attribution: 'Basemap: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS The National Map</a>' }).addTo(map);
+    marker = L.marker([41.2213, -81.5797]).addTo(map);
+    map.on('click', function (e) { $('lat').value = e.latlng.lat.toFixed(5); $('lon').value = e.latlng.lng.toFixed(5); marker.setLatLng(e.latlng); });
+  } catch (e) { $('map').innerHTML = '<p class="muted small" style="padding:12px">The map could not load; type coordinates instead.</p>'; }
+  function moveMarker() { var la = +$('lat').value, lo = +$('lon').value; if (marker && isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) { marker.setLatLng([la, lo]); map.setView([la, lo], Math.max(map.getZoom(), 9)); } }
+  $('lat').addEventListener('change', moveMarker); $('lon').addEventListener('change', moveMarker);
+  document.querySelectorAll('[data-pt]').forEach(function (a) {
+    a.addEventListener('click', function (ev) { ev.preventDefault(); var p = a.dataset.pt.split(','); $('lat').value = p[0]; $('lon').value = p[1]; $('unc').value = p[2]; moveMarker(); runSite(); });
+  });
+  var STATUS = { ok: 'found', 'no-data': 'no data here', 'unknown-class': 'code not in MycoView’s table', 'outside-coverage': 'outside coverage', 'not-surveyed': 'no detailed soil survey', unavailable: 'service did not answer' };
+  function siteCards(p) {
+    var h = '<div class="cards">';
+    if (p.vegetation) {
+      var v = p.vegetation;
+      h += '<div class="card ' + (v.status === 'ok' ? '' : 'na') + '"><span class="k">Vegetation · ' + esc(STATUS[v.status] || v.status) + '</span><span class="v sm">' + esc(v.name || (v.status === 'ok' ? '' : '—')) + '</span><span class="d">' + (v.group ? esc(v.group) + ' · ' : '') + (v.physiognomy ? esc(v.physiognomy) : '') + (v.value != null ? ' · code ' + esc(v.value) : '') + (v.note ? esc(v.note) : '') + '</span><span class="d small">' + esc(v.source || '') + '</span></div>';
+    }
+    if (p.soil) {
+      var s = p.soil, rows = (s.components || []).map(function (c) { return '<tr><td>' + esc(c.name) + '</td><td>' + (c.percent == null ? '—' : esc(c.percent) + '%') + '</td><td>' + esc(c.drainage || '—') + '</td><td>' + esc(c.order || '—') + '</td><td>' + (c.phSurface == null ? '—' : esc(c.phSurface)) + '</td><td>' + esc(c.textureSurface || '—') + '</td></tr>'; }).join('');
+      h += '<div class="card wide ' + (s.status === 'ok' ? '' : 'na') + '"><span class="k">Soil · ' + esc(STATUS[s.status] || s.status) + '</span><span class="v sm">' + esc(s.mapunit || '—') + '</span>' +
+        (rows ? '<div class="tscroll"><table class="small"><thead><tr><th>Component</th><th>Share</th><th>Drainage</th><th>Order</th><th>Surface pH</th><th>Surface texture</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') + '<span class="d small">' + esc(s.source || '') + '</span></div>';
+    }
+    return h + '</div>';
+  }
+  function runSite() {
+    var layers = []; if ($('lyVeg').checked) layers.push('vegetation'); if ($('lySoil').checked) layers.push('soil');
+    var pt = { lat: $('lat').value.trim() === '' ? null : Number($('lat').value), lon: $('lon').value.trim() === '' ? null : Number($('lon').value) };
+    if ($('unc').value.trim() !== '') pt.uncertainty_m = Number($('unc').value);
+    if ($('pid').value.trim()) pt.id = $('pid').value.trim();
+    var body = { points: [pt], layers: layers };
+    $('siteGo').disabled = true; $('siteBusy').textContent = 'Asking LANDFIRE and USDA… (can take a few seconds the first time)'; $('siteOut').innerHTML = '';
+    call('/ecology/sites', body).then(function (res) {
+      $('siteOut').innerHTML = res.ok && res.json ? siteCards(res.json.results[0]) + envelopeHtml(res.json) + rawHtml(res, '/ecology/sites', body) : problemHtml(res) + rawHtml(res, '/ecology/sites', body);
+    }, function () { $('siteOut').innerHTML = '<div class="err">The API could not be reached. Check your connection and try again.</div>'; })
+      .then(function () { $('siteGo').disabled = false; $('siteBusy').textContent = ''; });
+  }
+  $('siteGo').addEventListener('click', runSite);
+
+  // ---- completeness ----
+  var EX = {
+    small: 'Amanita flavoconia, Russula sp. \'QUE01\', Cantharellus lateritius\nAmanita flavoconia, Lactarius volemus\nAmanita flavoconia, Russula sp. \'QUE01\'\nBoletus subcaerulescens\nAmanita flavoconia, Craterellus fallax, Lactarius volemus\nAmanita flavoconia, Cantharellus lateritius, Hydnum repandum\nTylopilus felleus\nAmanita flavoconia, Russula sp. \'QUE01\', Lactarius volemus\nAmanita flavoconia, Strobilomyces strobilaceus\nAmanita flavoconia, Russula sp. \'QUE01\', Pluteus cervinus\n-\nAmanita flavoconia, Cantharellus lateritius, Laetiporus cincinnatus',
+    thin: 'Amanita flavoconia, Lactarius volemus\nAmanita flavoconia, Tylopilus felleus, Pluteus cervinus',
+  };
+  (function makePark() { // a reproducible made-up park survey: 40 visit-days, species with uneven detection
+    var lines = [], seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (var d = 0; d < 40; d++) { var sp = []; for (var k = 1; k <= 120; k++) if (rnd() < 0.35 / Math.sqrt(k)) sp.push('Species ' + String(k).padStart(3, '0')); lines.push(sp.length ? sp.join(', ') : '-'); }
+    EX.park = lines.join('\n');
+  })();
+  $('visits').value = EX.small;
+  document.querySelectorAll('input[name=cmode]').forEach(function (x) { x.addEventListener('change', function () { var f = document.querySelector('input[name=cmode]:checked').value === 'freq'; $('cFreq').classList.toggle('hidden', !f); $('cVisits').classList.toggle('hidden', f); }); });
+  document.querySelectorAll('[data-ex]').forEach(function (a) {
+    a.addEventListener('click', function (ev) { ev.preventDefault(); document.querySelector('input[name=cmode][value=visits]').checked = true; $('cFreq').classList.add('hidden'); $('cVisits').classList.remove('hidden'); $('visits').value = EX[a.dataset.ex]; $('csvInfo').textContent = ''; runComp(); });
+  });
+  function parseCsv(text) {
+    var rows = [], row = [], f = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; } else f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return x.trim() !== ''; }); });
+  }
+  $('csv').addEventListener('change', function () {
+    var file = this.files[0]; if (!file) return;
+    file.text().then(function (text) {
+      var rows = parseCsv(text), head = rows.shift().map(function (h) { return h.trim().toLowerCase(); });
+      var iu = head.indexOf('unit'), it = head.indexOf('taxon');
+      if (iu < 0 || it < 0) { $('csvInfo').textContent = 'The first row must name the columns unit and taxon.'; return; }
+      var units = new Map();
+      rows.forEach(function (r) { var u = (r[iu] || '').trim(), t = (r[it] || '').trim(); if (!u) return; if (!units.has(u)) units.set(u, new Set()); if (t) units.get(u).add(t); });
+      $('visits').value = Array.from(units.values()).map(function (s) { return s.size ? Array.from(s).map(function (x) { return x.replace(/,/g, ' '); }).join(', ') : '-'; }).join('\n');
+      $('csvInfo').textContent = 'Loaded ' + units.size + ' visits from ' + file.name + ' (read in your browser).';
+    });
+  });
+  function visitsFromText() {
+    return $('visits').value.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; }).map(function (l) {
+      if (l.trim() === '-') return [];
+      var seen = {}; return l.split(',').map(function (s) { return s.trim(); }).filter(function (s) { if (!s || seen[s]) return false; seen[s] = 1; return true; });
+    });
+  }
+  function curveSvg(c, T) {
+    if (!c || !c.length) return '';
+    var W = 560, H = 220, P = { l: 46, r: 14, t: 12, b: 34 };
+    var xs = c.map(function (p) { return p.sampling_units; }), ys = c.map(function (p) { return p.richness; }).filter(isFinite);
+    var xmax = Math.max.apply(null, xs), ymax = Math.max.apply(null, ys) * 1.05 || 1;
+    var X = function (v) { return P.l + (W - P.l - P.r) * v / xmax; }, Y = function (v) { return H - P.b - (H - P.t - P.b) * v / ymax; };
+    var line = function (pts) { return pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p.sampling_units).toFixed(1) + ' ' + Y(p.richness).toFixed(1); }).join(''); };
+    var inter = c.filter(function (p) { return p.sampling_units <= T; }), extra = c.filter(function (p) { return p.sampling_units >= T; });
+    var ticks = [0, .25, .5, .75, 1].map(function (f) { var v = Math.round(ymax * f); return '<line x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="gl"/><text x="' + (P.l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '</text>'; }).join('');
+    var xt = [0, .5, 1].map(function (f) { var v = Math.round(xmax * f); return '<text x="' + X(v) + '" y="' + (H - P.b + 16) + '" text-anchor="middle">' + v + '</text>'; }).join('');
+    var obs = c.filter(function (p) { return p.method === 'observed'; })[0];
+    return '<figure class="curve"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Species accumulation: observed up to ' + T + ' visits, then extrapolated">' + ticks + xt +
+      '<path d="' + line(inter) + '" class="ln"/><path d="' + line(extra) + '" class="ln ex"/>' +
+      (obs ? '<circle cx="' + X(obs.sampling_units) + '" cy="' + Y(obs.richness) + '" r="4.5" class="pt"/>' : '') +
+      '<text x="' + ((W + P.l) / 2) + '" y="' + (H - 4) + '" text-anchor="middle">visits</text><text transform="translate(12 ' + ((H - P.b + P.t) / 2) + ') rotate(-90)" text-anchor="middle">species</text></svg>' +
+      '<figcaption class="small muted">Solid: expected species at fewer visits (rarefaction). Dot: your data. Dashed: extrapolated to twice your visits, if future visits are like past ones.</figcaption></figure>';
+  }
+  function compCards(g) {
+    var c = g.counts, ch = g.chao2, h = '<div class="cards">';
+    h += '<div class="card"><span class="k">Recorded</span><span class="v">' + c.taxa_observed + '</span><span class="d">species in ' + c.sampling_units + ' visits · ' + c.singletons + ' found once, ' + c.doubletons + ' found twice</span></div>';
+    h += '<div class="card"><span class="k">Sample coverage</span><span class="v">' + (g.sample_coverage.estimate == null ? '—' : Math.round(g.sample_coverage.estimate * 1000) / 10 + '%') + '</span><span class="d">estimated chance that a species found on the next visit is already on your list</span></div>';
+    h += '<div class="card"><span class="k">Chao2 estimate</span><span class="v">' + num(ch.estimate, 1) + '</span><span class="d">' + (ch.ci_lower == null ? '' : Math.round(ch.conf * 100) + '% interval ' + num(ch.ci_lower, 1) + ' to ' + num(ch.ci_upper, 1) + ' · ') + 'species this kind of searching could find (a lower-bound estimate)' + (ch.form && ch.form !== 'classic' ? ' · form: ' + esc(ch.form) : '') + '</span></div>';
+    h += '<div class="card"><span class="k">Next 10 visits</span><span class="v">' + num(g.expected_new_taxa_next_10_units, 1) + '</span><span class="d">new species expected, if they resemble past visits</span></div>';
+    if (g.effort_to_target) Object.keys(g.effort_to_target).forEach(function (t) { var e = g.effort_to_target[t]; h += '<div class="card ' + (e ? '' : 'na') + '"><span class="k">To reach ' + Math.round(t * 100) + '% coverage</span><span class="v">' + (e ? num(e.total_sampling_units, 0) : '—') + '</span><span class="d">' + (e ? (e.additional_sampling_units > 0 ? 'visits in total: ' + num(e.additional_sampling_units, 0) + ' more than you have' : 'visits in total: you passed this with ' + c.sampling_units) + (e.beyond_double ? ' · beyond twice your effort, so unreliable' : '') : 'not estimable from these data') + '</span></div>'; });
+    h += '</div>';
+    h += '<p class="' + (g.sufficiency.meets_mycoview_display_threshold ? 'note' : 'err') + ' small">' + (g.sufficiency.meets_mycoview_display_threshold ? 'Enough data for MycoView’s display threshold (at least ' + g.sufficiency.threshold.sampling_units + ' visits and ' + g.sufficiency.threshold.taxa + ' species).' : 'Below MycoView’s display threshold (' + g.sufficiency.threshold.sampling_units + ' visits and ' + g.sufficiency.threshold.taxa + ' species): Coverage Check would not show these numbers. Treat them as rough.') + '</p>';
+    return h + curveSvg(g.curve, c.sampling_units);
+  }
+  function runComp() {
+    var body = {};
+    if (document.querySelector('input[name=cmode]:checked').value === 'freq') {
+      body.incidence = { T: Number($('fT').value), y: $('fY').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean).map(Number) };
+    } else body.visits = visitsFromText();
+    var tg = $('targets').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean).map(Number); if (tg.length) body.targets = tg; else body.targets = [];
+    body.conf = Number($('conf').value);
+    if ($('curve').checked) body.curve = { knots: 30 };
+    $('compGo').disabled = true; $('compBusy').textContent = 'Calculating…'; $('compOut').innerHTML = '';
+    call('/ecology/completeness', body).then(function (res) {
+      $('compOut').innerHTML = res.ok && res.json ? compCards(res.json.results) + envelopeHtml(res.json) + rawHtml(res, '/ecology/completeness', body) : problemHtml(res) + rawHtml(res, '/ecology/completeness', body);
+    }, function () { $('compOut').innerHTML = '<div class="err">The API could not be reached. Check your connection and try again.</div>'; })
+      .then(function () { $('compGo').disabled = false; $('compBusy').textContent = ''; });
+  }
+  $('compGo').addEventListener('click', runComp);
+})();
+</script>
+</body>
+</html>

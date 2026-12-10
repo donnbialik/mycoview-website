@@ -24,6 +24,7 @@ const tools = {
   'plate-tagger': ['Sequencing Plate Tagger for iNaturalist', 'Track where each sequenced fungal specimen is stored: load 96-well plate CSVs, find any observation’s plate and well, and write the plate into iNaturalist.'],
   'collection-planner': ['Collection Planner', 'Work out how many fungal collections a day you can finish: evening and morning time, minutes per collection, and dehydrator space.'],
   'collection-check': ['Collection Check', 'Review public iNaturalist fungi records for missing or conflicting voucher, sequencing, and GenBank fields.'],
+  'api-tester': ['API Tester: try MycoView’s research API', 'Try MycoView’s free research API without code: mapped vegetation and soil at a collection site, and how complete a survey’s species list is.'],
   'observation-footprint': ['Observation Footprint', 'Where did your iNaturalist observations go? Records shared with GBIF, DNA sequences and GenBank accessions, provisionals now named, and IDs you added.'],
 };
 

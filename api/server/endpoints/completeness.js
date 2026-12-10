@@ -133,7 +133,7 @@ function parseOptions(body) {
 function analyse(ds, opts, budget) {
   const s = C.stats(ds.inc);
   const warnings = [];
-  const where = ds.id != null ? `dataset ${JSON.stringify(ds.id)}` : `datasets[${ds.index}]`;
+  const where = ds.id != null ? `dataset ${JSON.stringify(ds.id)}` : ds.batch ? `datasets[${ds.index}]` : 'the dataset';
   const wantTargets = opts.targets.length > 0;
   const cost = s.Sobs * opts.targets.length;
   const doTargets = wantTargets && s.Sobs <= LIMITS.effort_to_target_max_taxa && budget.left >= cost;
@@ -176,7 +176,7 @@ export async function postCompleteness(ctx) {
   if (!raw.length) throw new ApiError(400, 'empty-batch', 'datasets is empty.', [{ field: 'datasets', message: 'at least one dataset' }]);
   if (raw.length > LIMITS.datasets_per_request) throw new ApiError(413, 'batch-too-large', `At most ${LIMITS.datasets_per_request} datasets per request in the pilot.`);
   const opts = parseOptions(body);
-  const parsed = raw.map((d, i) => ({ ...validateDataset(batch ? d : { incidence: d.incidence, visits: d.visits, id: d.id }, batch ? `datasets[${i}]` : 'body'), index: i }));
+  const parsed = raw.map((d, i) => ({ ...validateDataset(batch ? d : { incidence: d.incidence, visits: d.visits, id: d.id }, batch ? `datasets[${i}]` : 'body'), index: i, batch }));
   const errors = parsed.flatMap((p) => p.errors);
   if (errors.length) throw new ApiError(400, 'invalid-dataset', 'One or more datasets are invalid; nothing was computed.', errors);
 

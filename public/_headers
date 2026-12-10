@@ -96,3 +96,9 @@
   Referrer-Policy: same-origin
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
+
+# API Tester: a self-contained page that calls MycoView's own /api/v1/ from the browser.
+/investigate/api-tester/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
