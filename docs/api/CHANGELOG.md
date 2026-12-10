@@ -3,7 +3,11 @@
 Format: API version, then method versions that changed. A method version change means answers can differ for the
 same input; see RESPONSE-STANDARD.md, "Method changes".
 
-## 1.0.0-pilot.1 (not deployed; branch `api/ecology-pilot`, Dec 2026)
+## Website method changes
+- 10 Dec 2026, Survey Report `survey-chao2/2`: Chao2 and sample coverage now from the shared engine; differs from
+  `/1` only in edge cases (docs/methods/2026-12-survey-report-shared-chao2.md).
+
+## 1.0.0-pilot.1 (merged 10 Dec 2026, #201)
 - New: `GET /api/v1/ecology/site`, `POST /api/v1/ecology/sites` — method `site-lookup/1` (the website relay's
   LANDFIRE LF2024 EVT and SSURGO lookups, unchanged).
 - New: `POST /api/v1/ecology/completeness` — method `coverage-summary/1` (shared engine `coverage.js`, as Coverage

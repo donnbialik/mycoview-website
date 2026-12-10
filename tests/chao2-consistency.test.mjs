@@ -1,39 +1,44 @@
-// Two Chao2 implementations exist on the website: Survey Report's own chao2() (inline in its page) and the shared
-// engine's coverage.js (Coverage Check and the public API). This test, written for the API readiness audit
-// (docs/api/TOOL-READINESS-AUDIT.md, "Duplicate implementations"), checks where they agree and pins where they
-// differ, so the difference stays documented until it is reviewed. It changes neither implementation.
+// Survey Report's Chao2 and sample coverage must come from the shared engine (tools/shared-engine/src/coverage.js),
+// the same code as Coverage Check and the public API. Until Dec 2026 the page had its own formulas, which differed
+// in edge cases; see docs/methods/2026-12-survey-report-shared-chao2.md (method version survey-chao2/2).
 // Run: node --test tests/chao2-consistency.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const C = require('../tools/shared-engine/test/load.cjs').coverage;
+const FHX = require('../tools/shared-engine/test/load.cjs');
+const C = FHX.coverage;
 
 const html = fs.readFileSync(new URL('../public/investigate/survey-report/index.html', import.meta.url), 'utf8');
 const src = html.slice(html.indexOf('function chao2(units, m)'), html.indexOf('function accumulation('));
-const surveyChao2 = new Function(`${src}; return chao2;`)();
+const surveyChao2 = new Function('FHX', `${src}; return chao2;`)(FHX);
 const survey = (inc) => surveyChao2(new Map(inc.y.map((v, i) => [i, { days: new Set(Array.from({ length: v }, (_, j) => j)) }])), inc.T);
-const engine = (inc) => { const s = C.stats(inc); return { ...C.chao2(s), cov: C.coverageAt(s, s.T) }; };
-const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
 
-test('agree: Chao2 point estimate in every case; interval and coverage when there are singletons and doubletons', () => {
-  const cases = [{ T: 12, y: [1, 1, 1, 2, 2, 3, 5, 12, 1, 4] }, { T: 40, y: [1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 5, 8, 13, 21, 1, 1, 2, 4, 6] }, { T: 10, y: [1, 1, 1, 1, 3, 4, 5, 6] }, { T: 8, y: [2, 2, 3, 4] }, { T: 9, y: [1, 3, 3, 4] }];
-  for (const inc of cases) near(survey(inc).est, engine(inc).est, 1e-9, 'estimate');
-  for (const inc of cases.slice(0, 2)) {
-    const a = survey(inc), b = engine(inc);
-    near(a.lo, b.lcl, 1e-3, 'lower'); near(a.hi, b.ucl, 5e-3, 'upper (1.96 vs the exact normal quantile)'); near(a.cov, b.cov, 1e-12, 'coverage');
-  }
+test('the page loads a byte-identical copy of the shared engine', () => {
+  const served = fs.readFileSync(new URL('../public/investigate/shared/coverage.js', import.meta.url), 'utf8');
+  const engine = fs.readFileSync(new URL('../tools/shared-engine/src/coverage.js', import.meta.url), 'utf8');
+  assert.equal(served, engine, 'copy tools/shared-engine/src/coverage.js to public/investigate/shared/coverage.js');
+  assert.match(html, /<script src="\/investigate\/shared\/coverage\.js"><\/script>/);
+  assert.doesNotMatch(src, /Math\.exp\(1\.96/, 'no private Chao2 formula left in the page');
 });
 
-test('KNOWN DIFFERENCES (pinned for review, not yet resolved)', () => {
-  // 1. No doubletons (Q2 = 0, Q1 > 1): Survey Report's coverage uses 1 - Q1/U; the engine follows iNEXT (Chat.Sam).
-  let inc = { T: 10, y: [1, 1, 1, 1, 3, 4, 5, 6] };
-  near(survey(inc).cov, 1 - 4 / 22, 1e-12, 'survey'); near(engine(inc).cov, 0.8307, 1e-4, 'engine');
-  // 2. Nothing undetected (f0 = 0): Survey Report collapses the interval to [Sobs, Sobs]; the engine gives iNEXT's interval.
-  inc = { T: 8, y: [2, 2, 3, 4] };
-  assert.deepEqual([survey(inc).lo, survey(inc).hi], [4, 4]); assert.ok(engine(inc).ucl > 5);
-  // 3. One singleton, no doubletons: coverage 1 - 1/11 (survey) vs 1 (engine).
-  inc = { T: 9, y: [1, 3, 3, 4] };
-  near(survey(inc).cov, 1 - 1 / 11, 1e-12, 'survey'); assert.equal(engine(inc).cov, 1);
+test('Survey Report equals the engine exactly, edge cases included', () => {
+  const cases = [
+    { T: 12, y: [1, 1, 1, 2, 2, 3, 5, 12, 1, 4] }, { T: 40, y: [1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 5, 8, 13, 21, 1, 1, 2, 4, 6] },
+    { T: 10, y: [1, 1, 1, 1, 3, 4, 5, 6] }, { T: 8, y: [2, 2, 3, 4] }, { T: 9, y: [1, 3, 3, 4] }, { T: 60, y: Array.from({ length: 140 }, (_, i) => 1 + ((i * 37) % 23)) },
+  ];
+  for (const inc of cases) {
+    const a = survey(inc), s = C.stats(inc), b = C.chao2(s);
+    assert.deepEqual([a.S, a.Q1, a.Q2, a.U, a.est, a.lo, a.hi, a.cov], [s.Sobs, s.Q1, s.Q2, s.U, b.est, b.lcl, b.ucl, C.coverageAt(s, s.T)], JSON.stringify(inc));
+  }
+  // values the methods note reports
+  assert.ok(Math.abs(survey({ T: 10, y: [1, 1, 1, 1, 3, 4, 5, 6] }).cov - 0.8307) < 1e-4);
+  assert.equal(survey({ T: 9, y: [1, 3, 3, 4] }).cov, 1);
+  assert.ok(survey({ T: 8, y: [2, 2, 3, 4] }).hi > 5, 'no zero-width interval when nothing is estimated undetected');
+});
+
+test('one date: no estimate, as before', () => {
+  const a = survey({ T: 1, y: [1, 1, 1] });
+  assert.equal(a.est, null); assert.equal(a.S, 3);
 });

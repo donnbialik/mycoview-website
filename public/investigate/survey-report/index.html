@@ -398,6 +398,7 @@ details.recon{margin-top:10px;font-size:13px} details.recon summary{cursor:point
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="/investigate/shared/boundary.js"></script>
 <script src="/investigate/shared/help.js"></script>
+<script src="/investigate/shared/coverage.js"></script><!-- shared estimator engine (copy of tools/shared-engine/src/coverage.js; tests keep it identical) -->
 <script src="/investigate/survey-report/project-picker.js"></script>
 <script>
 'use strict';
@@ -815,16 +816,16 @@ function analyse() {
   }
   return { o, recs, units, other, days, people, F };
 }
-// Incidence-based Chao2 with log-normal 95% interval (Chao 1987; Chao & Chiu 2016) and sample coverage (Chao & Jost 2012).
+// Incidence-based Chao2 with log-normal 95% interval and sample coverage, from the shared estimator engine
+// (FHX.coverage, the same code as Coverage Check and the public API; follows iNEXT 3.0.2). Sampling unit: a date
+// with records. Method version survey-chao2/2 (Dec 2026); before that this page had its own formulas, which differed
+// in edge cases (docs/methods/2026-12-survey-report-shared-chao2.md).
 function chao2(units, m) {
-  const So = units.size; let Q1 = 0, Q2 = 0, U = 0; for (const u of units.values()) { const k = u.days.size; U += k; if (k === 1) Q1++; else if (k === 2) Q2++; }
-  if (m < 2) return { S: So, Q1, Q2, m, est: null };
-  const A = (m - 1) / m, f0 = Q2 > 0 ? A * Q1 * Q1 / (2 * Q2) : A * Q1 * (Q1 - 1) / 2, est = So + f0;
-  let v; if (Q2 > 0) { const r = Q1 / Q2; v = Q2 * (A / 2 * r * r + A * A * r ** 3 + A * A / 4 * r ** 4); }
-  else v = A * Q1 * (Q1 - 1) / 2 + A * A * Q1 * (2 * Q1 - 1) ** 2 / 4 - A * A * Q1 ** 4 / (4 * est);
-  let lo = So, hi = So; if (f0 > 0 && v > 0) { const K = Math.exp(1.96 * Math.sqrt(Math.log(1 + v / (f0 * f0)))); lo = So + f0 / K; hi = So + f0 * K; }
-  const cov = U ? 1 - (Q1 / U) * ((m - 1) * Q1 / ((m - 1) * Q1 + 2 * Q2 || 1)) : null;
-  return { S: So, Q1, Q2, m, U, est, lo, hi, cov: Q1 === 0 ? 1 : cov };
+  const y = [...units.values()].map(u => u.days.size);
+  if (m < 2) return { S: units.size, Q1: y.filter(k => k === 1).length, Q2: y.filter(k => k === 2).length, m, est: null };
+  const C = FHX.coverage, s = C.stats({ T: m, y }), U = s.U;
+  const r = C.chao2(s, 0.95), cov = C.coverageAt(s, m);
+  return { S: s.Sobs, Q1: s.Q1, Q2: s.Q2, m, U, est: r.est, lo: r.lcl, hi: r.ucl, cov: Number.isFinite(cov) ? cov : null, form: r.form };
 }
 function accumulation(days, perms = 100) {
   const D = [...days.values()].map(d => [...d.units]), m = D.length, sums = new Float64Array(m), all = Array.from({ length: m }, () => []);
@@ -1008,7 +1009,7 @@ function renderMethods() {
     `<b>Source</b>: iNaturalist records of Fungi${o.slime ? ' and Mycetozoa (slime molds)' : ''} ${st.src === 'project' ? `in the project “${esc(st.proj.title)}” (id ${st.proj.id})` : st.src === 'users' ? `by ${st.users.map(esc).join(', ')}` : 'by anyone'}, observed ${st.d1} to ${st.d2}, retrieved ${esc(S.retrievedAt || 'time not recorded')} through the iNaturalist API${o.rg ? ', research grade only' : ', all quality grades'}.${st.boundary ? ` Records were kept only if their point fell inside the boundary file “${esc(st.boundary.fileName)}” (${esc(MVBoundary.summary(st.boundary).replace(/^.*?: /, ''))}, holes excluded)${st.edge === 'drop' ? ' and their stated accuracy did not reach past its edge' : ''}; records with obscured locations were excluded.` : ''}`,
     `<b>Taxa</b>: names and higher taxonomy as currently on iNaturalist. Species are distinct taxa at species rank or below, with subspecies and varieties merged into their species${o.prov ? '; a record with a “Provisional Species Name” field counts as that provisional species' + (o.provSp === 'species' ? ' unless it is identified to species' : '') : ''}. Records identified only above species are listed separately and not counted.${o.lichen ? '' : ' Lichens were excluded by group (classes Lecanoromycetes and Arthoniomycetes; orders Candelariales, Coniocybales, Lichinales, Vezdaeales, Verrucariales, Pyrenulales, Trypetheliales, Strigulales, Monoblastiales; basidiolichen genera), which is approximate.'}`,
     `<b>Incidence unit</b>: a date with records is a calendar date with at least one retained record, not a verified survey event or comparable amount of search effort. Species accumulation is the mean of 100 random orderings of the ${fmt(A.days.size)} dates with records, with the central 95% of orderings shaded.`,
-    `<b>Richness estimate</b>: incidence-based Chao2 with the bias correction (m−1)/m and a log-normal 95% interval (Chao 1987; Chao & Chiu 2016), from Q1 = ${fmt(c.Q1)} species on one day and Q2 = ${fmt(c.Q2)} on two, over m = ${fmt(c.m)} days. Sample coverage follows Chao & Jost (2012). Fruiting-body records reflect detection and recording as well as occurrence. Unequal effort, detection and identification uncertainty affect interpretation; this is not a guaranteed floor for future finds or a standardized census.`,
+    `<b>Richness estimate</b>: incidence-based Chao2 with the bias correction (m−1)/m and a log-normal 95% interval (Chao 1987; Chao & Chiu 2016), from Q1 = ${fmt(c.Q1)} species on one day and Q2 = ${fmt(c.Q2)} on two, over m = ${fmt(c.m)} days. Sample coverage follows Chao et al. (2014, eq. C.7). Both are computed by MycoView’s shared estimator engine, which reproduces the R package iNEXT 3.0.2 (method version survey-chao2/2, Dec 2026). Fruiting-body records reflect detection and recording as well as occurrence. Unequal effort, detection and identification uncertainty affect interpretation; this is not a guaranteed floor for future finds or a standardized census.`,
     `<b>Identification</b>: iNaturalist identifications are not all verified; ${fmt(A.recs.length ? 100 * A.recs.filter(r => r.qg === 'research').length / A.recs.length : 0)}% of the records used are research grade, and ${fmt(A.recs.filter(r => r.seq).length)} have an ITS sequence.`,
   ].map(x => `<li>${x}</li>`).join('');
 }
