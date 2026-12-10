@@ -4,6 +4,8 @@
 `https://mycoview.com/api/v1/`. Machine-readable description: [`/api/v1/openapi.json`](../../api/openapi.json)
 (OpenAPI 3.1). Paste it into any OpenAPI viewer (Swagger Editor, Redocly, Stoplight) for interactive docs.
 
+**Try it without code:** https://mycoview.com/investigate/api-tester/
+
 This guide says what each endpoint does, how to call it, **what its results mean and what they do not mean**.
 Read the interpretation sections before using results in research.
 

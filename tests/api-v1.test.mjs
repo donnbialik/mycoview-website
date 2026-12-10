@@ -322,3 +322,18 @@ test('OpenAPI spec documents every route and the envelope', () => {
   assert.deepEqual(spec.components.schemas.EvidenceKind.enum.sort(), Object.keys(EVIDENCE_KINDS).sort());
   assert.equal(spec.info.version, '1.0.0-pilot.1');
 });
+
+test('single-dataset warnings do not mention a datasets[] array', async () => {
+  const r = await api('/api/v1/ecology/completeness', { method: 'POST', body: { incidence: { T: 3, y: [1, 1] } } });
+  assert.ok(r.body.warnings.length > 0);
+  for (const w of r.body.warnings) assert.doesNotMatch(w.message, /datasets\[/);
+  assert.match(r.body.warnings[0].message, /^the dataset:/);
+});
+
+test('API Tester page calls only endpoints the API has, and keeps coordinates out of URLs', () => {
+  const page = fs.readFileSync(new URL('../public/investigate/api-tester/index.html', import.meta.url), 'utf8');
+  const used = [...new Set([...page.matchAll(/call\('(\/[a-z/]+)'/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(used, ['/ecology/completeness', '/ecology/sites']);
+  for (const p of used) assert.ok(spec.paths[p].post, `${p} is a POST endpoint in the spec`);
+  assert.doesNotMatch(page, /ecology\/site\?/, 'the tester never puts a coordinate in a URL');
+});

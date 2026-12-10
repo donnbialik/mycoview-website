@@ -14,7 +14,7 @@ scientific readiness first, value to outside researchers second, effort third.
 - [ ] Announce to a few known users (e.g. MycoMap) and ask for one real integration to test against
 
 ## Stage 1: harden the pilot (after a few weeks of real use)
-- Publish the OpenAPI spec as a page on mycoview.com with an interactive viewer (static, no new service)
+- [x] API Tester page on mycoview.com (/investigate/api-tester/): try both endpoints without code (10 Dec 2026)
 - Add a "Use this through the API" note to the Ecology Profile, Habitat Profiler and Coverage Check pages
 - Add `api` fields to `src/data/tools.ts` so the Toolbox shows which tools have an endpoint
 - Decide on bootstrap intervals for completeness (needs the $5 Workers plan, or a smaller B within 10 ms)
