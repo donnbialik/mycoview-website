@@ -1,0 +1,40 @@
+name: Scientific validity concern
+description: A result, label or explanation claims more than the evidence supports, or is wrong.
+title: '[Validity] '
+labels:
+- scientific-validity
+- needs-scientific-review
+body:
+- type: textarea
+  id: where
+  attributes:
+    label: Where
+    description: Tool or endpoint, with a link, the input and the result you saw (or the response's api_version, method_version and build_commit).
+  validations:
+    required: true
+- type: textarea
+  id: concern
+  attributes:
+    label: The concern
+    description: What is claimed, and why the evidence does not support it.
+  validations:
+    required: true
+- type: textarea
+  id: evidence
+  attributes:
+    label: Evidence or literature
+- type: textarea
+  id: fix
+  attributes:
+    label: Suggested correction
+    description: A wording change, a warning, a different method, or withdrawing the result.
+- type: dropdown
+  id: impact
+  attributes:
+    label: Could this mislead someone into a wrong scientific conclusion?
+    options:
+    - Yes, likely
+    - Possibly
+    - Unlikely, but worth fixing
+  validations:
+    required: true

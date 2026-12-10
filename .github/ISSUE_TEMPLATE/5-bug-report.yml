@@ -1,0 +1,29 @@
+name: Bug report
+description: Something does not work (an error, a crash, a wrong display).
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Tool, page or endpoint
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Inputs, settings, or the API request body. Leave out sensitive locations.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser and device, or API client
+      placeholder: e.g. Safari on iPhone; Python 3.12 urllib

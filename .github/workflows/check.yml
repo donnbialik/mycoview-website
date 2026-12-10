@@ -13,6 +13,8 @@ jobs:
       - run: npm install
       - run: node scripts/tool-seo.mjs --check
       - run: npm run explorer:test
+      - run: npm run test:api
+      - run: python3 scripts/api/build-openapi.py && git diff --exit-code api/openapi.json api/server/openapi-spec.js
       - run: node --test scripts/test-audit-integration.mjs
       - run: node --test scripts/test-survey-accessibility.mjs
       - run: npm run build

@@ -1,0 +1,29 @@
+name: External integration request
+description: You want to use MycoView from another platform or tool, or need something from the API.
+title: "[Integration] "
+labels: ["integration", "api"]
+body:
+  - type: input
+    id: platform
+    attributes:
+      label: Platform or project
+      placeholder: e.g. MycoMap, a club survey database, an R workflow
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you call, and for what?
+      description: Endpoints, inputs, expected volume (requests a day), batch sizes.
+    validations:
+      required: true
+  - type: textarea
+    id: gaps
+    attributes:
+      label: What is missing or limiting?
+      description: Endpoints, fields, limits, formats, licensing questions.
+  - type: textarea
+    id: contact
+    attributes:
+      label: How should we coordinate?
+      description: Optional.

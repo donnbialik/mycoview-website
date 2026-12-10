@@ -26,6 +26,9 @@ Open http://localhost:4321. Before committing: `npm run check` and `npm run buil
 ## Tools
 `src/data/tools.ts` is the central registry. Adding a tool to the registry displays it in the Workbench automatically. **Do not add an `href` until the tool is actually deployed.** Status labels are not scientific certification. Tools can live in separate repositories and be deployed separately, then linked here.
 
+## Public research API
+`/api/v1/` exposes selected analytical engines (the same code the website runs) with scientific metadata on every answer. Pilot status; see `docs/api/README.md`. Tests: `npm run test:api`.
+
 ## Deployment
 Static output is suitable for Cloudflare Pages or other static hosting. Typical build command: `npm run build`; output directory: `dist`. Hosting costs and API policies should be checked before choosing a provider. Do not cancel Squarespace until the new site and domain are tested.
 

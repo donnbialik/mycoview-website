@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and open-ended ideas (Discussions)
+    url: https://github.com/donnbialik/mycoview-website/discussions
+    about: Not sure it is a bug or a request yet? Start a discussion.
+  - name: API developer guide
+    url: https://github.com/donnbialik/mycoview-website/blob/main/docs/api/DEVELOPER-GUIDE.md
+    about: How to use the API, and what its results do and do not mean.

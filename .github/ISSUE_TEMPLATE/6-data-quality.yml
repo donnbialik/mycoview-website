@@ -1,0 +1,28 @@
+name: Data quality issue
+description: Source data look wrong, stale, missing or misattributed.
+title: '[Data] '
+labels:
+- data-quality
+body:
+- type: input
+  id: source
+  attributes:
+    label: Data source
+    placeholder: e.g. LANDFIRE EVT, SSURGO, iNaturalist, GenBank
+  validations:
+    required: true
+- type: textarea
+  id: example
+  attributes:
+    label: Example
+    description: Point, record or accession, what MycoView shows, and what you believe is correct. Do not post sensitive coordinates; describe them.
+  validations:
+    required: true
+- type: dropdown
+  id: origin
+  attributes:
+    label: Where do you think the problem is?
+    options:
+    - In the source data itself
+    - In how MycoView reads or labels it
+    - Not sure
