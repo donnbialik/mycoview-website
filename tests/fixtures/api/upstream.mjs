@@ -14,6 +14,7 @@ export const SDA_TWO_COMPONENTS = {
     ['168543', 'Chili loam, 2 to 6 percent slopes', 'Ravenna', '5', 'Somewhat poorly drained', 'Aquic Fragiudalfs', 'Alfisols', '', null],
   ],
 };
+export const SDA_NOTCOM = { Table: [SDA_COLS, ['2479892', 'No Digital Data Available', 'NOTCOM', '100', null, null, null, null, null]] }; // recorded live at 44.0, -71.5 (Dec 2026)
 export const SDA_EMPTY = { Table: [SDA_COLS] };
 
 /** A fetch stand-in: routes by host, records every call, and can be told to fail. */
