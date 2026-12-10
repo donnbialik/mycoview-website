@@ -1,6 +1,6 @@
 // Public research API, version 1 (pilot). Cloudflare Pages Function: functions/api/v1/[[path]].js.
 // Design: docs/api/ARCHITECTURE.md. Response standard: docs/api/RESPONSE-STANDARD.md. Spec: api/openapi.json.
-import spec from '../openapi.json' with { type: 'json' };
+import spec from './openapi-spec.js';
 import { API_VERSION, RESPONSE_SCHEMA, EVIDENCE_KINDS } from './envelope.js';
 import { ApiError, json, problem, preflight } from './http.js';
 import { getSite, postSites, MAX_BATCH_POINTS } from './endpoints/site.js';
