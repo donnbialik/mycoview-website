@@ -203,6 +203,6 @@ export async function postCompleteness(ctx) {
     references: REFERENCES,
     engineSource: `${SOURCE_REPO}/blob/main/tools/shared-engine/src/coverage.js`,
     deterministic: true,
-    reproNotes: ['Deterministic: the same data and options always give the same numbers (no random resampling is used).', 'Submitted data are processed in memory and not stored or logged by MycoView.'],
+    reproNotes: ['Deterministic: the same data and options always give the same numbers (no random resampling is used).', 'Submitted data are processed in memory; MycoView’s code does not store or log them.'],
   }));
 }

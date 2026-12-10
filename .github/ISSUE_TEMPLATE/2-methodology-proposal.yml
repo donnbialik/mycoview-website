@@ -1,0 +1,60 @@
+name: Scientific methodology proposal
+description: Propose a new analysis, or a change to how an existing one is calculated.
+title: "[Method] "
+labels: ["methodology", "needs-scientific-review"]
+body:
+  - type: markdown
+    attributes:
+      value: Method changes are reviewed separately from code (docs/api/RESPONSE-STANDARD.md, Method changes). You do not need to write code.
+  - type: textarea
+    id: question
+    attributes:
+      label: Research question
+      description: What question would this method help answer?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+      description: Who needs it, and what decisions or papers would it support?
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Proposed methodological approach
+      description: Formulas, models, filters, data sources. Name the method as it appears in the literature.
+    validations:
+      required: true
+  - type: textarea
+    id: literature
+    attributes:
+      label: Relevant scientific literature
+      description: Citations with DOIs where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: Known limitations and assumptions
+      description: When does it fail? What must be true of the data?
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Suggested validation strategy
+      description: Known-answer datasets, simulations, comparison with an established implementation, expert review.
+    validations:
+      required: true
+  - type: textarea
+    id: interpretation
+    attributes:
+      label: What should results mean, and not mean?
+      description: How should a user be warned against over-reading them?
+  - type: input
+    id: affects
+    attributes:
+      label: Existing tool or endpoint affected (if any)
+      placeholder: e.g. /api/v1/ecology/completeness, Habitat Profiler

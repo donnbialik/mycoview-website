@@ -1,0 +1,42 @@
+name: Feature request
+description: Ask for a capability in a MycoView tool or the API.
+title: "[Feature] "
+labels: ["feature-request"]
+body:
+  - type: markdown
+    attributes:
+      value: 'Thanks. Describe the need before the solution: what are you trying to find out or do?'
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need to do?
+      description: 'The research or practical task. Example: describe the habitat of 40 collections of one provisional.'
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: How do you do it now, and what is hard about it?
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: A tool change, an API endpoint, an export, a data source.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+      - Ecology tools
+      - Molecular tools
+      - Field tools
+      - Public API
+      - Website or guides
+      - Other
+  - type: textarea
+    id: who
+    attributes:
+      label: Who else would use it?
+      description: 'Optional: your project, club or platform.'

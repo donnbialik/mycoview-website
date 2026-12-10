@@ -1,0 +1,17 @@
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: Early ideas welcome. When an idea firms up, it becomes an issue (feature request or methodology proposal).
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Your research, club or platform, and what prompted it.

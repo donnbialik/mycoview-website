@@ -1,0 +1,28 @@
+name: Statistical concern
+description: An estimator, test, interval, threshold or assumption looks wrong or misapplied.
+title: "[Statistics] "
+labels: ["statistics", "needs-scientific-review"]
+body:
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Tool or endpoint, the quantity (e.g. Chao2 interval), and an example input.
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: What is wrong?
+      description: Formula error, violated assumption, multiple comparisons, sampling bias, spatial autocorrelation, background choice, small samples…
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected value or behaviour
+      description: If you can, the value from an established implementation (R package, paper).
+  - type: textarea
+    id: refs
+    attributes:
+      label: References
