@@ -63,8 +63,10 @@ test('soil: components, empty, failures', async () => {
   assert.equal(r.status, 502); assert.deepEqual(r.body, { available: false, reason: 'upstream-500' });
   r = await call(soil, 'lat=41.2&lon=-81.57', fakeFetch({ throwOn: 'sdmdataaccess' }));
   assert.equal(r.status, 502); assert.deepEqual(r.body, { available: false, reason: 'upstream-unreachable' });
-  // KNOWN DEFECT at baseline: a missing lat is read as Number(null) = 0, so the point is looked up on the
-  // equator instead of being refused. Pinned here as found; fixed in the following commit.
-  r = await call(soil, 'lon=-81.57', fakeFetch());
-  assert.equal(r.status, 200);
+  // Defect found at baseline (Dec 2026): a missing lat was read as Number(null) = 0, so the point was looked
+  // up on the equator instead of being refused. Fixed in parsePoint(); a missing or empty value is now refused.
+  for (const qs of ['lon=-81.57', 'lat=41.2', 'lat=&lon=-81.57', 'lat=41.2&lon=%20']) {
+    r = await call(soil, qs, fakeFetch()); assert.equal(r.status, 400, qs);
+    r = await call(vegetation, qs, fakeFetch()); assert.equal(r.status, 400, qs);
+  }
 });
