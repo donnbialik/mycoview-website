@@ -650,3 +650,94 @@ test('type-specimen cell shows status, herbarium and catalogue number, collector
     assert.match(P.ev(`typeSpecCell({name:'X y',types:[]})`), /none on GBIF/);
   });
 });
+
+// ---------- 2026-12-11 (Donn): three rules for ITS bins ----------
+// Large spread inside a group is a warning sign; a few consistent differences are leads worth testing; ITS cannot confirm one species.
+const swapAt = (seq, idx) => { let s = seq; for (const i of idx) s = s.slice(0, i) + ({ A: 'G', G: 'A', C: 'T', T: 'C' })[s[i]] + s.slice(i + 1); return s; };
+const B14 = [60, 75, 90, 110, 130, 150, 170, 190, 420, 440, 460, 480, 500, 520];
+const S10 = [65, 85, 105, 125, 145, 165, 425, 445, 465, 485];
+
+test('within-group structure: a group that splits into two clusters is a serious concern, named in the checks and the summary', async () => {
+  const b = FX.fixtures.base, far = swapAt(b, S10), bb = swapAt(b, B14);
+  const cs = { A: 'A', B: 'B', seqs: [
+    { label: 'a1', group: 'A', raw: b }, { label: 'a2', group: 'A', raw: b }, { label: 'a3', group: 'A', raw: b },
+    { label: 'a4', group: 'A', raw: far }, { label: 'a5', group: 'A', raw: far },
+    { label: 'b1', group: 'B', raw: bb }, { label: 'b2', group: 'B', raw: bb }, { label: 'b3', group: 'B', raw: bb }] };
+  await withPage(cs, {}, async P => {
+    const n = P.t.struct;
+    assert.equal(n.length, 1, JSON.stringify(n));
+    assert.equal(n[0].side, 'A'); assert.equal(n[0].kind, 'split'); assert.equal(n[0].level, 'Weak');
+    assert.match(n[0].text, /falls into two clusters, 2 and 3 sequences \(a4, a5 \| a1, a2, a3\)/);
+    assert.match(n[0].text, /10 differences/);
+    assert.ok(P.x.items.some(i => i[0] === 'warn' && /two clusters/.test(i[1])), 'summary warns');
+    assert.match(P.report, /falls into two clusters/);
+    if (P.t.rec.cls !== 'ambiguous') {
+      const c = P.t.trust.checks.find(c => c.id === 11);
+      assert.ok(c && c.level === 'Weak' && /TEF1/.test(c.next), JSON.stringify(P.t.trust.checks));
+    }
+  });
+});
+
+test('within-group structure: one sequence standing apart is a minor concern; a single-base outlier is not reported', async () => {
+  const b = FX.fixtures.base, bb = swapAt(b, B14);
+  const B3 = [{ label: 'b1', group: 'B', raw: bb }, { label: 'b2', group: 'B', raw: bb }, { label: 'b3', group: 'B', raw: bb }];
+  const out = { A: 'A', B: 'B', seqs: [{ label: 'a1', group: 'A', raw: b }, { label: 'a2', group: 'A', raw: b }, { label: 'a3', group: 'A', raw: b }, { label: 'odd', group: 'A', raw: swapAt(b, S10) }, ...B3] };
+  await withPage(out, {}, async P => {
+    assert.equal(P.t.struct.length, 1);
+    assert.equal(P.t.struct[0].level, 'Moderate');
+    assert.match(P.t.struct[0].text, /odd stands apart/);
+  });
+  const one = { A: 'A', B: 'B', seqs: [{ label: 'a1', group: 'A', raw: b }, { label: 'a2', group: 'A', raw: b }, { label: 'a3', group: 'A', raw: b }, { label: 'odd', group: 'A', raw: swapAt(b, [300]) }, ...B3] };
+  await withPage(one, {}, async P => {
+    assert.equal(P.t.struct.length, 0, JSON.stringify(P.t.struct));
+    assert.ok(!P.t.trust.checks.some(c => c.id === 11));
+    if (P.t.rec.cls !== 'ambiguous') assert.ok(P.t.trust.clear.includes('Within-group structure'));
+  });
+});
+
+test('within-group structure: spread at or above the cutoff without a clean split is reported', async () => {
+  const b = FX.fixtures.base, bb = swapAt(b, B14);
+  const cs = { A: 'A', B: 'B', seqs: [
+    { label: 'a1', group: 'A', raw: b }, { label: 'a2', group: 'A', raw: swapAt(b, S10.slice(0, 5)) }, { label: 'a3', group: 'A', raw: swapAt(b, S10.slice(5)) },
+    { label: 'b1', group: 'B', raw: bb }, { label: 'b2', group: 'B', raw: bb }, { label: 'b3', group: 'B', raw: bb }] };
+  await withPage(cs, {}, async P => {
+    const n = P.t.struct.find(x => x.side === 'A');
+    assert.ok(n, JSON.stringify(P.t.struct));
+    assert.equal(n.kind, 'spread');
+    assert.match(n.text, /differ by up to \d\.\d\d% p-distance \(a2 and a3\), at or above the 1\.50% cutoff/);
+  });
+});
+
+test('fixed differences: fewer than the minimum are a lead worth testing, with their places named', async () => {
+  const b = FX.fixtures.base, two = swapAt(b, [90, 460]);
+  const cs = { A: 'A', B: 'B', seqs: [
+    { label: 'a1', group: 'A', raw: b }, { label: 'a2', group: 'A', raw: b }, { label: 'a3', group: 'A', raw: b },
+    { label: 'b1', group: 'B', raw: two }, { label: 'b2', group: 'B', raw: two }, { label: 'b3', group: 'B', raw: two }] };
+  await withPage(cs, {}, async P => {
+    assert.equal(P.t.fx.total, 2);
+    assert.equal(P.t.fx.list.length, 2);
+    const line = P.x.items.find(i => /consistent/.test(i[1]) && i[0] === 'key');
+    assert.ok(line, JSON.stringify(P.x.items));
+    assert.match(line[1], /2 differences are consistent/);
+    // trimming moves the columns; the two places stay 370 bases apart and carry each group's base
+    const pos = [...line[1].matchAll(/alignment column (\d+) \(position (\d+) in a1\): (\w) in A, (\w) in B/g)];
+    assert.equal(pos.length, 2, line[1]);
+    assert.equal(+pos[1][2] - +pos[0][2], 370);
+    assert.deepEqual([pos[0][3], pos[0][4], pos[1][3], pos[1][4]], [b[90], two[90], b[460], two[460]]);
+    assert.match(line[1], /lead worth testing, not a result/);
+    assert.match(line[1], /TEF1 or RPB2/);
+    assert.ok(!/treat it with caution/.test(P.takeaway));
+    assert.match(P.x.next, /Test the 2 consistent differences/);
+    assert.ok(P.t.rec.evidence.some(e => /lead worth testing/.test(e) && /alignment column \d+/.test(e)), JSON.stringify(P.t.rec.evidence));
+    assert.match(P.report, /a lead worth testing/);
+  });
+  // at or above the minimum the places are still named, without the lead wording
+  const four = swapAt(b, [90, 200, 300, 460]);
+  const cs4 = { ...cs, seqs: cs.seqs.map(s => s.group === 'B' ? { ...s, raw: four } : s) };
+  await withPage(cs4, { setThr: 0.5 }, async P => {
+    const line = P.x.items.find(i => i[0] === 'key' && /consistent/.test(i[1]));
+    assert.match(line[1], /4 of the differences are consistent/);
+    assert.equal([...line[1].matchAll(/alignment column \d+/g)].length, 4);
+    assert.ok(!/lead worth testing/.test(line[1]));
+  });
+});
