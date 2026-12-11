@@ -4,6 +4,7 @@ import { validateManifest, validateEvidence, sha256 } from '../../../explorer/co
 import { validateSupplement } from '../../../explorer/contract/supplement.js';
 import { validateQuestionSet } from '../../../explorer/contract/questions.js';
 import { validateWorkingSet } from '../../../explorer/contract/workingset.js';
+import { validateTreeBundle } from '../../../explorer/contract/treereview.js';
 const say = (id, cls, html) => { $(id).className = 'xp-msg ' + cls; $(id).innerHTML = html; };
 const list = xs => '<ul>' + xs.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
 let files = null;
@@ -118,6 +119,46 @@ $('ledgers').addEventListener('click', async ev => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(l, null, 1)], { type: 'application/json' })); a.download = `${id}-ledger.json`; a.click(); URL.revokeObjectURL(a.href); }
   catch (e) { say('qmsg', 'bad', esc(e.message)); }
 });
+// ---- reviewer trees (mv-tree-review/1): checked here, then uploaded as raw bytes (the server never parses them).
+let tbytes = null, tmeta = null;
+async function loadTrees() {
+  try { const { trees } = await api('trees?withdrawn=1');
+    $('treeList').innerHTML = trees.length ? '<ul>' + trees.map(t => `<li><a href="/explorer/tree/?id=${encodeURIComponent(t.id)}">${esc(t.title)}</a> · ${t.needs_review} need review · ${t.tips_answered} answered${t.withdrawn ? ` · <strong>withdrawn</strong> (${esc(t.withdrawn.reason)})` : ` · <button type="button" class="secondary" data-tledger="${esc(t.id)}" style="margin:0;padding:3px 8px">answers (JSON)</button> <button type="button" class="secondary" data-twithdraw="${esc(t.id)}" style="margin:0;padding:3px 8px">withdraw</button>`}</li>`).join('') + '</ul>' : '';
+  } catch (e) { $('treeList').textContent = e.status === 503 ? 'Apply the database schema to use reviewer trees.' : e.message; }
+}
+$('tcheck').addEventListener('click', async () => {
+  $('tupload').disabled = true; tbytes = null;
+  try {
+    const f = $('f-tree').files[0]; if (!f) throw new Error('choose the tree file');
+    const text = await f.text(); const b = JSON.parse(text); const errs = validateTreeBundle(b);
+    if (errs.length) return say('tmsg', 'bad', '<strong>This tree file cannot be uploaded.</strong>' + list(errs.slice(0, 30)));
+    tbytes = new TextEncoder().encode(text);
+    tmeta = { contract: b.contract, id: b.id, genus: b.genus, title: b.title, sha256: await sha256(text), tree_sha256: b.tree_sha256, tips: b.tips.length,
+      needs_review: Object.keys(b.review).length, built: b.built, exporter: b.exporter, source: b.source, counts: b.counts };
+    say('tmsg', 'ok', `<strong>${esc(b.id)}</strong>: ${esc(b.title)}; ${b.tips.length} tips, ${tmeta.needs_review} need review; ${(tbytes.byteLength / 1048576).toFixed(1)} MB; SHA-256 ${tmeta.sha256.slice(0, 12)}…`);
+    $('tupload').disabled = false;
+  } catch (e) { say('tmsg', 'bad', esc(e.message)); }
+});
+$('tupload').addEventListener('click', async () => {
+  try {
+    $('tupload').disabled = true;
+    const r = await fetch('/api/explorer/trees', { method: 'PUT', credentials: 'same-origin', body: tbytes,
+      headers: { 'content-type': 'application/octet-stream', 'X-Tree-Meta': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(tmeta)))) } });
+    const b = await r.json(); if (!r.ok) throw Object.assign(new Error(b.error), { detail: b.detail });
+    say('tmsg', 'ok', `Uploaded <strong>${esc(b.id)}</strong>. Send reviewers this link: <code>${esc(location.origin)}/explorer/tree/?id=${encodeURIComponent(b.id)}</code> <a href="/explorer/tree/?id=${encodeURIComponent(b.id)}">Open it</a>.`);
+    await loadTrees();
+  } catch (e) { say('tmsg', 'bad', `<strong>${esc(e.message)}</strong>` + (Array.isArray(e.detail) ? list(e.detail) : '')); }
+});
+$('treeList').addEventListener('click', async ev => {
+  const w = ev.target.dataset && ev.target.dataset.twithdraw, l = ev.target.dataset && ev.target.dataset.tledger;
+  try {
+    if (w) { const reason = prompt(`Why withdraw ${w}? Reviewers will no longer see it.`); if (!reason) return; await post(`trees/${encodeURIComponent(w)}/withdraw`, { reason }); await loadTrees(); }
+    if (l) { const j = await api(`trees/${encodeURIComponent(l)}/ledger`);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })); a.download = `${l}-answers.json`; a.click(); URL.revokeObjectURL(a.href); }
+  } catch (e) { say('tmsg', 'bad', esc(e.message)); }
+});
+loadTrees();
+
 $('selftest').addEventListener('click', async () => {
   const out = []; const ok = (name, pass, note = '') => out.push(`<li>${pass ? '✓' : '✗'} ${esc(name)}${note ? ` <span class="muted small">${esc(note)}</span>` : ''}</li>`);
   try {

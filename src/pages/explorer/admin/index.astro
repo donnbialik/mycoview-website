@@ -32,6 +32,12 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <section class="xp-panel"><h2>6. Question sets and decision ledgers</h2>
         <p class="muted small">Download a report's decision ledger (contract bre-ledger/1) for the engine's next run; each download is recorded in the audit log. Withdraw hides a set from reviewers; it is refused once anyone has given a formal answer on it.</p>
         <div id="ledgers" class="muted small">No question sets yet.</div></section>
+      <section class="xp-panel"><h2>7. Reviewer trees</h2>
+        <p class="muted small">A reference tree from the MycoView placement tool, exported with <code>scripts/export_tree_review.py</code> (contract mv-tree-review/1). Reviewers open it at <code>/explorer/tree/</code>; its red tips are GenBank sequences that need review. It is checked here, stored in file storage, and cannot be changed once uploaded: upload a newer build and withdraw the old one.</p>
+        <label for="f-tree">Tree file (.json)</label><input type="file" id="f-tree" accept=".json,application/json" />
+        <button id="tcheck">Check the file</button> <button id="tupload" disabled>Upload the tree</button>
+        <div id="tmsg"></div>
+        <div id="treeList" class="small"></div></section>
       <section class="xp-panel"><h2>Production readiness checks</h2>
         <p class="muted small">Runs from your signed-in browser against this deployment. It does not change any data.</p>
         <button id="selftest" class="secondary">Run the checks</button><div id="stmsg"></div></section>

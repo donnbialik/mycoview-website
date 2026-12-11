@@ -1,0 +1,108 @@
+---
+import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
+// Reviewer tree viewer. A data-free shell: the tree and the review notes come only from the authenticated API.
+// Tree drawing: Dikarya tree viewer by Alan Rockefeller (MIT), on phylotree.js (MIT) and D3 (ISC); see /vendor/dikarya/README.md.
+---
+<ExplorerLayout title="Tree review" active="trees">
+  <link rel="stylesheet" href="/vendor/dikarya/phylotree.css" />
+  <section id="pick" hidden>
+    <p class="ds-label">Reference trees · expert review</p>
+    <h1>Review a reference tree</h1>
+    <p class="lead">Each tree is a genus's reference tree from the MycoView placement tool. Tips in <strong class="tv-red">red</strong> are GenBank sequences the tool cannot decide on by itself: nothing independent (a publication, a type, an expert with a specimen) backs their name. Click one, read why, and say whether it is usable.</p>
+    <div class="xp-panel"><table><thead><tr><th>Tree</th><th>Tips</th><th>Need review</th><th>Tips answered</th><th>Uploaded</th></tr></thead><tbody id="treeRows"><tr><td colspan="5" class="muted">Loading.</td></tr></tbody></table></div>
+  </section>
+
+  <section id="viewer" hidden>
+    <div class="tv-head">
+      <div class="tv-title">
+        <a href="/explorer/tree/" class="small">All trees</a>
+        <h1 id="title">Tree</h1>
+        <div class="small muted" id="sub"></div>
+      </div>
+      <div class="tv-progress" title="Red tips you have answered">
+        <div class="tv-bar"><span id="bar"></span></div>
+        <div class="small" id="progress"></div>
+      </div>
+    </div>
+    <div class="tv-tools">
+      <input type="search" id="find" placeholder="Find a name, accession or voucher" aria-label="Find a name, accession or voucher" list="names" />
+      <datalist id="names"></datalist>
+      <button type="button" id="next" title="Go to the next red tip you have not answered (N)">Next to review →</button>
+      <button type="button" class="secondary" id="fit" title="Show the whole tree">Whole tree</button>
+      <button type="button" class="secondary" id="share" title="Copy a link to this tree (and the open tip)">Copy link</button>
+      <label class="tv-check"><input type="checkbox" id="labelsProv" checked /> show what each name rests on</label>
+      <span class="tv-legend">
+        <span><i class="tv-dot red"></i> needs review</span>
+        <span><i class="tv-dot green"></i> you: use it</span>
+        <span><i class="tv-dot orange"></i> you: rename</span>
+        <span><i class="tv-dot grey"></i> you: don't use</span>
+        <span><i class="tv-dot blue"></i> type or published</span>
+      </span>
+    </div>
+    <div class="tv-main">
+      <div id="tree-container" class="tv-tree" aria-label="Phylogenetic tree"><p class="muted" style="padding:20px">Loading the tree…</p></div>
+      <aside class="tv-panel" id="panel" hidden aria-live="polite">
+        <button type="button" class="tv-close secondary" id="close" aria-label="Close">×</button>
+        <div id="panelBody"></div>
+      </aside>
+    </div>
+    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Keys: <kbd>N</kbd> next, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
+  </section>
+</ExplorerLayout>
+<script is:inline src="/vendor/dikarya/d3.v7.min.js"></script>
+<script is:inline>window.d3v7 = window.d3;</script>
+<script is:inline src="/vendor/dikarya/lodash-4.min.js"></script>
+<script is:inline>window._$1 = window._;</script>
+<script is:inline src="/vendor/dikarya/underscore-1.13.6-min.js"></script>
+<script is:inline src="/vendor/dikarya/phylotree.js"></script>
+<script is:inline src="/vendor/dikarya/tree_viewer_phylotree_v2.js"></script>
+<script>
+import '../../../scripts/explorer/tree.js';
+</script>
+<style is:global>
+  .tv-red { color: #c62828; }
+  .tv-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
+  html[data-tier] .xp .tv-head h1 { margin: 2px 0; font-size: 1.45rem !important; line-height: 1.2; letter-spacing: 0; }
+  .tv-progress { min-width: 240px; }
+  .tv-bar { height: 10px; background: #eceae4; border-radius: 6px; overflow: hidden; }
+  .tv-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2e7d32, #66bb6a); transition: width .4s ease; }
+  .tv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+  html[data-tier] .xp .tv-tools button { margin-top: 0; padding: 8px 12px; }
+  html[data-tier] .xp .tv-tools input[type=search] { width: 300px; max-width: 100%; padding: 8px 10px; margin: 0; }
+  .tv-check { font-size: .8rem; display: inline-flex; gap: 4px; align-items: center; }
+  .tv-legend { display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: .78rem; margin-left: auto; }
+  .tv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
+  .tv-dot.red { background: #d62728; } .tv-dot.green { background: #2e7d32; } .tv-dot.orange { background: #e67e22; }
+  .tv-dot.grey { background: #8c8c8c; } .tv-dot.blue { background: #1f5fa8; }
+  .tv-main { display: flex; gap: 0; border: 1px solid var(--line, #ddd); border-radius: 9px; background: #fff; height: calc(100vh - 120px); min-height: 560px; overflow: hidden; }
+  .tv-tree { flex: 1; overflow: auto; position: relative; }
+  .tv-panel { width: min(440px, 45vw); border-left: 1px solid var(--line, #ddd); overflow-y: auto; padding: 16px 18px 24px; background: #fbfaf7; position: relative; animation: tvIn .18s ease-out; }
+  @keyframes tvIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  html[data-tier] .xp .tv-close { position: absolute; top: 8px; right: 10px; margin: 0; padding: 2px 10px; font-size: 1.2rem; }
+  .tv-panel h2 { font-size: 1.15rem; margin: 0 30px 2px 0; }
+  .tv-panel h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: #6b6b62; margin: 16px 0 6px; }
+  .tv-assess { border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: .92rem; }
+  .tv-assess.agrees { background: #e3f1dc; } .tv-assess.conflicts, .tv-assess.other_genus { background: #f8dcd3; } .tv-assess.mixed { background: #f6ead2; }
+  .tv-assess.provisional, .tv-assess.genus_only, .tv-assess.no_neighbours { background: #e8ebf3; }
+  .tv-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tv-chip { border-radius: 14px; padding: 2px 9px; font-size: .78rem; background: #eceae4; }
+  .tv-chip.same { background: #d8e8cf; font-weight: 600; }
+  .tv-links a { display: block; margin: 3px 0; font-size: .86rem; }
+  .tv-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  html[data-tier] .xp .tv-answers button { margin: 0; padding: 12px 8px; font-size: .86rem; line-height: 1.2; }
+  html[data-tier] .xp .tv-answers button.use { background: #2e7d32 !important; border-color: #2e7d32 !important; color: #fff !important; }
+  html[data-tier] .xp .tv-answers button.rename { background: #d35400 !important; border-color: #d35400 !important; color: #fff !important; }
+  html[data-tier] .xp .tv-answers button.exclude { background: #6d6d6d !important; border-color: #6d6d6d !important; color: #fff !important; }
+  html[data-tier] .xp .tv-answers button.unsure { background: #fff !important; color: #444 !important; border-color: #aaa !important; }
+  html[data-tier] .xp .tv-answers button[aria-pressed=true] { outline: 4px solid #f2b705; outline-offset: 2px; transform: scale(1.03); }
+  html[data-tier] .xp .tv-answers button[aria-pressed=false] { opacity: .92; }
+  .tv-panel textarea, .tv-panel input[type=text] { width: 100%; box-sizing: border-box; margin-top: 8px; }
+  .tv-saved { animation: tvPop .5s ease; }
+  @keyframes tvPop { 0% { transform: scale(.96); } 50% { transform: scale(1.03); } 100% { transform: none; } }
+  .tv-credit { margin-top: 8px; }
+  #tree-container g.node.tv-flash text { font-weight: 800; }
+  #tree-container g.node.tv-flash { animation: tvBlink 1.8s ease; }
+  @keyframes tvBlink { 0%, 50%, 100% { opacity: 1; } 25%, 75% { opacity: .2; } }
+  kbd { border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: .75rem; background: #fff; }
+  @media (max-width: 800px) { .tv-main { flex-direction: column; height: auto; } .tv-tree { height: 60vh; } .tv-panel { width: auto; border-left: 0; border-top: 1px solid #ddd; } .tv-legend { margin-left: 0; } }
+</style>
