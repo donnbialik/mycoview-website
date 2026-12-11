@@ -1,0 +1,113 @@
+.tree-selection-brush .extent {
+    fill-opacity: .05;
+    stroke: #fff;
+    shape-rendering: crispEdges;
+}
+
+.tree-scale-bar text {
+  /* Local fix, not upstream: the `font` shorthand needs a size, so `font: sans-serif`
+     failed to parse and the whole declaration was dropped. */
+  font-family: sans-serif;
+}
+
+.tree-scale-bar line,
+.tree-scale-bar path {
+  fill: none;
+  stroke: #000;
+  shape-rendering: crispEdges;
+}
+
+.node circle, .node ellipse, .node rect {
+fill: steelblue;
+stroke: black;
+stroke-width: 0.5px;
+}
+
+.internal-node circle, .internal-node ellipse, .internal-node rect{
+fill: #CCC;
+stroke: black;
+stroke-width: 0.5px;
+}
+
+.node {
+font: 10px sans-serif;
+}
+
+.node-selected {
+fill: #f00 !important;     
+}
+
+.node-collapsed circle, .node-collapsed ellipse, .node-collapsed rect{
+fill: black !important;     
+}
+
+.node-tagged {
+fill: #00f; 
+}
+
+/* Alan 9/23/26 - A polytomy connector (tree_viewer_phylotree_v2.js) is a layout marker drawn
+   with the branch stroke. It is not class "branch", because phylotree binds every path.branch
+   to an edge, so it shares these rules' selector lists instead. This is also the stroke an
+   exported figure gets, since the #tree-container rules do not match inside the export. */
+.branch,
+.polytomy-connector {
+fill: none;
+stroke: #999;
+stroke-width: 2px;
+}
+
+/* Alan 10/20/26 - Long-branch break marks and their true lengths (tree_viewer_phylotree_v2.js,
+   _drawBranchBreaks). Unscoped like the branch rule above, so an exported figure keeps them. */
+.branch-break-mark {
+fill: none;
+stroke: #999;
+stroke-width: 1.5px;
+}
+
+.branch-break-label {
+fill: #555;
+}
+
+.clade {
+fill: lightgrey;
+stroke: #222;
+stroke-width: 2px;
+opacity: 0.5;
+}
+
+.branch-selected,
+.polytomy-connector.polytomy-connector-selected {
+stroke: #f00 !important; 
+stroke-width: 3px;
+}
+
+.branch-tagged,
+.polytomy-connector.polytomy-connector-tagged {
+stroke: #00f;
+stroke-dasharray: 10,5;
+stroke-width: 2px;
+}
+
+.branch-tracer {
+stroke: #bbb;
+stroke-dasharray: 3,4;
+stroke-width: 1px;
+}
+
+
+.branch-multiple {
+stroke-dasharray: 5, 5, 1, 5;
+stroke-width: 3px;
+}
+
+.branch:hover {
+stroke-width: 10px;
+}
+
+.internal-node circle:hover, .internal-node ellipse:hover, .internal-node rect:hover {
+fill: black;
+stroke: #CCC;
+}
+
+.tree-widget {
+}

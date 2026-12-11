@@ -327,4 +327,50 @@ export const MIGRATIONS = [
          BEGIN SELECT RAISE(ABORT, 'this job has already ended'); END`,
     ],
   },
+  {
+    // Reviewer trees (contract mv-tree-review/1, treereview.js). A TREE FILE is one JSON from the placement engine:
+    // the reference tree, its tips, and the tips that need review. Its bytes are stored in R2 (binding FILES) and its
+    // row is immutable; a newer build is a new tree. ANSWERS are append-only: a reviewer's current answer about a tip
+    // is their newest row. Withdrawing a tree is a new row, never a delete.
+    id: '0008_tree_reviews',
+    statements: [
+      `CREATE TABLE review_trees (
+         id TEXT PRIMARY KEY,
+         genus TEXT NOT NULL,
+         contract TEXT NOT NULL,
+         title TEXT NOT NULL,
+         sha256 TEXT NOT NULL UNIQUE,
+         tree_sha256 TEXT NOT NULL,
+         bytes INTEGER NOT NULL,
+         tips INTEGER NOT NULL,
+         needs_review INTEGER NOT NULL,
+         header_json TEXT NOT NULL,
+         uploaded_by TEXT NOT NULL,
+         uploaded_at TEXT NOT NULL)`,
+      `CREATE TABLE review_tree_withdrawals (
+         tree_id TEXT PRIMARY KEY REFERENCES review_trees(id),
+         reason TEXT NOT NULL,
+         actor TEXT NOT NULL,
+         at TEXT NOT NULL)`,
+      `CREATE TABLE tree_answers (
+         id INTEGER PRIMARY KEY,
+         tree_id TEXT NOT NULL REFERENCES review_trees(id),
+         tip TEXT NOT NULL,
+         reviewer_id INTEGER NOT NULL REFERENCES reviewers(id),
+         mode TEXT NOT NULL CHECK (mode IN ('test', 'formal')),
+         choice TEXT NOT NULL CHECK (choice IN ('use', 'rename', 'exclude', 'unsure')),
+         detail TEXT,
+         note TEXT,
+         batch TEXT,
+         tree_sha256 TEXT NOT NULL,
+         created_at TEXT NOT NULL)`,
+      `CREATE INDEX tree_answers_tip ON tree_answers(tree_id, tip, reviewer_id, id)`,
+      ...noChange('review_trees', 'tree files are immutable; upload a newer build and withdraw this one'),
+      ...noChange('review_tree_withdrawals', 'withdrawals are final'),
+      ...noChange('tree_answers', 'answers are append-only; a new answer replaces your earlier one'),
+      `CREATE TRIGGER tree_answers_not_on_withdrawn BEFORE INSERT ON tree_answers
+         WHEN EXISTS (SELECT 1 FROM review_tree_withdrawals WHERE tree_id = NEW.tree_id)
+         BEGIN SELECT RAISE(ABORT, 'this tree has been withdrawn'); END`,
+    ],
+  },
 ];

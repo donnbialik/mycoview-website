@@ -18,6 +18,7 @@ import { SUPPLEMENT_CONTRACT, validateSupplement, citationsOf, CITATION } from '
 import * as Q from './decisions.js';
 import * as WS from './workingset.js';
 import * as PJ from './placementjobs.js';
+import * as TR from './treereview.js';
 
 const DECISIONS = ['accept name', 'other name', 'reject as reference', 'unresolved'];
 const VOUCHER = ['yes', 'no', 'unknown'];
@@ -219,7 +220,7 @@ export async function onRequest(context) {
   if (M !== 'GET') {
     const origin = request.headers.get('Origin');
     if (!origin || origin !== url.origin) return err(403, 'cross-origin requests are refused');
-    const upload = M === 'PUT' && parts[0] === 'sources' && parts.length === 1;     // the one raw-file upload (owner)
+    const upload = M === 'PUT' && (parts[0] === 'sources' || parts[0] === 'trees') && parts.length === 1;     // the raw-file uploads (owner)
     if (!(request.headers.get('content-type') || '').startsWith(upload ? 'application/octet-stream' : 'application/json'))
       return err(415, upload ? 'uploads must be sent as application/octet-stream' : 'requests must be JSON');
   }
@@ -364,6 +365,16 @@ export async function onRequest(context) {
     if (!pjReady && (parts[0] === 'placement' || parts[0] === 'sources'))
       return err(503, 'the database needs the placement update; the owner applies it on the set-up page');
     if (parts[0] === 'placement' || parts[0] === 'sources') return PJ.reviewerRequest(request, env, me, parts, url, { ...H, raw });
+
+    // ---- reviewer trees (treereview.js)
+    const trReady = applied.some(m => m.id === '0008_tree_reviews');
+    if (!trReady && parts[0] === 'trees') return err(503, 'the database needs the tree-review update; the owner applies it on the set-up page');
+    if (parts[0] === 'trees') {
+      if (M === 'PUT' && parts.length === 1) return me.role === 'owner' ? await TR.upload(request, env, me, H) : err(403, 'only the owner can upload trees');
+      if ((M === 'POST' && parts[2] === 'withdraw') || (M === 'GET' && parts[2] === 'ledger'))
+        return me.role === 'owner' ? await TR.ownerRequest(request, env, me, parts, H) : err(403, 'only the owner can do this');
+      return await TR.reviewerRequest(request, env, me, parts, url, H);
+    }
 
     // ---- owner only
     if (me.role !== 'owner') return err(403, 'only the owner can do this');

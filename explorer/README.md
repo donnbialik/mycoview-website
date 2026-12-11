@@ -68,6 +68,24 @@ The full placement tool (`/explorer/placement/`, jobs run by the placement engin
 library of files from published studies (`/explorer/sources/`) are described in [PLACEMENT.md](PLACEMENT.md), with
 the one-time Cloudflare set-up.
 
+## Reviewer trees (tree review)
+
+`/explorer/tree/` shows a genus's reference tree from the MycoView placement tool, drawn with the Dikarya tree viewer
+(Alan Rockefeller, MIT; files and licences in `public/vendor/dikarya/`). Tips in **red** need review: GenBank records whose
+name rests on nothing independent (provenance "unknown"), so the tool cannot tell whether they are useful. Clicking a tip
+opens why it was flagged, what its part of the tree holds, the nearest documented sequence, and links (GenBank, iNaturalist,
+UNITE, a literature search). The reviewer answers *use it*, *the name is wrong (give the name)*, *don't use it* or *not sure*;
+clicking an inner node answers for every red tip in that clade at once (with a note saying why). `?id=<tree>&tip=<tip>`
+links straight to one tip, so a link can be sent to a specialist.
+
+* The engine exports one file per tree (`scripts/export_tree_review.py` in mycoview-placement, contract `mv-tree-review/1`,
+  `explorer/contract/treereview.js`). The owner uploads it on the set-up page; the page checks it and the bytes go to R2
+  (binding `FILES`, key `trees/<id>`). The server never parses the file (Workers Free CPU limit); it checks the SHA-256.
+* Answers are append-only (migration `0008_tree_reviews`); a reviewer's newest answer about a tip is their current one.
+  They are test answers until the owner enables formal reviews for that person; others' answers about a tip stay hidden
+  until you answer it. The owner downloads all current answers (contract `mv-tree-answers/1`) for the engine.
+* A tree file is immutable: a rebuilt tree is a new upload, and the old one is withdrawn.
+
 ## Genus decisions (question sets and the decision ledger)
 
 A genus review report (engine: `harness/genus/genus_report.py`) raises questions: which sequence fixes what a name means
