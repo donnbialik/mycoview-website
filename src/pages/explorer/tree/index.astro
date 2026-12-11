@@ -28,7 +28,13 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <input type="search" id="find" placeholder="Find a name, accession or voucher" aria-label="Find a name, accession or voucher" list="names" />
       <datalist id="names"></datalist>
       <button type="button" id="next" title="Go to the next red tip you have not answered (N)">Next to review →</button>
-      <button type="button" class="secondary" id="fit" title="Show the whole tree">Whole tree</button>
+      <span class="tv-width" role="group" aria-label="Tree width">
+        <button type="button" class="secondary" id="narrow" title="Make the branches shorter (-)" aria-label="Narrower">−</button>
+        <span id="widthPct" title="Branch width, as a share of the width that fits the screen">100%</span>
+        <button type="button" class="secondary" id="wide" title="Make the branches longer (+)" aria-label="Wider">+</button>
+      </span>
+      <button type="button" class="secondary" id="ingroup" title="Stretch the branches so the genus fills the screen">Spread out the genus</button>
+      <button type="button" class="secondary" id="fit" title="Show the whole tree, outgroup included">Whole tree</button>
       <button type="button" class="secondary" id="share" title="Copy a link to this tree (and the open tip)">Copy link</button>
       <label class="tv-check"><input type="checkbox" id="labelsProv" checked /> show what each name rests on</label>
       <span class="tv-legend">
@@ -46,7 +52,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <div id="panelBody"></div>
       </aside>
     </div>
-    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Keys: <kbd>N</kbd> next, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
+    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Keys: <kbd>N</kbd> next, <kbd>+</kbd>/<kbd>−</kbd> wider/narrower, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
   </section>
 </ExplorerLayout>
 <script is:inline src="/vendor/dikarya/d3.v7.min.js"></script>
@@ -66,6 +72,9 @@ import '../../../scripts/explorer/tree.js';
   .tv-progress { min-width: 240px; }
   .tv-bar { height: 10px; background: #eceae4; border-radius: 6px; overflow: hidden; }
   .tv-bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2e7d32, #66bb6a); transition: width .4s ease; }
+  .tv-width { display: inline-flex; align-items: center; gap: 4px; }
+  .tv-width #widthPct { min-width: 4.2em; text-align: center; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+  html[data-tier] .xp .tv-tools .tv-width button { padding: 8px 12px; min-width: 2.4em; font-size: 1.1rem; line-height: 1; }
   .tv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
   html[data-tier] .xp .tv-tools button { margin-top: 0; padding: 8px 12px; }
   html[data-tier] .xp .tv-tools input[type=search] { width: 300px; max-width: 100%; padding: 8px 10px; margin: 0; }

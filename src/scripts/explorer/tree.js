@@ -158,7 +158,7 @@ function openTipPanel(id, scroll = true) {
   $('panelBody').querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); openTipPanel(a.dataset.goto); }));
   if (scroll) scrollToTip(id);
 }
-function openCladePanel(leafIds) {
+function openCladePanel(leafIds, node) {
   openTip = null; setUrl();
   const red = leafIds.filter(id => review[id]), open = red.filter(id => !answers.mine[id]);
   const docs = {}; for (const id of leafIds) if (DOCUMENTED.has(tips[id] && tips[id].provenance)) docs[tips[id].name] = (docs[tips[id].name] || 0) + 1;
@@ -167,11 +167,13 @@ function openCladePanel(leafIds) {
   $('panel').hidden = false;
   $('panelBody').innerHTML = `<h2>Clade of ${fmtN(leafIds.length)} tips</h2>
     <p class="small"><strong class="tv-red">${fmtN(red.length)}</strong> need review, ${fmtN(open.length)} not yet answered by you.</p>
+    <p class="small" style="margin:0"><button type="button" class="secondary" id="stretchClade">Stretch this clade across the screen</button></p>
     <h3>Documented sequences in it</h3>${chips(Object.fromEntries(Object.entries(docs).sort((a, b) => b[1] - a[1])))}
     <h3>Names on the red tips</h3>${chips(Object.fromEntries(Object.entries(names).sort((a, b) => b[1] - a[1])))}
     ${open.length && me.role !== 'observer' ? answerForm(open.length, Object.entries(docs).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || '') : '<p class="small muted">Nothing left to answer here.</p>'}
     <p class="small muted">Tip: click a single tip to see its details. Click the clade again to deselect it.</p>`;
   if (open.length && me.role !== 'observer') pick = wireForm(open);
+  $('stretchClade').addEventListener('click', () => { if (node) viewer.stretchCladeToWidth(node); });
 }
 function next() {
   const ids = order.filter(id => review[id] && !answers.mine[id]);
@@ -212,7 +214,7 @@ async function showViewer() {
       setTimeout(() => { viewer.deselectCurrentSelection && viewer.deselectCurrentSelection(); }, 0);
       lastClade = null; openTipPanel(id, false);
     } else if (lastClade === d) { lastClade = null; $('panel').hidden = true; openClade = null; setTimeout(() => viewer.deselectCurrentSelection && viewer.deselectCurrentSelection(), 0); }
-    else { lastClade = d; openCladePanel(viewer.getDescendantLeafIds(d)); }
+    else { lastClade = d; openCladePanel(viewer.getDescendantLeafIds(d), d); }
   }, true);
   order = viewer.getVisibleTipOrder();
   relabel();
@@ -221,10 +223,29 @@ async function showViewer() {
   if (start && tips[start]) setTimeout(() => openTipPanel(start), 300);
 }
 
+// The genus as drawn: the smallest clade holding (nearly) every ingroup tip (the outgroup and labelled neighbours fall outside).
+function ingroupNode() {
+  const any = window.d3v7.select('#tree-container g.node').datum(); if (!any) return null;
+  let root = any; while (root.parent) root = root.parent;
+  const idOf = d => (d.data && (d.data.__original_name || d.data.name)) || d.name;
+  const count = new Map();
+  const walk = n => { let c = 0; if (n.children && n.children.length) for (const k of n.children) c += walk(k); else c = (tips[idOf(n)] || {}).role === 'ingroup' ? 1 : 0; count.set(n, c); return c; };
+  const total = walk(root); if (total < 3) return null;
+  let node = root;
+  // Allow a few strays (a misnamed tip from another genus) to sit outside: follow the child holding at least 95%.
+  for (;;) { const k = (node.children || []).find(c => count.get(c) >= 0.95 * total); if (!k || !(k.children && k.children.length)) break; node = k; }
+  return node === root ? null : node;
+}
+function spreadIngroup() { const n = ingroupNode(); if (n) viewer.stretchCladeToWidth(n); }
+
 // ------------------------------------------------------------------ controls
 function wire() {
   $('next').addEventListener('click', next);
   $('fit').addEventListener('click', () => viewer && viewer.fitToView());
+  $('ingroup').addEventListener('click', () => viewer && spreadIngroup());
+  $('wide').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(1));
+  $('narrow').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(-1));
+  $('tree-container').addEventListener('dikarya:horizontal-width', ev => { $('widthPct').textContent = Math.round(ev.detail.percent) + '%'; });
   $('close').addEventListener('click', () => { $('panel').hidden = true; openTip = null; setUrl(); });
   $('labelsProv').addEventListener('change', () => viewer && relabel());
   $('share').addEventListener('click', async () => {
@@ -241,6 +262,8 @@ function wire() {
     if (!viewer || ev.target.closest('input,textarea,select') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key.toLowerCase();
     if (k === 'n') { ev.preventDefault(); next(); }
+    else if (k === '+' || k === '=') { ev.preventDefault(); viewer.stepHorizontalPercent(1); }
+    else if (k === '-' || k === '_') { ev.preventDefault(); viewer.stepHorizontalPercent(-1); }
     else if (k === 'escape') { $('panel').hidden = true; openTip = null; setUrl(); }
     else if (pick && !$('panel').hidden && ({ u: 'use', r: 'rename', x: 'exclude' })[k]) { ev.preventDefault(); pick(({ u: 'use', r: 'rename', x: 'exclude' })[k]); }
   });
