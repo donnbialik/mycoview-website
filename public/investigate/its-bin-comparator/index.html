@@ -206,8 +206,8 @@ details.adv > summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--
 .tk-head{font-family:var(--f-display);font-size:24px;line-height:1.25;font-weight:600;margin:0;max-width:40ch;text-wrap:balance}
 .tk-sub{margin:0;color:var(--muted);font-size:14px}
 .tk-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px;max-width:78ch}
-.tk-list li{display:flex;gap:10px;align-items:baseline;font-size:14px}
-.tk-list li::before{content:"";flex:0 0 7px;height:7px;border-radius:50%;background:var(--muted);transform:translateY(-1px)}
+.tk-list li{position:relative;padding-left:17px;font-size:14px}
+.tk-list li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .tk-list li.good::before{background:var(--good)} .tk-list li.warn::before{background:var(--warn)} .tk-list li.key::before{background:var(--accent)}
 .tk-verdict{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 12px;border-radius:6px;background:var(--surface-2)}
 .tk-verdict .lab{font-family:var(--f-display);font-size:17px;font-weight:600}
@@ -1036,10 +1036,11 @@ function groupStructure(items,pairs,g,metric){
 // 2026-12-11 (Donn): "small consistent differences are leads worth testing". Names the place of each counted fixed difference
 // (res.list from summarizeFixed), so it can be checked: region, alignment column, and position in the alignment's centre sequence.
 function fixedPlaces(list,o){
-  o=o||{};const max=o.max||6,ctr=o.center,rn=r=>r==='unk'?'unlabelled region':r;
+  o=o||{};const max=o.max||6,ctr=o.center,rn=r=>r==='unk'?'unlabelled region':r,nA=o.nameA||'A',nB=o.nameB||'B';
   const one=e=>{const cols=e.col2>e.col?`alignment columns ${e.col+1}–${e.col2+1}`:`alignment column ${e.col+1}`;
-    const where=`${rn(e.region)}, ${cols}${e.pos&&ctr?` (position ${e.pos} in ${ctr})`:''}`;
-    return e.indel?`${where}: a gap in every ${e.side==='A'?'A':'B'} sequence`:`${where}: ${e.a} in A, ${e.b} in B`;};
+    // short form (summary): the position in the centre sequence when there is one, else the alignment column
+    const where=o.short&&e.pos&&ctr?`${rn(e.region)}, position ${e.pos} in ${ctr}`:`${rn(e.region)}, ${cols}${e.pos&&ctr?` (position ${e.pos} in ${ctr})`:''}`;
+    return e.indel?`${where}: a gap in every ${e.side==='A'?nA:nB} sequence`:`${where}: ${e.a} in ${nA}, ${e.b} in ${nB}`;};
   const shown=list.slice(0,max).map(one);
   return shown.join('; ')+(list.length>max?`; and ${list.length-max} more (see the Variable sites tab)`:'');
 }
@@ -2578,7 +2579,7 @@ function takeawayData(){
   const genus=genusForComparison(A,B,an),cal=calFor(genus);
   if(pair)pair.taxa=calTaxa([...itA,...itB],[A,B]);
   const trust=trustRating(an,A,B,thrE,rec),uncov=sites.filter(s=>s.cls==='uncovered').length;
-  const struct=structureNotes(an,A,B,opt,thrE.pct),center=an.items[an.msa.center]?an.items[an.msa.center].label:'';
+  const struct=structureNotes(an,A,B,opt,thrE.pct),center=an.items[an.msa.center]?an.items[an.msa.center].label.split(' · ')[0]:'';
   return{struct,center,trust,uncov,an,A,B,itA,itB,sA,sB,sX,fx,rec,dAB,LAB,dA,dB,subsAB,indAB,ambAB,indAB2,regs,types,mixed,mixedInd,sameInd,opt,regMed,pair,pairM,genus,cal,thrE};
 }
 // 2026-12-03 audit: compares percentages, exactly as the barcode gap in the verdict does. It used raw difference counts, which
@@ -2619,10 +2620,10 @@ function takeawayText(t){
   for(const nt of t.struct||[])items.push(['warn',nt.text]);
   const fxN=t.fx.total;
   const unc=t.uncov||0,unTxt=unc?` ${unc} more position${unc===1?' differs':'s differ'} between the groups where not every sequence has data, so ${unc===1?'it is':'they are'} not counted.`:'';
-  const where=t.fx.list&&t.fx.list.length?` (${fixedPlaces(t.fx.list,{center:t.center})})`:'';
-  if(fxN&&fxN>=t.opt.minFixed)items.push(['key',`${fxN} of the differences ${fxN===1?'is':'are'} consistent: every A sequence has one base and every B sequence another${where}. These distinguish the sequences compared under these settings.${unTxt}`]);
+  const where=t.fx.list&&t.fx.list.length?` (${fixedPlaces(t.fx.list,{center:t.center,short:true,nameA:t.A,nameB:t.B})})`:'';
+  if(fxN&&fxN>=t.opt.minFixed)items.push(['key',`${fxN} of the differences ${fxN===1?'is':'are'} consistent: every ${t.A} sequence has one base and every ${t.B} sequence another${where}. These distinguish the sequences compared under these settings.${unTxt}`]);
   // 2026-12-11 (Donn): a few consistent differences are a lead worth testing, not a result and not noise
-  else if(fxN)items.push(['key',`${fxN===1?'One difference is':`${fxN} differences are`} consistent: every A sequence has one base and every B sequence another${where}. That is fewer than the ${t.opt.minFixed} you set to call the groups distinct, so treat ${fxN===1?'it':'them'} as a lead worth testing, not a result. A real difference should hold as more sequences from more places are added to both groups, and should be matched by a second gene (TEF1 or RPB2) or by morphology.${unTxt}`]);
+  else if(fxN)items.push(['key',`${fxN===1?'One difference is':`${fxN} differences are`} consistent: every ${t.A} sequence has one base and every ${t.B} sequence another${where}. That is fewer than the ${t.opt.minFixed} you set to call the groups distinct, so treat ${fxN===1?'it':'them'} as a lead worth testing, not a result. A real difference should hold as more sequences from more places are added to both groups, and should be matched by a second gene (TEF1 or RPB2) or by morphology.${unTxt}`]);
   else items.push(['warn',`None of the differences is consistent across every sequence in both groups.${unTxt}`]);
   if(t.regs.length){const names={ITS1:'ITS1 (a variable spacer)','5.8S':'5.8S (a highly conserved region, which is unusual)',ITS2:'ITS2 (a variable spacer)',unk:'regions the tool could not label',SSU:'the neighboring small-subunit gene',LSU:'the neighboring large-subunit gene'};
     items.push([t.regs[0][0]==='5.8S'?'warn':'',`Most consistent differences are in ${names[t.regs[0][0]]||t.regs[0][0]}${t.regs.length>1?`; the rest in ${t.regs.slice(1).map(r=>r[0]).join(' and ')}`:''}.`]);}
@@ -3480,7 +3481,7 @@ function inatComment(fmtMd,full){
     li(`${w.charAt(0).toUpperCase()+w.slice(1)}.`);
     const separation=sampleSeparation(t);
     if(separation)li(separation[1]);
-    if(t.itA.length>1&&t.itB.length>1)li(t.fx.total?`Consistent differences (every A sequence one base, every B sequence another): ${t.fx.total}${t.regs.length?` (${t.regs.map(([k,v])=>`${k} ${v}`).join(', ')})`:''}${t.fx.list&&t.fx.list.length?`, at ${fixedPlaces(t.fx.list,{center:t.center})}`:''}.${t.fx.total<t.opt.minFixed?` Fewer than the ${t.opt.minFixed} set to call the groups distinct: a lead worth testing with more sequences and a second gene, not a result.`:''}`:'No difference is consistent across every sequence in both groups.');
+    if(t.itA.length>1&&t.itB.length>1)li(t.fx.total?`Consistent differences (every A sequence one base, every B sequence another): ${t.fx.total}${t.regs.length?` (${t.regs.map(([k,v])=>`${k} ${v}`).join(', ')})`:''}${t.fx.list&&t.fx.list.length?`, at ${fixedPlaces(t.fx.list,{center:t.center,nameA:t.A,nameB:t.B})}`:''}.${t.fx.total<t.opt.minFixed?` Fewer than the ${t.opt.minFixed} set to call the groups distinct: a lead worth testing with more sequences and a second gene, not a result.`:''}`:'No difference is consistent across every sequence in both groups.');
     for(const nt of t.struct||[])li(nt.text);
   }
   if(t.cal&&x.std){li(`Yardstick: ${x.std.verdict.replace(`Against the ${t.cal.genus} standard`,`against the ${i(t.cal.genus)} ITS standard (${t.cal.nSp} named species from GenBank),`)}`);

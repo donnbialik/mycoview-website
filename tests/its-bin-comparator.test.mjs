@@ -720,9 +720,9 @@ test('fixed differences: fewer than the minimum are a lead worth testing, with t
     assert.ok(line, JSON.stringify(P.x.items));
     assert.match(line[1], /2 differences are consistent/);
     // trimming moves the columns; the two places stay 370 bases apart and carry each group's base
-    const pos = [...line[1].matchAll(/alignment column (\d+) \(position (\d+) in a1\): (\w) in A, (\w) in B/g)];
+    const pos = [...line[1].matchAll(/ITS\d, position (\d+) in (a1): (\w) in A, (\w) in B/g)];
     assert.equal(pos.length, 2, line[1]);
-    assert.equal(+pos[1][2] - +pos[0][2], 370);
+    assert.equal(+pos[1][1] - +pos[0][1], 370);
     assert.deepEqual([pos[0][3], pos[0][4], pos[1][3], pos[1][4]], [b[90], two[90], b[460], two[460]]);
     assert.match(line[1], /lead worth testing, not a result/);
     assert.match(line[1], /TEF1 or RPB2/);
@@ -730,6 +730,7 @@ test('fixed differences: fewer than the minimum are a lead worth testing, with t
     assert.match(P.x.next, /Test the 2 consistent differences/);
     assert.ok(P.t.rec.evidence.some(e => /lead worth testing/.test(e) && /alignment column \d+/.test(e)), JSON.stringify(P.t.rec.evidence));
     assert.match(P.report, /a lead worth testing/);
+    assert.match(P.report, /alignment column \d+ \(position \d+ in a1\): \w in A, \w in B/, 'the report keeps the alignment column');
   });
   // at or above the minimum the places are still named, without the lead wording
   const four = swapAt(b, [90, 200, 300, 460]);
@@ -737,7 +738,7 @@ test('fixed differences: fewer than the minimum are a lead worth testing, with t
   await withPage(cs4, { setThr: 0.5 }, async P => {
     const line = P.x.items.find(i => i[0] === 'key' && /consistent/.test(i[1]));
     assert.match(line[1], /4 of the differences are consistent/);
-    assert.equal([...line[1].matchAll(/alignment column \d+/g)].length, 4);
+    assert.equal([...line[1].matchAll(/position \d+ in a1/g)].length, 4);
     assert.ok(!/lead worth testing/.test(line[1]));
   });
 });
