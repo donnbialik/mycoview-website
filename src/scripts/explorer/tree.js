@@ -9,7 +9,7 @@ const P = new URLSearchParams(location.search);
 const treeId = P.get('id');
 const DOCUMENTED = new Set(['type', 'published', 'expert_vouchered', 'expert_unvouchered']);
 const PROV_SHORT = { type: 'type', published: 'published', expert_vouchered: 'expert + specimen', expert_unvouchered: 'expert', sequence_derived: 'named from DNA', pipeline_override: 'tool', unknown: 'unknown' };
-const COLORS = { review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8' };
+const COLORS = { agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8' };
 let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, viewer, order = [], openTip = null, openClade = null;
 
 const fmtN = n => Number(n).toLocaleString('en-US');
@@ -41,20 +41,22 @@ function label(id) {
 function stateOf(id) {
   const mine = answers.mine[id];
   if (mine) return mine.choice;
-  if (review[id]) return 'review';
+  if (review[id]) return review[id].tree_agrees ? 'agrees' : 'review';
   if (DOCUMENTED.has(tips[id] && tips[id].provenance) && ['type', 'published'].includes(tips[id].provenance)) return 'documented';
   return null;
 }
 function paint() {
   const sets = { Default: [] }, colors = { Default: '#1f77b4' };
-  const names = { review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published' };
+  const names = { agrees: 'Tree agrees', review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published' };
   for (const k of Object.keys(names)) { sets[names[k]] = []; colors[names[k]] = COLORS[k]; }
   for (const id of Object.keys(tips)) { const s = stateOf(id); if (s) sets[names[s]].push(id); }
   viewer.restoreSelectionSets({ sets, colors, active: 'Default' });
   if (typeof viewer._refreshPersistentColorVisuals === 'function') viewer._refreshPersistentColorVisuals();
-  const red = Object.keys(review), done = red.filter(id => answers.mine[id]).length;
-  $('bar').style.width = red.length ? `${(100 * done / red.length).toFixed(1)}%` : '0';
-  $('progress').innerHTML = `<strong>${fmtN(done)}</strong> of ${fmtN(red.length)} red tips answered by you` + (done && done === red.length ? ' 🎉' : '');
+  const all = Object.keys(review), done = all.filter(id => answers.mine[id]).length;
+  const pale = all.filter(id => review[id].tree_agrees && !answers.mine[id]).length;
+  $('bar').style.width = all.length ? `${(100 * done / all.length).toFixed(1)}%` : '0';
+  $('progress').innerHTML = `<strong>${fmtN(done)}</strong> of ${fmtN(all.length)} tips to review answered by you` + (done && done === all.length ? ' 🎉' : '')
+    + (pale ? ` · <span class="tv-pale">${fmtN(pale)} light green: the tree agrees, quick to confirm (click their clade)</span>` : '');
 }
 function relabel() { viewer.applyRenames(Object.fromEntries(Object.keys(tips).map(id => [id, label(id)]))); paint(); }
 
@@ -142,8 +144,10 @@ function openTipPanel(id, scroll = true) {
     <h2><em>${esc(t.name || id)}</em></h2>
     <div class="small">${esc(acc(id))}${t.specimen ? ` · voucher ${esc(t.specimen)}` : ''} · <span class="pill ${r ? 'conflict' : 'agree'}">${esc(PROV_SHORT[t.provenance] || t.provenance)}</span>${t.copies ? ` · ${t.copies} identical sequence${t.copies > 1 ? 's' : ''} share this tip` : ''}</div>
     ${r ? `<div class="tv-assess ${esc(r.assessment)}"><strong>${esc(ASSESSMENTS[r.assessment] || 'Needs review')}.</strong> ${esc(r.concern)}</div>
+      ${r.tree_agrees ? `<p class="small tv-pale">Light green: the tree agrees with this name strongly. It still needs a person to say "use it"; it is not counted as support until then.</p>` : ''}
       <h3>Why it needs review</h3><p class="small">${esc(r.why_flagged)}</p>
       <h3>Suggestion</h3><p class="small">${esc(r.suggestion || '')}</p>
+      ${r.tree_agrees && bundle.rule_tree_agrees ? `<p class="small muted">${esc(bundle.rule_tree_agrees)}</p>` : ''}
       ${ctx ? `<h3>What the tree says</h3>
         <p class="small">Documented sequences in its part of the tree (${fmtN(ctx.clade_tips)} tips${ctx.clade_support ? `, support ${esc(ctx.clade_support)}` : ''}):</p>${chips(ctx.documented, t.name)}
         ${ctx.nearest_documented ? `<p class="small">Nearest documented: <a href="#" data-goto="${esc(ctx.nearest_documented.tip)}"><em>${esc(ctx.nearest_documented.name)}</em> ${esc(acc(ctx.nearest_documented.tip))}</a> (${esc(PROV_SHORT[ctx.nearest_documented.provenance] || '')}), ${dist(ctx.nearest_documented.distance)}.</p>` : ''}` : ''}
@@ -161,12 +165,13 @@ function openTipPanel(id, scroll = true) {
 function openCladePanel(leafIds, node) {
   openTip = null; setUrl();
   const red = leafIds.filter(id => review[id]), open = red.filter(id => !answers.mine[id]);
+  const pale = red.filter(id => review[id].tree_agrees).length;
   const docs = {}; for (const id of leafIds) if (DOCUMENTED.has(tips[id] && tips[id].provenance)) docs[tips[id].name] = (docs[tips[id].name] || 0) + 1;
   const names = {}; for (const id of red) names[tips[id].name] = (names[tips[id].name] || 0) + 1;
   openClade = open;
   $('panel').hidden = false;
   $('panelBody').innerHTML = `<h2>Clade of ${fmtN(leafIds.length)} tips</h2>
-    <p class="small"><strong class="tv-red">${fmtN(red.length)}</strong> need review, ${fmtN(open.length)} not yet answered by you.</p>
+    <p class="small"><strong class="tv-red">${fmtN(red.length)}</strong> need review${pale ? ` (${fmtN(pale)} of them light green: the tree agrees)` : ''}, ${fmtN(open.length)} not yet answered by you.</p>
     <p class="small" style="margin:0"><button type="button" class="secondary" id="stretchClade">Stretch this clade across the screen</button></p>
     <h3>Documented sequences in it</h3>${chips(Object.fromEntries(Object.entries(docs).sort((a, b) => b[1] - a[1])))}
     <h3>Names on the red tips</h3>${chips(Object.fromEntries(Object.entries(names).sort((a, b) => b[1] - a[1])))}
@@ -176,7 +181,9 @@ function openCladePanel(leafIds, node) {
   $('stretchClade').addEventListener('click', () => { if (node) viewer.stretchCladeToWidth(node); });
 }
 function next() {
-  const ids = order.filter(id => review[id] && !answers.mine[id]);
+  // Red tips first; the light green ones (tree agrees) once every red tip is answered.
+  let ids = order.filter(id => review[id] && !review[id].tree_agrees && !answers.mine[id]);
+  if (!ids.length) ids = order.filter(id => review[id] && !answers.mine[id]);
   if (!ids.length) { $('panel').hidden = false; $('panelBody').innerHTML = '<h2>All done 🎉</h2><p>You have answered every red tip in this tree. Thank you!</p>'; return; }
   const from = openTip ? order.indexOf(openTip) : -1;
   const nxt = ids.find(id => order.indexOf(id) > from) || ids[0];
