@@ -15,6 +15,8 @@ let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, 
 const fmtN = n => Number(n).toLocaleString('en-US');
 // Tree distance in plain words (IQ-TREE floors identical sequences at about 0.00001).
 const dist = d => Number(d) < 0.00005 ? 'with no difference on the tree (identical or nearly)' : `${Number(d).toFixed(4)} substitutions per site away (about ${Math.max(1, Math.round(Number(d) * 600))} differences in a 600-base ITS)`;
+// Escape, then turn plain https links (from the exporter's notes) into links.
+const linkify = text => esc(text).replace(/https:\/\/[^\s()<>"]+[^\s()<>".,;]/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const acc = id => (tips[id] && tips[id].source === 'genbank') ? id : id.replace(/^inat_/, 'iNat ');
 
 async function sha256Hex(text) {
@@ -145,7 +147,7 @@ function openTipPanel(id, scroll = true) {
     <div class="small">${esc(acc(id))}${t.specimen ? ` · voucher ${esc(t.specimen)}` : ''} · <span class="pill ${r ? 'conflict' : 'agree'}">${esc(PROV_SHORT[t.provenance] || t.provenance)}</span>${t.copies ? ` · ${t.copies} identical sequence${t.copies > 1 ? 's' : ''} share this tip` : ''}</div>
     ${r ? `<div class="tv-assess ${esc(r.assessment)}"><strong>${esc(ASSESSMENTS[r.assessment] || 'Needs review')}.</strong> ${esc(r.concern)}</div>
       ${r.tree_agrees ? `<p class="small tv-pale">Light green: the tree agrees with this name strongly. It still needs a person to say "use it"; it is not counted as support until then.</p>` : ''}
-      <h3>Why it needs review</h3><p class="small">${esc(r.why_flagged)}</p>
+      <h3>Why it needs review</h3><p class="small">${linkify(r.why_flagged)}</p>
       <h3>Suggestion</h3><p class="small">${esc(r.suggestion || '')}</p>
       ${r.tree_agrees && bundle.rule_tree_agrees ? `<p class="small muted">${esc(bundle.rule_tree_agrees)}</p>` : ''}
       ${ctx ? `<h3>What the tree says</h3>
@@ -154,6 +156,7 @@ function openTipPanel(id, scroll = true) {
       <h3>Check it</h3><div class="tv-links">${(r.links || []).map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)} ↗</a>`).join('')}</div>
       ${r.copies && r.copies.length ? `<h3>Identical sequences on this tip</h3><ul class="small">${r.copies.slice(0, 20).map(c => `<li>${esc(c[1])} ${esc(c[0].split(':')[1] || c[0])} (${esc(PROV_SHORT[c[2]] || c[2])})</li>`).join('')}</ul>` : ''}`
     : `<p class="small">This tip does not need review: ${esc(PROV_SHORT[t.provenance] === 'unknown' ? 'it is not a GenBank record' : 'its name rests on ' + (PROV_SHORT[t.provenance] || t.provenance))}. You can still answer if you see a problem.</p>
+      ${bundle.tip_notes && bundle.tip_notes[id] ? `<p class="small">${linkify(bundle.tip_notes[id])}</p>` : ''}
       ${t.source === 'genbank' ? `<div class="tv-links"><a href="https://www.ncbi.nlm.nih.gov/nuccore/${esc(id)}" target="_blank" rel="noopener noreferrer">GenBank record ↗</a></div>` : ''}`}
     ${mine ? `<div class="xp-msg info small">Your answer: <strong>${esc(TREE_CHOICES[mine.choice])}</strong>${mine.detail ? ` <em>${esc(mine.detail)}</em>` : ''} (${esc(mine.mode)}, ${esc(mine.created_at.slice(0, 10))}). A new answer replaces it.</div>` : ''}
     ${othersHtml(id)}
