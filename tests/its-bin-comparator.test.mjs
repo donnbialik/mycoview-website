@@ -716,9 +716,17 @@ test('fixed differences: fewer than the minimum are a lead worth testing, with t
   await withPage(cs, {}, async P => {
     assert.equal(P.t.fx.total, 2);
     assert.equal(P.t.fx.list.length, 2);
-    const line = P.x.items.find(i => /consistent/.test(i[1]) && i[0] === 'key');
+    const line = P.x.items.find(i => i[0] === 'key');
     assert.ok(line, JSON.stringify(P.x.items));
-    assert.match(line[1], /2 differences are consistent/);
+    assert.match(line[1], /Every A sequence differs from every B sequence at these 2 places/);
+    assert.equal(line[2], 'A lead to test: 2 consistent differences');
+    // what stands out: concerns first, then leads, then good signs; each with a title and a hidden word, not colour alone
+    const cls = [...P.w.document.querySelectorAll('#takeaway .tk-points li')].map(li => li.className);
+    const rank = { bad: 0, warn: 1, key: 2, good: 3 };
+    assert.deepEqual(cls, [...cls].sort((a, b) => rank[a] - rank[b]));
+    assert.ok(cls.includes('key') && cls.includes('good'), cls.join());
+    assert.match(P.takeaway, /Lead: A lead to test/);
+    assert.ok(P.w.document.querySelector('#takeaway details.tk-detail'), 'counting details fold away');
     // trimming moves the columns; the two places stay 370 bases apart and carry each group's base
     const pos = [...line[1].matchAll(/ITS\d, position (\d+) in (a1): (\w) in A, (\w) in B/g)];
     assert.equal(pos.length, 2, line[1]);
@@ -735,8 +743,9 @@ test('fixed differences: fewer than the minimum are a lead worth testing, with t
   const four = swapAt(b, [90, 200, 300, 460]);
   const cs4 = { ...cs, seqs: cs.seqs.map(s => s.group === 'B' ? { ...s, raw: four } : s) };
   await withPage(cs4, { setThr: 0.5 }, async P => {
-    const line = P.x.items.find(i => i[0] === 'key' && /consistent/.test(i[1]));
-    assert.match(line[1], /4 of the differences are consistent/);
+    const line = P.x.items.find(i => i[0] === 'key');
+    assert.match(line[1], /at these 4 places/);
+    assert.equal(line[2], '4 consistent differences');
     assert.equal([...line[1].matchAll(/position \d+ in a1/g)].length, 4);
     assert.ok(!/lead worth testing/.test(line[1]));
   });

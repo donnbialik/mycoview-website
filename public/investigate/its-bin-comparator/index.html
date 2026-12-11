@@ -209,9 +209,16 @@ details.adv > summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--
 .tk-list li{position:relative;padding-left:17px;font-size:14px}
 .tk-list li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .tk-list li.good::before{background:var(--good)} .tk-list li.warn::before{background:var(--warn)} .tk-list li.key::before{background:var(--accent)}
+.tk-points{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;max-width:80ch}
+.tk-points li{position:relative;padding:8px 10px 8px 40px;border-radius:6px;font-size:14px;line-height:1.45;background:color-mix(in oklab,var(--c,var(--muted)) 9%,transparent);border-left:3px solid var(--c,var(--muted))}
+.tk-points li .ic{position:absolute;left:10px;top:8px;width:20px;height:20px;border-radius:50%;background:var(--c,var(--muted));color:#fff;font:700 12px/20px var(--f-body);text-align:center}
+.tk-points li strong{display:block;color:var(--ink)}
+.tk-points li.good{--c:var(--good)} .tk-points li.warn{--c:var(--warn)} .tk-points li.bad{--c:var(--bad)} .tk-points li.key{--c:var(--g3)}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+details.tk-detail>summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--accent)} details.tk-detail .tk-list{margin-top:8px}
 .tk-verdict{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 12px;border-radius:6px;background:var(--surface-2)}
 .tk-verdict .lab{font-family:var(--f-display);font-size:17px;font-weight:600}
-.tk-verdict.conspecific .lab{color:var(--good)} .tk-verdict.distinct .lab{color:var(--accent)} .tk-verdict.ambiguous .lab{color:var(--warn)} .tk-verdict.quality .lab{color:var(--bad)}
+.tk-verdict.conspecific .lab{color:var(--ink)} .tk-verdict.distinct .lab{color:var(--accent)} .tk-verdict.ambiguous .lab{color:var(--warn)} .tk-verdict.quality .lab{color:var(--bad)}
 .tk-next{border-left:3px solid var(--accent);padding:2px 0 2px 10px;font-size:14px;max-width:78ch}
 
 .hap{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
@@ -1619,10 +1626,10 @@ function structureNotes(an,A,B,opt,thr){
       const text=p1.length===1
         ?`In ${g}, ${lab(p1[0])} stands apart: it is ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) from the nearest other sequence in the group, while the rest differ by at most ${fmt(sp.inner)}%.${vsAB} A sequence this far out may be a second species in the group, or a misidentified or poor read.`
         :`${g} falls into two clusters, ${p1.length} and ${p2.length} sequences (${names(p1)} | ${names(p2)}), ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) apart at their closest, more than any two sequences within either cluster (up to ${fmt(sp.inner)}%).${vsAB} A group that splits like this may hold more than one species.`;
-      notes.push({g,side,kind:'split',level:both&&far?'Weak':'Moderate',parts:sp.parts,apart:sp.apart,text,
+      notes.push({g,side,kind:'split',title:p1.length===1?`${lab(p1[0])} stands apart in ${g}`:`${g} splits into two clusters`,level:both&&far?'Weak':'Moderate',parts:sp.parts,apart:sp.apart,text,
         next:`Check the identification, morphology and read quality of ${p1.length===1?lab(p1[0]):'the smaller cluster'}; try it as a separate group, and compare with a second gene (TEF1 or RPB2).`});}
     else if(Number.isFinite(gs.max)&&gs.max>=thr&&gs.maxPair){
-      notes.push({g,side,kind:'spread',level:'Moderate',max:gs.max,text:`Sequences within ${g} differ by up to ${fmt(gs.max)}% ${u} (${gs.maxPair.map(lab).join(' and ')}), at or above the ${fmt(thr,2)}% cutoff used to tell groups apart. Spread this large inside one group is a warning sign that it holds more than one species.`,
+      notes.push({g,side,kind:'spread',title:`Wide spread inside ${g}`,level:'Moderate',max:gs.max,text:`Sequences within ${g} differ by up to ${fmt(gs.max)}% ${u} (${gs.maxPair.map(lab).join(' and ')}), at or above the ${fmt(thr,2)}% cutoff used to tell groups apart. Spread this large inside one group is a warning sign that it holds more than one species.`,
         next:'Look at how the group\'s sequences cluster (Pairs and Haplotypes tabs), check the identifications of the most different ones, and compare with a second gene (TEF1 or RPB2).'});}
   }
   return notes;
@@ -2590,8 +2597,8 @@ function sampleSeparation(t){
   if(!wi.length)return ['warn','Neither group has two or more sequences, so variation within a group cannot be measured.'];
   const lo=t.sX.min,hi=Math.max(...wi.map(x=>x.max)),u=metricShort(t.opt);
   return lo>hi
-    ? ['good',`The closest A–B pair (${fmt(lo)}% ${u}) is further apart than the most different pair within a group (${fmt(hi)}%).`]
-    : ['warn',`The closest A–B pair (${fmt(lo)}% ${u}) is no further apart than the most different pair within a group (${fmt(hi)}%), so the groups overlap.`];
+    ? ['good',`The closest A–B pair (${fmt(lo)}% ${u}) is further apart than the most different pair within a group (${fmt(hi)}%).`,'The groups do not overlap']
+    : ['bad',`The closest A–B pair (${fmt(lo)}% ${u}) is no further apart than the most different pair within a group (${fmt(hi)}%).`,'The groups overlap'];
 }
 const metricShort=o=>o&&o.metric==='k2p'?'K2P':'p-distance';
 const metricLong=o=>o&&o.metric==='k2p'?'K2P distance (substitutions only; indels and ambiguity codes not used)':'p-distance (differences ÷ compared positions)';
@@ -2617,23 +2624,23 @@ function takeawayText(t){
   if(iA||iB)items.push(['',`Within groups, pairs have ${iA!==null?`${iA} differences (A)`:'– (A has one sequence)'} and ${iB!==null?`${iB} differences (B)`:'– (B has one sequence)'}.`]);
   const separation=sampleSeparation(t);
   if(separation)items.push(separation);
-  for(const nt of t.struct||[])items.push(['warn',nt.text]);
+  for(const nt of t.struct||[])items.push(['warn',nt.text,nt.title]);
   const fxN=t.fx.total;
   const unc=t.uncov||0,unTxt=unc?` ${unc} more position${unc===1?' differs':'s differ'} between the groups where not every sequence has data, so ${unc===1?'it is':'they are'} not counted.`:'';
   const where=t.fx.list&&t.fx.list.length?` (${fixedPlaces(t.fx.list,{center:t.center,short:true,nameA:t.A,nameB:t.B})})`:'';
-  if(fxN&&fxN>=t.opt.minFixed)items.push(['key',`${fxN} of the differences ${fxN===1?'is':'are'} consistent: every ${t.A} sequence has one base and every ${t.B} sequence another${where}. These distinguish the sequences compared under these settings.${unTxt}`]);
+  if(fxN&&fxN>=t.opt.minFixed)items.push(['key',`Every ${t.A} sequence differs from every ${t.B} sequence at ${fxN===1?'this place':`these ${fxN} places`}${where}. These distinguish the sequences compared under these settings.${unTxt}`,`${fxN} consistent difference${fxN===1?'':'s'}`]);
   // 2026-12-11 (Donn): a few consistent differences are a lead worth testing, not a result and not noise
-  else if(fxN)items.push(['key',`${fxN===1?'One difference is':`${fxN} differences are`} consistent: every ${t.A} sequence has one base and every ${t.B} sequence another${where}. That is fewer than the ${t.opt.minFixed} you set to call the groups distinct, so treat ${fxN===1?'it':'them'} as a lead worth testing, not a result. A real difference should hold as more sequences from more places are added to both groups, and should be matched by a second gene (TEF1 or RPB2) or by morphology.${unTxt}`]);
-  else items.push(['warn',`None of the differences is consistent across every sequence in both groups.${unTxt}`]);
+  else if(fxN)items.push(['key',`Every ${t.A} sequence differs from every ${t.B} sequence at ${fxN===1?'this place':`these ${fxN} places`}${where}. Fewer than the ${t.opt.minFixed} you set to call groups distinct, so treat ${fxN===1?'it':'them'} as a lead worth testing, not a result: a real difference should hold as more sequences from more places are added, and show up in a second gene (TEF1 or RPB2) or in morphology.${unTxt}`,`A lead to test: ${fxN===1?'one consistent difference':`${fxN} consistent differences`}`]);
+  else items.push(['bad',`None of the differences is consistent across every sequence in both groups.${unTxt}`,'No consistent difference']);
   if(t.regs.length){const names={ITS1:'ITS1 (a variable spacer)','5.8S':'5.8S (a highly conserved region, which is unusual)',ITS2:'ITS2 (a variable spacer)',unk:'regions the tool could not label',SSU:'the neighboring small-subunit gene',LSU:'the neighboring large-subunit gene'};
-    items.push([t.regs[0][0]==='5.8S'?'warn':'',`Most consistent differences are in ${names[t.regs[0][0]]||t.regs[0][0]}${t.regs.length>1?`; the rest in ${t.regs.slice(1).map(r=>r[0]).join(' and ')}`:''}.`]);}
+    items.push([t.regs[0][0]==='5.8S'?'warn':'',`Most consistent differences are in ${names[t.regs[0][0]]||t.regs[0][0]}${t.regs.length>1?`; the rest in ${t.regs.slice(1).map(r=>r[0]).join(' and ')}`:''}.`,t.regs[0][0]==='5.8S'?'Differences in 5.8S':'']);}
   if(t.dAB.length){const r1=x=>{const m=median(x);return Number.isInteger(m)?m:+m.toFixed(1);};const sm=r1(t.subsAB),im=r1(t.indAB2||[]),am=r1(t.ambAB||[]);
     const indTxt=t.opt.indelMode==='ignore'?'indels not counted':t.opt.indelMode==='bases'?`${im} indel base${im===1?'':'s'} counted`:`${im} indel event${im===1?'':'s'} counted`;
     items.push(['',`Composition, median over A–B pairs (each figure a separate median): ${sm} substitution${sm===1?'':'s'}, ${indTxt}${am?`, ${am} ambiguity-code difference${am===1?'':'s'}`:''}.`]);}
-  if(t.itA.length<5||t.itB.length<5)items.push(['warn',`Small sample: ${t.itA.length} sequence${t.itA.length===1?'':'s'} in A and ${t.itB.length} in B. Five or more per group let within-group variation be estimated.`]);
-  if(t.mixed&&t.sameInd.length&&median(t.mixedInd)>median(t.sameInd))items.push(['warn','Pairs read with different sequencing methods show more gaps than same-method pairs. Some differences may be technical.']);
-  if(!t.types.length)items.push(['warn','No type sequence is included, so it is not confirmed that group B truly represents the described name.']);
-  else items.push(['good',`Includes ${t.types.length} sequence${t.types.length===1?'':'s'} from type material (${t.types.map(s=>`${s.label}${s.meta.typeKind?`, ${s.meta.typeKind}`:''}`).join('; ')}).`]);
+  if(t.itA.length<5||t.itB.length<5)items.push(['warn',`Small sample: ${t.itA.length} sequence${t.itA.length===1?'':'s'} in A and ${t.itB.length} in B. Five or more per group let within-group variation be estimated.`,'Small sample']);
+  if(t.mixed&&t.sameInd.length&&median(t.mixedInd)>median(t.sameInd))items.push(['warn','Pairs read with different sequencing methods show more gaps than same-method pairs. Some differences may be technical.','Possible technical differences']);
+  if(!t.types.length)items.push(['warn',`No sequence from type material is included, so nothing confirms that ${t.B} truly represents the described name.`,'No type sequence']);
+  else items.push(['good',`Includes ${t.types.length} sequence${t.types.length===1?'':'s'} from type material (${t.types.map(s=>`${s.label}${s.meta.typeKind?`, ${s.meta.typeKind}`:''}`).join('; ')}).`,'Type material included']);
   const plain={conspecific:'ITS does not tell these groups apart in the sequences compared.',distinct:'ITS separates the sequences compared under these settings.',ambiguous:'ITS alone cannot settle this.',quality:'The data are too rough to judge.'}[t.rec.cls];
   let next;
   if(t.rec.cls==='conspecific')next='ITS cannot settle this. Check the reference identifications, morphology and a second gene (TEF1 or RPB2) before treating the groups as one species.';
@@ -2643,6 +2650,14 @@ function takeawayText(t){
   else next=t.itA.length<3||t.itB.length<3?'Add more sequences to each group, ideally from different places, and run again.':!t.types.length?'Add a type sequence of the described species, then check a second gene such as TEF1 or RPB2.':'Check a second gene such as TEF1 or RPB2; ITS is often too conserved to separate close species.';
   const std=t.cal&&t.pair?calSentences(t.cal,t.pair):null;
   return{head,sub,items,plain,next,std};
+}
+// 2026-12-11 (Donn): the points that matter come first, concerns before good signs, each with a short bold title, a colour and
+// an icon (never colour alone). How the numbers were counted folds away below.
+const TK_RANK={bad:0,warn:1,key:2,good:3},TK_ICON={bad:'!',warn:'!',key:'?',good:'✓'},TK_WORD={bad:'Concern',warn:'Caution',key:'Lead',good:'Good sign'};
+function tkPointsHTML(items){
+  const pts=items.filter(i=>i[0]).map((i,k)=>({c:i[0],s:i[1],h:i[2],k})).sort((a,b)=>TK_RANK[a.c]-TK_RANK[b.c]||a.k-b.k);
+  if(!pts.length)return'';
+  return`<h3 style="margin:0;font-size:15px">What stands out</h3><ul class="tk-points">${pts.map(p=>`<li class="${p.c}"><span class="ic" aria-hidden="true">${TK_ICON[p.c]}</span><strong><span class="visually-hidden">${TK_WORD[p.c]}: </span>${esc(p.h||TK_WORD[p.c])}</strong>${esc(p.s)}</li>`).join('')}</ul>`;
 }
 function renderTakeaway(){
   const box=$('#takeaway'),an=state.analysis;
@@ -2654,14 +2669,15 @@ function renderTakeaway(){
   box.innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
     <div><p class="small muted" style="margin:0 0 4px"><span class="gdot" style="background:${gColor(t.A)}"></span>${esc(t.A)} &nbsp;vs&nbsp; <span class="gdot" style="background:${gColor(t.B)}"></span>${esc(t.B)}</p>
     <p class="tk-head"><span class="tipped" data-tip="tkCount">${esc(x.head)}</span></p><p class="tk-sub">${esc(x.sub)}</p></div>
+    <div class="tk-verdict ${t.rec.cls}"><span class="lab"><span class="tipped" data-tip="v_${t.rec.cls}">${esc(x.plain)}</span></span><span class="small muted">Tool's call: ${esc(t.rec.label)} · cutoff ${fmt(t.thrE.pct,2)}% from ${esc(t.thrE.src)}</span></div>
+    ${tkPointsHTML(x.items)}
+    <p class="tk-next"><strong>Suggested next step:</strong> ${esc(x.next)}</p>
     ${diffBarSVG([...t.dA,...t.dB],t.dAB)}
-    <ul class="tk-list">${x.items.map(([c,s])=>`<li class="${c}">${esc(s)}</li>`).join('')}</ul>
+    ${x.items.some(i=>!i[0])?`<details class="tk-detail"><summary>How the numbers were counted</summary><ul class="tk-list">${x.items.filter(i=>!i[0]).map(([,s])=>`<li>${esc(s)}</li>`).join('')}</ul></details>`:''}
     ${!x.std&&t.cal&&!t.opt.trim?`<div class="tk-std"><p class="small" style="margin:0">A ${esc(t.cal.genus)} standard is built, but it is measured over trimmed ITS. Turn on “Trim to ITS1–5.8S–ITS2” and run again to compare with it.</p></div>`:x.std?`<div class="tk-std"><h3><span class="tipped" data-tip="calStd">Against the ${esc(t.cal.genus)} standard</span></h3>${calGaugeSVG(t.cal,t.pair)}<p class="tk-std-v ${x.std.cls}">${esc(x.std.verdict)}</p><ul class="tk-list">${x.std.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:
     `<div class="tk-std"><p class="small" style="margin:0;max-width:78ch"><strong><span class="tipped" data-tip="refPoints">Reference points.</span></strong> UNITE clusters ITS sequences into species hypotheses at several levels between 97% and 100% similarity; 98.5% (1.5% difference) is one of them and is often used. Vu et al. (2019) found 99.6% identity best for culture-collection strains of filamentous fungi, mostly ascomycetes; 17% of their species could not be told apart by ITS at all. A single cutoff fits many genera poorly, though. A standard built from the genus is a better yardstick, and the closest related species are better still: species within one genus vary unevenly.</p>${t.genus?`<div class="row" style="margin-top:8px"><button type="button" class="shrink" data-calbuild="${esc(t.genus)}">Build the ${esc(t.genus)} standard</button></div>`:''}</div>`}
-    <div class="tk-verdict ${t.rec.cls}"><span class="lab"><span class="tipped" data-tip="v_${t.rec.cls}">${esc(x.plain)}</span></span><span class="small muted">Tool's call: ${esc(t.rec.label)} · cutoff ${fmt(t.thrE.pct,2)}% from ${esc(t.thrE.src)}</span></div>
     ${trustHTML(t.trust)}
-    <p class="small muted">Evidence support rates how well these sequences support the tool's call, by nine stated rules. It measures sampling and robustness, not whether ITS can tell species apart in this genus. It is not a probability and not a ruling on species.</p>
-    <p class="tk-next"><strong>Suggested next step:</strong> ${esc(x.next)}</p>
+    <p class="small muted">The checks say how well these sequences support the tool's call, by nine stated rules. They measure sampling and robustness, not whether ITS can tell species apart in this genus. They are not a probability and not a ruling on species.</p>
     <p class="small muted" style="margin:0">ITS differences alone cannot establish species boundaries. ${esc(countRule(t.opt))} The Report tab below has the full reasoning.</p>
   </div>`;
 }
@@ -2669,7 +2685,7 @@ $('#takeaway').addEventListener('click',e=>{const g=e.target.dataset.calbuild;if
 $('#copyTake').addEventListener('click',async()=>{
   const t=takeawayData();if(!t||!t.dAB.length){log('Run the analysis and choose two groups first.','warn');return;}
   const x=takeawayText(t);
-  const txt=`${t.A} vs ${t.B}\n${x.head} ${x.sub}\n${x.items.map(i=>'- '+i[1]).join('\n')}${x.std?`\n${x.std.verdict}\n${x.std.lines.map(l=>'- '+l).join('\n')}`:''}\n${x.plain} (${t.rec.label}; cutoff ${fmt(t.thrE.pct,2)}% from ${t.thrE.src})\nChecks on the evidence (reported separately, no overall rating):\n${t.trust.checks.map(c=>`- ${c.name} (${checkWord(c.level)}): ${c.weak} ${c.next}`).join('\n')}${t.trust.clear&&t.trust.clear.length?`\n- No concern found: ${t.trust.clear.join(', ')}`:''}\nNext step: ${x.next}`;
+  const txt=`${t.A} vs ${t.B}\n${x.head} ${x.sub}\n${x.items.map(i=>'- '+(i[2]?i[2]+': ':'')+i[1]).join('\n')}${x.std?`\n${x.std.verdict}\n${x.std.lines.map(l=>'- '+l).join('\n')}`:''}\n${x.plain} (${t.rec.label}; cutoff ${fmt(t.thrE.pct,2)}% from ${t.thrE.src})\nChecks on the evidence (reported separately, no overall rating):\n${t.trust.checks.map(c=>`- ${c.name} (${checkWord(c.level)}): ${c.weak} ${c.next}`).join('\n')}${t.trust.clear&&t.trust.clear.length?`\n- No concern found: ${t.trust.clear.join(', ')}`:''}\nNext step: ${x.next}`;
   try{await navigator.clipboard.writeText(txt);$('#copyTake').textContent='Copied';setTimeout(()=>$('#copyTake').textContent='Copy summary',1500);}
   catch(e){log('Your browser blocked copying. Select the takeaway text and copy it by hand.','warn');}
 });
@@ -3249,7 +3265,7 @@ $('#panel-export').addEventListener('click',e=>{
 });
 $('#printBtn').addEventListener('click',()=>{$('#resTabs button[data-tab=report]').click();setTimeout(()=>window.print(),100);});
 // Update this ID when releasing changes to the comparator. Session format version is separate.
-const COMPARATOR_BUILD='2026-12-11.1';
+const COMPARATOR_BUILD='2026-12-11.2';
 try{const bt=document.getElementById('buildTag');if(bt)bt.textContent=COMPARATOR_BUILD;}catch(e){}
 $('#saveSession').addEventListener('click',()=>{
   const data={version:1,comparatorBuild:COMPARATOR_BUILD,saved:new Date().toISOString(),settings:readSettings(),groupA:state.groupA,groupB:state.groupB,notes:state.notes,cal:state.cal,
