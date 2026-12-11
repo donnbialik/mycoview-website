@@ -39,10 +39,12 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <label class="tv-check"><input type="checkbox" id="labelsProv" checked /> show what each name rests on</label>
       <span class="tv-legend">
         <span><i class="tv-dot red"></i> needs review</span>
+        <span><i class="tv-dot pale"></i> needs review, tree agrees</span>
         <span><i class="tv-dot green"></i> you: use it</span>
         <span><i class="tv-dot orange"></i> you: rename</span>
         <span><i class="tv-dot grey"></i> you: don't use</span>
         <span><i class="tv-dot blue"></i> type or published</span>
+        <span><i class="tv-dot black"></i> not up for review</span>
       </span>
     </div>
     <div class="tv-main">
@@ -83,6 +85,8 @@ import '../../../scripts/explorer/tree.js';
   .tv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
   .tv-dot.red { background: #d62728; } .tv-dot.green { background: #2e7d32; } .tv-dot.orange { background: #e67e22; }
   .tv-dot.grey { background: #8c8c8c; } .tv-dot.blue { background: #1f5fa8; }
+  .tv-dot.pale { background: #6fa53a; } .tv-dot.black { background: #222; }
+  .tv-pale { color: #4e7d22; }
   .tv-main { display: flex; gap: 0; border: 1px solid var(--line, #ddd); border-radius: 9px; background: #fff; height: calc(100vh - 120px); min-height: 560px; overflow: hidden; }
   .tv-tree { flex: 1; overflow: auto; position: relative; }
   .tv-panel { width: min(440px, 45vw); border-left: 1px solid var(--line, #ddd); overflow-y: auto; padding: 16px 18px 24px; background: #fbfaf7; position: relative; animation: tvIn .18s ease-out; }

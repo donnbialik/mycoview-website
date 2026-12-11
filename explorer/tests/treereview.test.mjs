@@ -54,6 +54,8 @@ test('contract: the synthetic tree passes; broken ones are refused with reasons'
   assert.ok(validateTreeBundle({ ...bundle, review: { NOPE: { why_flagged: 'x', concern: 'y' } } }).some(e => e.includes('not a tip')));
   assert.ok(validateTreeBundle({ ...bundle, review: { 'XX000002.1': { why_flagged: 'x', concern: 'y', links: [['bad', 'http://x']] } } }).some(e => e.includes('https')));
   assert.ok(validateTreeBundle({ ...bundle, newick: '(a,(b,c);' }).some(e => e.includes('balance')));
+  assert.deepEqual(validateTreeBundle({ ...bundle, review: { 'XX000002.1': { why_flagged: 'x', concern: 'y', tree_agrees: true } } }), []);
+  assert.ok(validateTreeBundle({ ...bundle, review: { 'XX000002.1': { why_flagged: 'x', concern: 'y', tree_agrees: 'yes' } } }).some(e => e.includes('tree_agrees')));
 });
 
 test('outcome: open, answered, disputed (a rename counts with its name)', () => {

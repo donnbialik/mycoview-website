@@ -63,6 +63,7 @@ export function validateTreeBundle(b) {
     if (!ids.has(k)) { e.push(`review ${k.slice(0, 30)}: not a tip of the tree`); continue; }
     if (!r || typeof r.why_flagged !== 'string' || typeof r.concern !== 'string') e.push(`review ${k}: why_flagged and concern are required`);
     if (r && r.assessment && !ASSESSMENTS[r.assessment]) e.push(`review ${k}: unknown assessment ${r.assessment}`);
+    if (r && r.tree_agrees !== undefined && typeof r.tree_agrees !== 'boolean') e.push(`review ${k}: tree_agrees must be true or false`);
     if (r && r.links && (!Array.isArray(r.links) || r.links.some(l => !Array.isArray(l) || !/^https:\/\//.test(String(l[1]))))) e.push(`review ${k}: links must be [label, https URL] pairs`);
     if (e.length > 30) return e;
   }
