@@ -206,8 +206,8 @@ details.adv > summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--
 .tk-head{font-family:var(--f-display);font-size:24px;line-height:1.25;font-weight:600;margin:0;max-width:40ch;text-wrap:balance}
 .tk-sub{margin:0;color:var(--muted);font-size:14px}
 .tk-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px;max-width:78ch}
-.tk-list li{display:flex;gap:10px;align-items:baseline;font-size:14px}
-.tk-list li::before{content:"";flex:0 0 7px;height:7px;border-radius:50%;background:var(--muted);transform:translateY(-1px)}
+.tk-list li{position:relative;padding-left:17px;font-size:14px}
+.tk-list li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .tk-list li.good::before{background:var(--good)} .tk-list li.warn::before{background:var(--warn)} .tk-list li.key::before{background:var(--accent)}
 .tk-verdict{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:10px 12px;border-radius:6px;background:var(--surface-2)}
 .tk-verdict .lab{font-family:var(--f-display);font-size:17px;font-weight:600}
@@ -980,7 +980,8 @@ function variableSites(msa,groupsOf,A,B,opt){
 // that group stays gapped (or uncovered) across every column in between. Columns in between where only the other group varies
 // no longer split it. With "Ignore homopolymer indels" on, an indel inside a run of one base is skipped, as in the distances.
 function summarizeFixed(sites,ctx){
-  const res={subs:0,indelEvents:0,hpSkipped:0,byRegion:{}};
+  const res={subs:0,indelEvents:0,hpSkipped:0,byRegion:{},list:[]};
+  const st=(s,g)=>{const e=s.by&&s.by.get(g);if(!e)return'?';const k=[...e.states.keys()];return k.length===1?k[0]:k.join('/');};
   const rows=ctx&&ctx.msa?ctx.msa.rows:null,gi=ctx&&ctx.groupsOf;
   const rowsOf=g=>gi?gi.map((x,k)=>x===g?k:-1).filter(k=>k>=0):[];
   const kA=rowsOf(ctx&&ctx.A),kB=rowsOf(ctx&&ctx.B);
@@ -990,9 +991,9 @@ function summarizeFixed(sites,ctx){
   const events=[];let ev=null;
   for(const s of sites){
     if(s.cls!=='fixed')continue;
-    if(!s.isIndel){res.subs++;add(s.region);continue;}
-    if(ev&&ev.side===s.gapSide&&stillGapped(s.gapSide,ev.last,s.col)){ev.last=s.col;}
-    else{ev={side:s.gapSide,first:s.col,last:s.col,region:s.region};events.push(ev);}
+    if(!s.isIndel){res.subs++;add(s.region);res.list.push({col:s.col,col2:s.col,pos:s.pos,region:s.region,indel:false,a:st(s,ctx&&ctx.A),b:st(s,ctx&&ctx.B)});continue;}
+    if(ev&&ev.side===s.gapSide&&stillGapped(s.gapSide,ev.last,s.col)){ev.last=s.col;if(!ev.pos&&s.pos)ev.pos=s.pos;}
+    else{ev={side:s.gapSide,first:s.col,last:s.col,region:s.region,pos:s.pos};events.push(ev);}
   }
   const hpOf=e=>{if(!rows)return false;const ks=e.side==='A'?kB:kA;if(!ks.length)return false;const r=rows[ks[0]];
     let str='';for(let c=e.first;c<=e.last;c++)if(r[c]!=='-'&&r[c]!=='.')str+=r[c];if(!str)return false;
@@ -1000,11 +1001,49 @@ function summarizeFixed(sites,ctx){
     let l=0;for(let c=e.first-1;c>=0;c--){const x=r[c];if(x==='-')continue;if(x===ch)l++;else break;}
     let rr=0;for(let c=e.last+1;c<r.length;c++){const x=r[c];if(x==='-')continue;if(x===ch)rr++;else break;}
     return(l+rr)>=1&&(l+rr+str.length)>=3;};
-  for(const e of events){if(ctx&&ctx.opt&&ctx.opt.ignoreHP&&hpOf(e)){res.hpSkipped++;continue;}res.indelEvents++;add(e.region);}
+  for(const e of events){if(ctx&&ctx.opt&&ctx.opt.ignoreHP&&hpOf(e)){res.hpSkipped++;continue;}res.indelEvents++;add(e.region);res.list.push({col:e.first,col2:e.last,pos:e.pos,region:e.region,indel:true,side:e.side});}
+  res.list.sort((x,y)=>x.col-y.col);
   res.total=res.subs+res.indelEvents;
   return res;
 }
 function summ(arr){if(!arr.length)return{n:0,min:NaN,mean:NaN,max:NaN};let mn=Infinity,mx=-Infinity,s=0;for(const x of arr){if(x<mn)mn=x;if(x>mx)mx=x;s+=x;}return{n:arr.length,min:mn,mean:s/arr.length,max:mx};}
+// 2026-12-11 (Donn): "large spread inside a group is a warning sign". One group's sequences are linked by their closest
+// pairs (a minimum spanning tree, i.e. single linkage) and cut at the widest link. The cut is reported as a split when the two
+// parts are further apart than any two sequences within either part. Distances are the metric chosen in Settings.
+function groupStructure(items,pairs,g,metric){
+  const idx=[];items.forEach((s,k)=>{if(s.group===g)idx.push(k);});
+  const n=idx.length,out={n,max:NaN,maxPair:null,split:null,complete:true};if(n<2)return out;
+  const at=new Map(idx.map((k,i)=>[k,i])),D=idx.map(()=>new Array(n).fill(NaN)),C=idx.map(()=>new Array(n).fill(NaN));
+  for(const p of pairs){const a=at.get(p.i),b=at.get(p.j);if(a==null||b==null||!p.res||!p.res.L)continue;
+    const d=metric==='k2p'?p.res.k2p:p.res.pct;if(!Number.isFinite(d))continue;D[a][b]=D[b][a]=d;C[a][b]=C[b][a]=p.res.d;
+    if(!(out.max>=d)){out.max=d;out.maxPair=[idx[a],idx[b]];}}
+  if(n<3)return out;
+  // Prim's algorithm over the pairs that could be compared
+  const inT=new Array(n).fill(false),best=new Array(n).fill(Infinity),from=new Array(n).fill(-1),edges=[];inT[0]=true;
+  for(let j=1;j<n;j++)if(Number.isFinite(D[0][j])){best[j]=D[0][j];from[j]=0;}
+  for(let step=1;step<n;step++){let v=-1;for(let j=0;j<n;j++)if(!inT[j]&&(v<0||best[j]<best[v]))v=j;
+    if(v<0||!Number.isFinite(best[v])){out.complete=false;return out;}
+    inT[v]=true;edges.push([from[v],v,best[v]]);
+    for(let j=0;j<n;j++)if(!inT[j]&&Number.isFinite(D[v][j])&&D[v][j]<best[j]){best[j]=D[v][j];from[j]=v;}}
+  let w=0;for(let e=1;e<edges.length;e++)if(edges[e][2]>edges[w][2])w=e;
+  const cut=edges[w],par=[...Array(n).keys()],find=x=>par[x]===x?x:(par[x]=find(par[x]));
+  edges.forEach((e,k)=>{if(k!==w)par[find(e[0])]=find(e[1]);});
+  const r0=find(cut[0]),parts=[[],[]];for(let j=0;j<n;j++)parts[find(j)===r0?0:1].push(j);
+  let inner=-Infinity;for(const P of parts)for(let a=0;a<P.length;a++)for(let b=a+1;b<P.length;b++){const d=D[P[a]][P[b]];if(Number.isFinite(d)&&d>inner)inner=d;}
+  out.split={parts:parts.map(P=>P.map(j=>idx[j]).sort((x,y)=>x-y)).sort((x,y)=>x.length-y.length||x[0]-y[0]),apart:cut[2],count:C[cut[0]][cut[1]],inner:Number.isFinite(inner)?inner:0,clean:cut[2]>(Number.isFinite(inner)?inner:0)};
+  return out;
+}
+// 2026-12-11 (Donn): "small consistent differences are leads worth testing". Names the place of each counted fixed difference
+// (res.list from summarizeFixed), so it can be checked: region, alignment column, and position in the alignment's centre sequence.
+function fixedPlaces(list,o){
+  o=o||{};const max=o.max||6,ctr=o.center,rn=r=>r==='unk'?'unlabelled region':r,nA=o.nameA||'A',nB=o.nameB||'B';
+  const one=e=>{const cols=e.col2>e.col?`alignment columns ${e.col+1}–${e.col2+1}`:`alignment column ${e.col+1}`;
+    // short form (summary): the position in the centre sequence when there is one, else the alignment column
+    const where=o.short&&e.pos&&ctr?`${rn(e.region)}, position ${e.pos} in ${ctr}`:`${rn(e.region)}, ${cols}${e.pos&&ctr?` (position ${e.pos} in ${ctr})`:''}`;
+    return e.indel?`${where}: a gap in every ${e.side==='A'?nA:nB} sequence`:`${where}: ${e.a} in ${nA}, ${e.b} in ${nB}`;};
+  const shown=list.slice(0,max).map(one);
+  return shown.join('; ')+(list.length>max?`; and ${list.length-max} more (see the Variable sites tab)`:'');
+}
 function recommend(o){
   // o: nA,nB,intraA,intraB,inter,fixed,qcBadFrac,thr,minFixed
   const ev=[];const maxIntra=Math.max(o.intraA.n?o.intraA.max:0,o.intraB.n?o.intraB.max:0);
@@ -1018,7 +1057,7 @@ function recommend(o){
   else if(gap>0&&o.fixed.total>=o.minFixed&&tm>=o.thr){label='ITS separates the sampled groups';cls='distinct';ev.push(`${o.fixed.total} fixed difference(s) (${o.fixed.subs} substitution, ${o.fixed.indelEvents} indel event).`);ev.push(`Barcode gap of ${gap.toFixed(2)} percentage points; closest A–B pair is ${tm.toFixed(2)}%${tn} apart, at or above the ${+o.thr.toFixed(2)}% cutoff.`);}
   else{label='Ambiguous: needs more data';cls='ambiguous';
     if(!o.fixed.total)ev.push('No fixed differences, but the groups do not overlap cleanly either.');
-    else if(o.fixed.total<o.minFixed)ev.push(`${o.fixed.total} fixed difference(s), fewer than the ${o.minFixed} you set to call the groups distinct.`);
+    else if(o.fixed.total<o.minFixed)ev.push(`${o.fixed.total} fixed difference(s)${o.fixed.list&&o.fixed.list.length?` (${fixedPlaces(o.fixed.list,{max:3})})`:''}, fewer than the ${o.minFixed} you set to call the groups distinct. Treat ${o.fixed.total===1?'it':'them'} as a lead worth testing with more sequences and a second gene, not as a result.`);
     else ev.push(`${o.fixed.total} fixed difference(s) separate the groups (${o.fixed.subs} substitution, ${o.fixed.indelEvents} indel event).`);
     if(Number.isFinite(gap))ev.push(gap>0?`Barcode gap of ${gap.toFixed(2)} points, but the closest pair (${tm.toFixed(2)}%${tn}) is under the ${+o.thr.toFixed(2)}% cutoff.`:`No barcode gap: intra- and inter-group distances overlap by ${(-gap).toFixed(2)} points.`);
   }
@@ -1561,6 +1600,32 @@ function groupStats(an,A,B,metric){
     else{const k=[gi,gj].sort().join(' ↔ ');(otherInter[k]=otherInter[k]||[]).push(d);}
   }
   return{intraA,intraB,inter,otherInter};
+}
+
+// 2026-12-11 (Donn): a group whose own sequences fall apart is a warning sign that it holds more than one species, whatever the
+// A–B call. A split is reported when (1) the two parts are further apart than any two sequences within either part, (2) the link
+// between them is at least 2 differences (one can be a reading error), and (3) it is at least as wide as the closest A–B pair or
+// the cutoff, whichever is smaller. Separately, a spread at or above the cutoff is reported. Weak when both parts have 2 or more
+// sequences and lie at least the cutoff apart; otherwise Moderate.
+function structureNotes(an,A,B,opt,thr){
+  const lab=k=>an.items[k].label.split(' · ')[0],u=metricShort(opt);
+  let ab=Infinity;for(const p of an.pairs){const gi=an.items[p.i].group,gj=an.items[p.j].group;if(!((gi===A&&gj===B)||(gi===B&&gj===A))||!p.res.L)continue;const d=dist(p.res,opt.metric);if(Number.isFinite(d)&&d<ab)ab=d;}
+  const ref=Number.isFinite(ab)?Math.min(ab,thr):thr,notes=[];
+  for(const g of [A,B]){const gs=groupStructure(an.items,an.pairs,g,opt.metric),sp=gs.split,side=g===A?'A':'B';
+    const names=ks=>ks.length<=4?ks.map(lab).join(', '):`${ks.slice(0,3).map(lab).join(', ')} and ${ks.length-3} more`;
+    if(sp&&sp.clean&&sp.count>=2&&sp.apart>=ref){
+      const [p1,p2]=sp.parts,both=p1.length>=2&&p2.length>=2,far=sp.apart>=thr;
+      const vsAB=Number.isFinite(ab)&&sp.apart>=ab?` That is as far as or further than the closest A–B pair (${fmt(ab)}%).`:'';
+      const text=p1.length===1
+        ?`In ${g}, ${lab(p1[0])} stands apart: it is ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) from the nearest other sequence in the group, while the rest differ by at most ${fmt(sp.inner)}%.${vsAB} A sequence this far out may be a second species in the group, or a misidentified or poor read.`
+        :`${g} falls into two clusters, ${p1.length} and ${p2.length} sequences (${names(p1)} | ${names(p2)}), ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) apart at their closest, more than any two sequences within either cluster (up to ${fmt(sp.inner)}%).${vsAB} A group that splits like this may hold more than one species.`;
+      notes.push({g,side,kind:'split',level:both&&far?'Weak':'Moderate',parts:sp.parts,apart:sp.apart,text,
+        next:`Check the identification, morphology and read quality of ${p1.length===1?lab(p1[0]):'the smaller cluster'}; try it as a separate group, and compare with a second gene (TEF1 or RPB2).`});}
+    else if(Number.isFinite(gs.max)&&gs.max>=thr&&gs.maxPair){
+      notes.push({g,side,kind:'spread',level:'Moderate',max:gs.max,text:`Sequences within ${g} differ by up to ${fmt(gs.max)}% ${u} (${gs.maxPair.map(lab).join(' and ')}), at or above the ${fmt(thr,2)}% cutoff used to tell groups apart. Spread this large inside one group is a warning sign that it holds more than one species.`,
+        next:'Look at how the group\'s sequences cluster (Pairs and Haplotypes tabs), check the identifications of the most different ones, and compare with a second gene (TEF1 or RPB2).'});}
+  }
+  return notes;
 }
 
 /* ---------- results rendering ---------- */
@@ -2358,7 +2423,7 @@ function diffBarSVG(intra,inter){
 const TRUST_LEVELS=['Strong','Moderate','Weak','Not assessable'];
 /* 2026-12-07 (Atlas Phase 1, approved): the single "evidence support" level is retired. The 4 Dec evaluation found it did not track
    accuracy, and one composite level hides which weakness matters. Each check now reports on its own, in words. */
-const CHECK_NAMES=[[1,'Sequences per group'],[2,'Reference anchoring'],[3,'ITS coverage'],[4,'Read technology'],[5,'Settings robustness'],[6,'Outliers'],[8,'Stability'],[9,'ITS resolution']];
+const CHECK_NAMES=[[1,'Sequences per group'],[2,'Reference anchoring'],[3,'ITS coverage'],[4,'Read technology'],[5,'Settings robustness'],[6,'Outliers'],[8,'Stability'],[9,'ITS resolution'],[11,'Within-group structure']];
 const CHECK_WORD={Moderate:'minor concern',Weak:'serious concern','Not assessable':'cannot be checked'};
 const checkWord=l=>CHECK_WORD[l]||l;
 /* 2026-12-07 (Atlas Phase 1, approved): what each sequence's name rests on, in the shared vocabulary label-provenance/1
@@ -2466,6 +2531,8 @@ function trustRating(an,A,B,thrE,rec){
   // right about half the time whatever the other checks said, and a genus-wide standard cannot show that ITS resolves a given section or clade.
   if(rec.cls==='conspecific'){const cal=calFor(genusForComparison(A,B,an));
     cap(9,'ITS resolution','Weak',`ITS not separating two groups is weak evidence that they are one species: in some genera and sections accepted species share identical ITS.${cal&&cal.gapOf?` In the ${cal.genus} standard, ${cal.gapN} of ${cal.gapOf} species show a barcode gap; that is a genus-wide figure and says little about a single section or clade.`:''}`,'Check morphology and a second gene (TEF1, RPB2) before treating the groups as one species.');}
+  // 11 (2026-12-11, Donn): one group falling apart is a warning sign that it holds more than one species
+  for(const nt of structureNotes(an,A,B,opt,thrE.pct))cap(11,'Within-group structure',nt.level,nt.text,nt.next);
   // 8. stability: leave-one-out and bootstrap (starting values: 95% and 80%)
   if(nIA<2||nIB<2)cap(8,'Stability','Weak','Stability cannot be tested: a group has one sequence, so dropping or resampling it leaves nothing to compare.','Add sequences to the single-sequence group.');
   else{const same=loo.filter(x=>x&&x.c.cls===rec.cls).length,looN=loo.filter(Boolean).length;
@@ -2512,7 +2579,8 @@ function takeawayData(){
   const genus=genusForComparison(A,B,an),cal=calFor(genus);
   if(pair)pair.taxa=calTaxa([...itA,...itB],[A,B]);
   const trust=trustRating(an,A,B,thrE,rec),uncov=sites.filter(s=>s.cls==='uncovered').length;
-  return{trust,uncov,an,A,B,itA,itB,sA,sB,sX,fx,rec,dAB,LAB,dA,dB,subsAB,indAB,ambAB,indAB2,regs,types,mixed,mixedInd,sameInd,opt,regMed,pair,pairM,genus,cal,thrE};
+  const struct=structureNotes(an,A,B,opt,thrE.pct),center=an.items[an.msa.center]?an.items[an.msa.center].label.split(' · ')[0]:'';
+  return{struct,center,trust,uncov,an,A,B,itA,itB,sA,sB,sX,fx,rec,dAB,LAB,dA,dB,subsAB,indAB,ambAB,indAB2,regs,types,mixed,mixedInd,sameInd,opt,regMed,pair,pairM,genus,cal,thrE};
 }
 // 2026-12-03 audit: compares percentages, exactly as the barcode gap in the verdict does. It used raw difference counts, which
 // can disagree with the verdict when pairs cover different lengths (for example partial reads).
@@ -2549,9 +2617,13 @@ function takeawayText(t){
   if(iA||iB)items.push(['',`Within groups, pairs have ${iA!==null?`${iA} differences (A)`:'– (A has one sequence)'} and ${iB!==null?`${iB} differences (B)`:'– (B has one sequence)'}.`]);
   const separation=sampleSeparation(t);
   if(separation)items.push(separation);
+  for(const nt of t.struct||[])items.push(['warn',nt.text]);
   const fxN=t.fx.total;
   const unc=t.uncov||0,unTxt=unc?` ${unc} more position${unc===1?' differs':'s differ'} between the groups where not every sequence has data, so ${unc===1?'it is':'they are'} not counted.`:'';
-  if(fxN)items.push(['key',`${fxN} of the differences ${fxN===1?'is':'are'} consistent: every A sequence has one base and every B sequence another. ${fxN>=t.opt.minFixed?'These distinguish the sequences compared under these settings.':'That is only a few, so treat it with caution.'}${unTxt}`]);
+  const where=t.fx.list&&t.fx.list.length?` (${fixedPlaces(t.fx.list,{center:t.center,short:true,nameA:t.A,nameB:t.B})})`:'';
+  if(fxN&&fxN>=t.opt.minFixed)items.push(['key',`${fxN} of the differences ${fxN===1?'is':'are'} consistent: every ${t.A} sequence has one base and every ${t.B} sequence another${where}. These distinguish the sequences compared under these settings.${unTxt}`]);
+  // 2026-12-11 (Donn): a few consistent differences are a lead worth testing, not a result and not noise
+  else if(fxN)items.push(['key',`${fxN===1?'One difference is':`${fxN} differences are`} consistent: every ${t.A} sequence has one base and every ${t.B} sequence another${where}. That is fewer than the ${t.opt.minFixed} you set to call the groups distinct, so treat ${fxN===1?'it':'them'} as a lead worth testing, not a result. A real difference should hold as more sequences from more places are added to both groups, and should be matched by a second gene (TEF1 or RPB2) or by morphology.${unTxt}`]);
   else items.push(['warn',`None of the differences is consistent across every sequence in both groups.${unTxt}`]);
   if(t.regs.length){const names={ITS1:'ITS1 (a variable spacer)','5.8S':'5.8S (a highly conserved region, which is unusual)',ITS2:'ITS2 (a variable spacer)',unk:'regions the tool could not label',SSU:'the neighboring small-subunit gene',LSU:'the neighboring large-subunit gene'};
     items.push([t.regs[0][0]==='5.8S'?'warn':'',`Most consistent differences are in ${names[t.regs[0][0]]||t.regs[0][0]}${t.regs.length>1?`; the rest in ${t.regs.slice(1).map(r=>r[0]).join(' and ')}`:''}.`]);}
@@ -2567,6 +2639,7 @@ function takeawayText(t){
   if(t.rec.cls==='conspecific')next='ITS cannot settle this. Check the reference identifications, morphology and a second gene (TEF1 or RPB2) before treating the groups as one species.';
   else if(t.rec.cls==='distinct')next='Verify the reference identifications and compare morphology, other loci, and close relatives before drawing a taxonomic conclusion.';
   else if(t.rec.cls==='quality')next='Untick sequences flagged red in the list (5.8S not found) and run again.';
+  else if(t.fx.total&&t.fx.total<t.opt.minFixed)next=`Test the ${t.fx.total===1?'consistent difference':`${t.fx.total} consistent differences`} named above: add sequences to both groups from more places and see whether ${t.fx.total===1?'it holds':'they hold'}, then compare a second gene (TEF1 or RPB2) and morphology.`;
   else next=t.itA.length<3||t.itB.length<3?'Add more sequences to each group, ideally from different places, and run again.':!t.types.length?'Add a type sequence of the described species, then check a second gene such as TEF1 or RPB2.':'Check a second gene such as TEF1 or RPB2; ITS is often too conserved to separate close species.';
   const std=t.cal&&t.pair?calSentences(t.cal,t.pair):null;
   return{head,sub,items,plain,next,std};
@@ -2587,7 +2660,7 @@ function renderTakeaway(){
     `<div class="tk-std"><p class="small" style="margin:0;max-width:78ch"><strong><span class="tipped" data-tip="refPoints">Reference points.</span></strong> UNITE clusters ITS sequences into species hypotheses at several levels between 97% and 100% similarity; 98.5% (1.5% difference) is one of them and is often used. Vu et al. (2019) found 99.6% identity best for culture-collection strains of filamentous fungi, mostly ascomycetes; 17% of their species could not be told apart by ITS at all. A single cutoff fits many genera poorly, though. A standard built from the genus is a better yardstick, and the closest related species are better still: species within one genus vary unevenly.</p>${t.genus?`<div class="row" style="margin-top:8px"><button type="button" class="shrink" data-calbuild="${esc(t.genus)}">Build the ${esc(t.genus)} standard</button></div>`:''}</div>`}
     <div class="tk-verdict ${t.rec.cls}"><span class="lab"><span class="tipped" data-tip="v_${t.rec.cls}">${esc(x.plain)}</span></span><span class="small muted">Tool's call: ${esc(t.rec.label)} · cutoff ${fmt(t.thrE.pct,2)}% from ${esc(t.thrE.src)}</span></div>
     ${trustHTML(t.trust)}
-    <p class="small muted">Evidence support rates how well these sequences support the tool's call, by eight stated rules. It measures sampling and robustness, not whether ITS can tell species apart in this genus. It is not a probability and not a ruling on species.</p>
+    <p class="small muted">Evidence support rates how well these sequences support the tool's call, by nine stated rules. It measures sampling and robustness, not whether ITS can tell species apart in this genus. It is not a probability and not a ruling on species.</p>
     <p class="tk-next"><strong>Suggested next step:</strong> ${esc(x.next)}</p>
     <p class="small muted" style="margin:0">ITS differences alone cannot establish species boundaries. ${esc(countRule(t.opt))} The Report tab below has the full reasoning.</p>
   </div>`;
@@ -3176,7 +3249,7 @@ $('#panel-export').addEventListener('click',e=>{
 });
 $('#printBtn').addEventListener('click',()=>{$('#resTabs button[data-tab=report]').click();setTimeout(()=>window.print(),100);});
 // Update this ID when releasing changes to the comparator. Session format version is separate.
-const COMPARATOR_BUILD='2026-12-07.1';
+const COMPARATOR_BUILD='2026-12-11.1';
 try{const bt=document.getElementById('buildTag');if(bt)bt.textContent=COMPARATOR_BUILD;}catch(e){}
 $('#saveSession').addEventListener('click',()=>{
   const data={version:1,comparatorBuild:COMPARATOR_BUILD,saved:new Date().toISOString(),settings:readSettings(),groupA:state.groupA,groupB:state.groupB,notes:state.notes,cal:state.cal,
@@ -3408,7 +3481,8 @@ function inatComment(fmtMd,full){
     li(`${w.charAt(0).toUpperCase()+w.slice(1)}.`);
     const separation=sampleSeparation(t);
     if(separation)li(separation[1]);
-    if(t.itA.length>1&&t.itB.length>1)li(t.fx.total?`Consistent differences (every A sequence one base, every B sequence another): ${t.fx.total}${t.regs.length?` (${t.regs.map(([k,v])=>`${k} ${v}`).join(', ')})`:''}.`:'No difference is consistent across every sequence in both groups.');
+    if(t.itA.length>1&&t.itB.length>1)li(t.fx.total?`Consistent differences (every A sequence one base, every B sequence another): ${t.fx.total}${t.regs.length?` (${t.regs.map(([k,v])=>`${k} ${v}`).join(', ')})`:''}${t.fx.list&&t.fx.list.length?`, at ${fixedPlaces(t.fx.list,{center:t.center,nameA:t.A,nameB:t.B})}`:''}.${t.fx.total<t.opt.minFixed?` Fewer than the ${t.opt.minFixed} set to call the groups distinct: a lead worth testing with more sequences and a second gene, not a result.`:''}`:'No difference is consistent across every sequence in both groups.');
+    for(const nt of t.struct||[])li(nt.text);
   }
   if(t.cal&&x.std){li(`Yardstick: ${x.std.verdict.replace(`Against the ${t.cal.genus} standard`,`against the ${i(t.cal.genus)} ITS standard (${t.cal.nSp} named species from GenBank),`)}`);
     const names=(t.cal.rows||[]).map(r=>r.sp).sort((a,b)=>b.length-a.length);
@@ -3928,7 +4002,7 @@ const TIPS={
  histBetween:'Pairs with one sequence from A and one from B.',
  techPair:'Which methods were used to read the two sequences in each pair.',
  indelPerPair:'Average (mean) number of indel events per pair, counting every event, including homopolymer indels that the distance may skip. If mixed-method pairs have more, the method may be adding false gaps.',
- confidence:'Eight separate checks on the evidence behind the tool\'s call: sequences per group, verified name-bearing type material, ITS coverage, read technology, sensitivity to settings, outliers, whether the call holds when sequences are left out or resampled, and, for a \'does not separate\' call, ITS resolution (always a serious concern, because ITS cannot show that two groups are one species). Each check that finds something says what it found, how serious it is, and a step that would help; the others are listed as finding no concern. There is no overall rating: a single level hid which weakness mattered and, in the December 2026 evaluation, did not track how often calls were right. An Ambiguous verdict is not a call, so it is not checked. The checks measure sampling and robustness, not whether ITS can tell species apart in this genus.',
+ confidence:'Nine separate checks on the evidence behind the tool\'s call: sequences per group, whether one group splits into clusters (a warning sign that it holds more than one species), verified name-bearing type material, ITS coverage, read technology, sensitivity to settings, outliers, whether the call holds when sequences are left out or resampled, and, for a \'does not separate\' call, ITS resolution (always a serious concern, because ITS cannot show that two groups are one species). Each check that finds something says what it found, how serious it is, and a step that would help; the others are listed as finding no concern. There is no overall rating: a single level hid which weakness mattered and, in the December 2026 evaluation, did not track how often calls were right. An Ambiguous verdict is not a call, so it is not checked. The checks measure sampling and robustness, not whether ITS can tell species apart in this genus.',
  v_conspecific:'In this sample, ITS does not tell these groups apart. That fits one species, but in some genera accepted species share identical ITS, so this is not evidence that the groups are the same species. Check morphology and a second gene before merging anything.',
  v_distinct:'The sampled groups show a barcode gap and meet the selected distance and fixed-difference thresholds.',
  v_ambiguous:'ITS alone does not settle it. More sequences, type material, or a second gene (TEF1, RPB2) would help.',
