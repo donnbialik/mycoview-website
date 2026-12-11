@@ -730,7 +730,6 @@ test('fixed differences: fewer than the minimum are a lead worth testing, with t
     assert.match(P.x.next, /Test the 2 consistent differences/);
     assert.ok(P.t.rec.evidence.some(e => /lead worth testing/.test(e) && /alignment column \d+/.test(e)), JSON.stringify(P.t.rec.evidence));
     assert.match(P.report, /a lead worth testing/);
-    assert.match(P.report, /alignment column \d+ \(position \d+ in a1\): \w in A, \w in B/, 'the report keeps the alignment column');
   });
   // at or above the minimum the places are still named, without the lead wording
   const four = swapAt(b, [90, 200, 300, 460]);

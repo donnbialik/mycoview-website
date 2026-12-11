@@ -1608,7 +1608,7 @@ function groupStats(an,A,B,metric){
 // the cutoff, whichever is smaller. Separately, a spread at or above the cutoff is reported. Weak when both parts have 2 or more
 // sequences and lie at least the cutoff apart; otherwise Moderate.
 function structureNotes(an,A,B,opt,thr){
-  const lab=k=>an.items[k].label,u=metricShort(opt);
+  const lab=k=>an.items[k].label.split(' · ')[0],u=metricShort(opt);
   let ab=Infinity;for(const p of an.pairs){const gi=an.items[p.i].group,gj=an.items[p.j].group;if(!((gi===A&&gj===B)||(gi===B&&gj===A))||!p.res.L)continue;const d=dist(p.res,opt.metric);if(Number.isFinite(d)&&d<ab)ab=d;}
   const ref=Number.isFinite(ab)?Math.min(ab,thr):thr,notes=[];
   for(const g of [A,B]){const gs=groupStructure(an.items,an.pairs,g,opt.metric),sp=gs.split,side=g===A?'A':'B';
@@ -1617,12 +1617,12 @@ function structureNotes(an,A,B,opt,thr){
       const [p1,p2]=sp.parts,both=p1.length>=2&&p2.length>=2,far=sp.apart>=thr;
       const vsAB=Number.isFinite(ab)&&sp.apart>=ab?` That is as far as or further than the closest A–B pair (${fmt(ab)}%).`:'';
       const text=p1.length===1
-        ?`In ${side} (${g}), ${lab(p1[0])} stands apart: it is ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) from the nearest other ${side} sequence, while the rest differ by at most ${fmt(sp.inner)}%.${vsAB} A sequence this far out may be a second species in the group, or a misidentified or poor read.`
-        :`${side} (${g}) falls into two clusters, ${p1.length} and ${p2.length} sequences (${names(p1)} | ${names(p2)}), ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) apart at their closest, more than any two sequences within either cluster (up to ${fmt(sp.inner)}%).${vsAB} A group that splits like this may hold more than one species.`;
+        ?`In ${g}, ${lab(p1[0])} stands apart: it is ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) from the nearest other sequence in the group, while the rest differ by at most ${fmt(sp.inner)}%.${vsAB} A sequence this far out may be a second species in the group, or a misidentified or poor read.`
+        :`${g} falls into two clusters, ${p1.length} and ${p2.length} sequences (${names(p1)} | ${names(p2)}), ${fmt(sp.apart)}% ${u} (${nDiff(sp.count)}) apart at their closest, more than any two sequences within either cluster (up to ${fmt(sp.inner)}%).${vsAB} A group that splits like this may hold more than one species.`;
       notes.push({g,side,kind:'split',level:both&&far?'Weak':'Moderate',parts:sp.parts,apart:sp.apart,text,
         next:`Check the identification, morphology and read quality of ${p1.length===1?lab(p1[0]):'the smaller cluster'}; try it as a separate group, and compare with a second gene (TEF1 or RPB2).`});}
     else if(Number.isFinite(gs.max)&&gs.max>=thr&&gs.maxPair){
-      notes.push({g,side,kind:'spread',level:'Moderate',max:gs.max,text:`Sequences within ${side} (${g}) differ by up to ${fmt(gs.max)}% ${u} (${gs.maxPair.map(lab).join(' and ')}), at or above the ${fmt(thr,2)}% cutoff used to tell groups apart. Spread this large inside one group is a warning sign that it holds more than one species.`,
+      notes.push({g,side,kind:'spread',level:'Moderate',max:gs.max,text:`Sequences within ${g} differ by up to ${fmt(gs.max)}% ${u} (${gs.maxPair.map(lab).join(' and ')}), at or above the ${fmt(thr,2)}% cutoff used to tell groups apart. Spread this large inside one group is a warning sign that it holds more than one species.`,
         next:'Look at how the group\'s sequences cluster (Pairs and Haplotypes tabs), check the identifications of the most different ones, and compare with a second gene (TEF1 or RPB2).'});}
   }
   return notes;
