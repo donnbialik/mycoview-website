@@ -12,7 +12,8 @@
 
   // Deliberately quiet: a thin strip in the page's own colours, not sticky, no label; Pin and Edit are small text links.
   var CSS = '.mvhb{background:rgba(26,18,10,.06);color:#1A120A;font:500 13px/1.2 "Work Sans",system-ui,sans-serif;position:relative;z-index:1100;border-bottom:1px solid rgba(26,18,10,.12)}'
-    + '.mvhb-in{display:flex;align-items:center;gap:6px;padding:3px max(16px,env(safe-area-inset-left)) 3px max(16px,env(safe-area-inset-right));min-height:26px}'
+    + '.mvhb{--mv-gutter:max(24px,env(safe-area-inset-left),env(safe-area-inset-right))}@media(max-width:480px){.mvhb{--mv-gutter:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}}'
+    + '.mvhb-in{display:flex;align-items:center;gap:6px;margin-inline:auto;width:min(var(--mv-page-width,1560px),calc(100% - 2 * var(--mv-gutter)));padding:7px 0;min-height:26px}'
     + '.mvhb-s{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}.mvhb-s::-webkit-scrollbar{display:none}'
     + '.mvhb a.mvhb-c{display:inline-block;white-space:nowrap;color:#1A120A;background:rgba(255,255,255,.55);border:1px solid rgba(26,18,10,.15);border-radius:999px;padding:2px 9px;text-decoration:none;font-weight:600}'
     + '.mvhb a.mvhb-c:hover,.mvhb a.mvhb-c:focus-visible{background:#fff}'
@@ -21,7 +22,7 @@
     + '.mvhb button.mvhb-a,.mvhb a.mvhb-l{font:inherit;white-space:nowrap;color:#1A120A;opacity:.75;background:none;border:0;padding:4px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}'
     + '.mvhb button.mvhb-a:hover,.mvhb a.mvhb-l:hover{opacity:1}'
     + '.mvhb .mvhb-ctl{display:flex;gap:10px;flex:0 0 auto}'
-    + '.mvhb-pop{position:absolute;right:max(16px,env(safe-area-inset-right));top:100%;margin-top:4px;background:#fff;color:#1A120A;border:1px solid #1A120A;border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);width:min(340px,calc(100vw - 32px));z-index:60}'
+    + '.mvhb-pop{position:absolute;right:max(var(--mv-gutter),calc((100% - var(--mv-page-width,1560px)) / 2));top:100%;margin-top:4px;background:#fff;color:#1A120A;border:1px solid #1A120A;border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);width:min(340px,calc(100vw - 32px));z-index:60}'
     + '.mvhb-pop label{display:block;font-size:13px;margin:8px 0 2px}.mvhb-pop input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #8A6438;border-radius:6px;font:inherit;font-size:16px}'
     + '.mvhb-pop .mvhb-opt{display:flex;gap:6px;align-items:flex-start;margin:4px 0;font-size:14px}'
     + '.mvhb-pop .mvhb-row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}'

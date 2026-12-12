@@ -170,8 +170,8 @@ export function renderLede(f) {
   const town = townOf(f);
   const from = town ? ` from ${esc(town)}` : '';
   return f.provisional
-    ? `Every discovery starts with a collection. These mushrooms${from} carry only a provisional name: their DNA isn't yet matched to a described species.`
-    : `Every discovery starts with a collection. This one comes${from || ' from the field'}.`;
+    ? `These mushrooms${from} have a provisional name. Their DNA barcode alone can’t settle which species they belong to.`
+    : `This collection comes${from || ' from the field'}.`;
 }
 
 export function renderJourney(f) {
