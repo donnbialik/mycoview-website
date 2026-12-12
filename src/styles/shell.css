@@ -30,9 +30,10 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 .ds-nav a[aria-current="page"] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
 .ds-menu { display: none; position: relative; }
-.ds-menu summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 4px; cursor: pointer; font-weight: 600; font-size: 16px; }
+.ds-menu summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 4px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer; font-weight: 600; font-size: 16px; }
 .ds-menu summary::-webkit-details-marker { display: none; }
 .ds-menu .ds-icon-close { display: none; }
+.ds-menu summary svg { pointer-events: none; } /* taps on the icon count as taps on the button */
 .ds-menu[open] .ds-icon-open { display: none; }
 .ds-menu[open] .ds-icon-close { display: block; }
 .ds-menu nav { position: absolute; right: 0; top: calc(100% + 10px); z-index: 50; width: min(300px, calc(100vw - 32px)); display: flex; flex-direction: column; background: var(--ds-paper-card); color: var(--ds-paper-ink); box-shadow: var(--ds-shadow-paper); padding: 8px 18px; }
