@@ -84,7 +84,7 @@ const hotbarSrc = `/shared/hotbar.js?v=${assetVersion('shared/hotbar.js')}`;
     <div class="ds-header-inner">
       <a class="ds-brand" href="/" aria-label="MycoView home">
         <img class="ds-wordmark" src="/mycoview-wordmark.jpg" width="720" height="240" alt="MycoView" />
-        <span class="ds-brand-sub">field station, NE Ohio</span>
+        <span class="ds-brand-sub">An independent mycology field station.</span>
       </a>
       <nav class="ds-nav" aria-label="Primary navigation">
         {nav.map(([label, url]) => <a href={url} aria-current={Astro.url.pathname.startsWith(url) ? 'page' : undefined}>{label}</a>)}

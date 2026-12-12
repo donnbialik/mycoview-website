@@ -20,7 +20,7 @@ const { data: sheet } = await loadFeaturedSheet();
     <div class="hp-hero-copy">
       <a class="hp-link" href="#return-actions">Returning? Pick your next action</a>
       <h1 id="hp-title">See fungi differently.</h1>
-      <p class="hp-sub">Learn to notice and document fungi, then follow the evidence as far as you like.</p>
+      <p class="hp-sub">Look closely. Document what you find. Follow the evidence.</p>
       <p class="hp-lede" id="hp-lede" set:html={renderLede(sheet)} />
       <div class="hp-actions">
         <a class="hp-btn" href="/learn/#play">Try a mushroom observation activity</a>
@@ -135,27 +135,33 @@ const { data: sheet } = await loadFeaturedSheet();
 </Base>
 
 <style is:global>
-.hp { background: var(--ds-ground); color: var(--ds-ink); padding-bottom: var(--ds-space-8); }
-.hp-wrap { width: min(1360px, calc(100% - 48px)); margin: 0 auto; padding: var(--ds-space-8) 0 0; }
+.hp { background-color: var(--ds-ground);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' opacity='.075' d='M0 0h160v160H0z'/%3E%3C/svg%3E"); color: var(--ds-ink); padding-bottom: var(--ds-space-8); }
+.hp-wrap { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: 0 auto; padding: var(--ds-space-8) 0 0; }
 .hp h2 { font-size: clamp(34px, 4vw, 46px); line-height: 1.05; font-weight: 800; font-stretch: 72%; margin: 0 0 var(--ds-space-4); }
 .hp h3 { font-size: 26px; line-height: 1.1; font-weight: 800; font-stretch: 75%; margin: 0 0 10px; }
 .hp p { font-size: 17px; line-height: 1.55; max-width: 62ch; }
 .hp a { color: inherit; text-underline-offset: 4px; }
 .hp-lede { font-size: 20px !important; line-height: 1.5 !important; }
 
-.hp-hero { width: min(1360px, calc(100% - 48px)); margin: 0 auto; padding: var(--ds-space-7) 0 var(--ds-space-6); display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: 40px 56px; }
+.hp-hero { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: 0 auto; padding: var(--ds-space-7) 0 var(--ds-space-6); display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: 40px 56px; }
 .hp-hero-copy { flex: 1 1 360px; min-width: 0; }
 .hp-hero-sheet { flex: 1.6 1 600px; min-width: 0; }
 .hp-hero h1 { margin: 0 0 24px; font-size: clamp(60px, 8vw, 108px); line-height: .9; font-weight: 900; font-stretch: 72%; text-wrap: balance; }
+.hp-hero-copy p { max-width: 47ch; }
+.hp-hero .hp-actions { display: grid; width: min(100%, 400px); gap: 12px; }
+.hp-actions :is(.hp-btn, .hp-link) { display: flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; padding: 12px 16px; min-height: 56px; font-size: 18px; line-height: 1.3; text-decoration: none; border: 2px solid var(--ds-action); }
+.hp-actions .hp-link { color: var(--ds-action); }
+.hp-actions .hp-link:hover { background: var(--ds-action); color: var(--ds-action-ink); }
 .hp-sub { color: var(--ds-ink-muted); }
 .hp-actions, .hp-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin: 28px 0 0; }
 .hp-btn { display: inline-flex; align-items: center; min-height: 56px; padding: 0 30px; background: var(--ds-action); color: var(--ds-action-ink) !important; text-decoration: none; font-weight: 600; font-size: 18px; }
 .hp-link { font-weight: 600; padding: 10px 0; display: inline-block; }
 .hp-aside { font-family: var(--ds-font-mono); color: var(--ds-ink-muted); margin-top: 22px; }
 
-.hp-inat { width: min(1360px, calc(100% - 48px)); margin: var(--ds-space-5) auto 0; background: var(--ds-paper-card); color: var(--ds-paper-ink); box-shadow: var(--ds-shadow-card); padding: 16px 22px; }
+.hp-inat { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: var(--ds-space-5) auto 0; background: var(--ds-paper-card); color: var(--ds-paper-ink); box-shadow: var(--ds-shadow-card); padding: 16px 22px; }
 .hp-inat p { margin: 0; max-width: none; font-size: 16px; }
-.hp-return { width: min(1360px, calc(100% - 48px)); margin: var(--ds-space-5) auto 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 24px; }
+.hp-return { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: var(--ds-space-5) auto 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 24px; }
 .hp-return h2 { font: 700 1rem/1.4 var(--ds-font-body); margin: 0; }
 
 

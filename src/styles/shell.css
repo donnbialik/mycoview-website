@@ -1,3 +1,4 @@
+:root { --mv-page-width: 1560px; }
 /* Site shell (header, tier switch, footer) in the new design system. Loaded after site.css. */
 
 /* Type: the three design-system families replace IBM Plex, Source Serif, Fraunces and DM Sans site-wide. */
@@ -20,14 +21,26 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 .ds-signin:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
 @media (max-width: 860px) { .ds-signin { padding: 0 10px; min-height: 36px; font-size: 14px; } }
 @media (max-width: 600px) { .ds-signin span { display: none; } .ds-signin { width: 40px; height: 40px; padding: 0; justify-content: center; } } /* icon only on phones; the label stays in aria-label */
-.ds-header-inner { width: min(1360px, calc(100% - 48px)); margin: 0 auto; min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.ds-header-inner { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: 0 auto; min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .ds-brand { display: flex; align-items: center; gap: 12px; padding: 8px 0; text-decoration: none; color: inherit; }
 /* Crop the source margins and blend the paper into the site background. */
-.ds-wordmark { display: block; width: 176px; height: auto; aspect-ratio: 640 / 144; object-fit: cover; object-position: 55% 52%; filter: grayscale(1) contrast(1.25); mix-blend-mode: multiply; }
-@media (max-width: 1140px) { .ds-brand-sub { display: none; } }
+.ds-wordmark { display: block; width: 278px; height: auto; aspect-ratio: 640 / 144; object-fit: cover; object-position: 55% 52%; filter: grayscale(1) contrast(1.25); mix-blend-mode: multiply; }
+@media (min-width: 1051px) and (max-width: 1500px) {
+  .ds-header .ds-brand { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .ds-header .ds-brand-sub { font-size: 12px; white-space: nowrap; }
+}
+@media (min-width: 861px) and (max-width: 1150px) {
+  .ds-header-inner { column-gap: 12px; }
+  .ds-header .ds-nav a { padding-inline: 7px; }
+  .ds-header .ds-nav { margin-inline: -7px; }
+  .ds-header .ds-search-input:focus { width: 150px; }
+  .ds-header .ds-wordmark { width: clamp(176px, calc(100vw - 728px), 262px); }
+}
+@media (max-width: 1050px) { .ds-brand-sub { display: none; } }
+@media (min-width: 481px) and (max-width: 600px) { .ds-header .ds-wordmark { width: min(260px, 46vw); } }
 @media (max-width: 480px) {
-  .ds-header .ds-header-inner { width: calc(100% - 24px); column-gap: 8px; }
-  .ds-header .ds-wordmark { width: min(44vw, 164px); }
+  .ds-header .ds-header-inner { width: calc(100% - 24px); column-gap: 5px; }
+  .ds-header .ds-wordmark { width: min(196px, calc(100vw - 230px)); }
 }
 .ds-brand-sub { font-family: var(--ds-font-mono); font-size: 15px; color: var(--ds-ink-muted); }
 .ds-nav { display: flex; flex-wrap: wrap; margin: 0 -12px; }
@@ -55,7 +68,7 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 
 /* Tier switch: Field / Lab, under the header on pages that belong to a tier. */
 .ds-tierbar { background: var(--ds-ground); color: var(--ds-ink); }
-.ds-tierbar-inner { width: min(1360px, calc(100% - 48px)); margin: 0 auto; padding: 20px 0 4px; display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.ds-tierbar-inner { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: 0 auto; padding: 20px 0 4px; display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
 .ds-tierswitch { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--ds-ink); }
 .ds-tierswitch a { padding: 10px 18px; font-weight: 600; font-size: 15px; text-decoration: none; color: inherit; }
 .ds-tierswitch a[aria-current="page"] { background: var(--ds-action); color: var(--ds-action-ink); }
@@ -63,15 +76,15 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 /* Footer */
 .ds-footer { background: var(--ds-paper-ink); color: #F1EFE8; font-size: 15px; }
 .ds-footer a { color: inherit; text-underline-offset: 4px; }
-.ds-footer-grid { width: min(1360px, calc(100% - 48px)); margin: 0 auto; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 36px; padding: 56px 0 36px; }
-.ds-footer .ds-wordmark { filter: grayscale(1) contrast(1.25) invert(1); mix-blend-mode: screen; }
+.ds-footer-grid { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: 0 auto; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 36px; padding: 56px 0 36px; }
+.ds-footer .ds-wordmark { width: min(100%, 320px); filter: grayscale(1) contrast(1.25) invert(1); mix-blend-mode: screen; }
 .ds-footer-brand p { margin: 14px 0 18px; line-height: 1.55; color: #D3D0C6; max-width: 34ch; }
 .ds-footer-col h2 { font-family: var(--ds-font-display); font-stretch: 75%; font-size: 18px; font-weight: 700; letter-spacing: 0; margin: 0 0 10px; }
 .ds-footer-col { display: flex; flex-direction: column; }
 .ds-footer-col a { padding: 8px 0; text-decoration: none; }
 .ds-footer-col a:hover { text-decoration: underline; }
 .ds-footer-col .ds-where { color: #B9B5A8; font-size: 13px; }
-.ds-footer-base { width: min(1360px, calc(100% - 48px)); margin: 0 auto; border-top: 1px solid #3A3A3A; padding: 18px 0 28px; display: flex; justify-content: space-between; gap: 16px; color: #B9B5A8; font-size: 14px; }
+.ds-footer-base { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: 0 auto; border-top: 1px solid #3A3A3A; padding: 18px 0 28px; display: flex; justify-content: space-between; gap: 16px; color: #B9B5A8; font-size: 14px; }
 @media (max-width: 860px) { .ds-footer-grid { grid-template-columns: 1fr 1fr; } .ds-footer-brand { grid-column: 1 / -1; } }
 @media (max-width: 480px) {
   .ds-footer-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
