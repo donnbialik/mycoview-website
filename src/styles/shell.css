@@ -22,7 +22,13 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 @media (max-width: 600px) { .ds-signin span { display: none; } .ds-signin { width: 40px; height: 40px; padding: 0; justify-content: center; } } /* icon only on phones; the label stays in aria-label */
 .ds-header-inner { width: min(1360px, calc(100% - 48px)); margin: 0 auto; min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .ds-brand { display: flex; align-items: center; gap: 12px; padding: 8px 0; text-decoration: none; color: inherit; }
-.ds-wordmark { border: 2px solid currentColor; padding: 3px 9px; font-family: var(--ds-font-display); font-stretch: 70%; font-weight: 800; font-size: 22px; letter-spacing: 0.04em; line-height: 1.2; }
+/* Crop the source margins and blend the paper into the site background. */
+.ds-wordmark { display: block; width: 176px; height: auto; aspect-ratio: 640 / 144; object-fit: cover; object-position: 55% 52%; filter: grayscale(1) contrast(1.25); mix-blend-mode: multiply; }
+@media (max-width: 1140px) { .ds-brand-sub { display: none; } }
+@media (max-width: 480px) {
+  .ds-header .ds-header-inner { width: calc(100% - 24px); column-gap: 8px; }
+  .ds-header .ds-wordmark { width: min(44vw, 164px); }
+}
 .ds-brand-sub { font-family: var(--ds-font-mono); font-size: 15px; color: var(--ds-ink-muted); }
 .ds-nav { display: flex; flex-wrap: wrap; margin: 0 -12px; }
 .ds-nav a { padding: 12px; font-size: 16px; font-weight: 500; text-decoration: none; color: inherit; }
@@ -58,7 +64,7 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 .ds-footer { background: var(--ds-paper-ink); color: #F1EFE8; font-size: 15px; }
 .ds-footer a { color: inherit; text-underline-offset: 4px; }
 .ds-footer-grid { width: min(1360px, calc(100% - 48px)); margin: 0 auto; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 36px; padding: 56px 0 36px; }
-.ds-footer .ds-wordmark { font-size: 20px; }
+.ds-footer .ds-wordmark { filter: grayscale(1) contrast(1.25) invert(1); mix-blend-mode: screen; }
 .ds-footer-brand p { margin: 14px 0 18px; line-height: 1.55; color: #D3D0C6; max-width: 34ch; }
 .ds-footer-col h2 { font-family: var(--ds-font-display); font-stretch: 75%; font-size: 18px; font-weight: 700; letter-spacing: 0; margin: 0 0 10px; }
 .ds-footer-col { display: flex; flex-direction: column; }
