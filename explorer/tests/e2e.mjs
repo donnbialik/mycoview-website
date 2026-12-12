@@ -31,7 +31,16 @@ async function req(method, p, { token, body, origin = BASE, contentType = 'appli
   return { status: r.status, body: b, text, headers: r.headers };
 }
 async function page(p, token) { return fetch(BASE + p, { headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} }); }
-suite(test, { req, keys, page });
+async function profile(method, p, { token, cookie, body, origin = BASE } = {}) {
+  const headers = {};
+  if (token) headers['Cf-Access-Jwt-Assertion'] = token;
+  if (cookie) headers.Cookie = `other=1; CF_Authorization=${cookie}`;
+  if (method !== 'GET') { if (origin) headers.Origin = origin; if (body !== undefined) headers['content-type'] = 'application/json'; }
+  const r = await fetch(`${BASE}/api/profile/${p}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text(); let b = null; try { b = JSON.parse(text); } catch {}
+  return { status: r.status, body: b, headers: r.headers };
+}
+suite(test, { req, keys, page, profile });
 test('static pages are served and carry no evidence; security headers are set on Explorer pages', async () => {
   for (const p of ['/explorer/', '/explorer/record/', '/explorer/cases/', '/explorer/case/', '/explorer/admin/', '/explorer/working-set/', '/explorer/placement/', '/explorer/sources/', '/investigate/explorer/']) {
     const r = await fetch(BASE + p); const t = await r.text();

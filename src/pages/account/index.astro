@@ -1,0 +1,98 @@
+---
+// "My profile": name, iNaturalist username and the shortcut bar, for signed-in people (owner, reviewers, members).
+// A data-free shell: everything comes from /api/profile (explorer/server/profile.js).
+import Base from '../../layouts/Base.astro';
+---
+<Base title="My profile" description="Your MycoView profile and shortcut bar." noindex>
+  <section class="section"><div class="container narrow mv-acct">
+    <h1>My profile</h1>
+    <div id="acct-out" hidden>
+      <p>Sign in to see your profile and your shortcut bar. Profiles are for invited collaborators and reviewers for now.</p>
+      <p><a class="button primary" href="/explorer/signin/?next=/account/">Sign in</a></p>
+      <p class="muted small">You'll get a one-time code by e-mail; there is no password.</p>
+    </div>
+    <div id="acct-in" hidden>
+      <p class="muted small">Signed in as <strong id="acct-who"></strong>. <a href="#" id="acct-signout">Sign out</a></p>
+
+      <h2>Your shortcut bar</h2>
+      <p class="muted">These buttons sit at the top of every MycoView page while you're signed in. Add one from any page with <strong>+ Pin</strong>: it can point to the page or to the section you're reading. Here you can rename, reorder or remove them.</p>
+      <ol id="acct-list" class="mv-acct-list"></ol>
+      <p id="acct-empty" class="muted" hidden>No shortcuts yet. Open a tool or page you use a lot and press <strong>+ Pin</strong> in the bar at the top.</p>
+      <p><button type="button" class="button primary" id="acct-save-sc">Save shortcuts</button> <span id="acct-msg-sc" aria-live="polite"></span></p>
+
+      <h2>About you</h2>
+      <label for="acct-name">Name shown to you</label><input type="text" id="acct-name" maxlength="60" />
+      <label for="acct-inat">iNaturalist username (optional)</label><input type="text" id="acct-inat" maxlength="41" placeholder="e.g. mycogeeky" />
+      <p class="muted small">Saved so tools can fill it in for you later. Nothing is sent to iNaturalist from here.</p>
+      <p><button type="button" class="button" id="acct-save-me">Save</button> <span id="acct-msg-me" aria-live="polite"></span></p>
+
+      <h2>Delete your profile</h2>
+      <p class="muted">Removes your name, iNaturalist username and shortcuts from MycoView. It doesn't change your access to the tools; a new, empty profile starts next time you sign in.</p>
+      <p><button type="button" class="button" id="acct-delete">Delete my profile</button> <span id="acct-msg-del" aria-live="polite"></span></p>
+    </div>
+  </div></section>
+</Base>
+<style>
+  .mv-acct label { display: block; margin: 14px 0 4px; font-weight: 600; }
+  .mv-acct input[type=text] { width: 100%; max-width: 28rem; padding: 8px 10px; border: 1px solid var(--ds-line-subtle, #8A6438); border-radius: 6px; font: inherit; }
+  .mv-acct-list { padding-left: 1.4rem; }
+  .mv-acct-list li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+  .mv-acct-list input { flex: 1 1 12rem; max-width: 18rem; padding: 6px 8px; border: 1px solid var(--ds-line-subtle, #8A6438); border-radius: 6px; font: inherit; }
+  .mv-acct-list code { font-size: 13px; opacity: .8; word-break: break-all; flex: 1 1 100%; }
+  .mv-acct-list button { padding: 4px 10px; }
+</style>
+<script is:inline>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var items = [];
+  function api(method, path, body) {
+    return fetch('/api/profile/' + path, { method: method, credentials: 'same-origin', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+  }
+  function say(id, text, bad) { $(id).textContent = text; $(id).style.color = bad ? '#A3221B' : '#1E6B3A'; }
+  function list() {
+    $('acct-empty').hidden = items.length > 0; $('acct-save-sc').hidden = false;
+    $('acct-list').innerHTML = items.map(function (x, i) {
+      return '<li><input type="text" maxlength="40" data-i="' + i + '" value="' + esc(x.label) + '" aria-label="Name of shortcut ' + (i + 1) + '">'
+        + '<button type="button" class="button" data-up="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up">↑</button>'
+        + '<button type="button" class="button" data-down="' + i + '"' + (i < items.length - 1 ? '' : ' disabled') + ' aria-label="Move down">↓</button>'
+        + '<button type="button" class="button" data-rm="' + i + '">Remove</button>'
+        + '<code><a href="' + esc(x.href) + '">' + esc(x.href) + '</a></code></li>';
+    }).join('');
+  }
+  function show(p) {
+    $('acct-in').hidden = false; $('acct-out').hidden = true;
+    $('acct-who').textContent = p.signed_in_as; $('acct-name').value = p.display_name; $('acct-inat').value = p.inat_login || '';
+    items = (p.shortcuts || []).slice(); list();
+  }
+  $('acct-list').addEventListener('input', function (e) { var i = e.target.getAttribute('data-i'); if (i !== null) items[+i].label = e.target.value; });
+  $('acct-list').addEventListener('click', function (e) {
+    var t = e.target, i;
+    if ((i = t.getAttribute('data-up')) !== null) { i = +i; items.splice(i - 1, 0, items.splice(i, 1)[0]); }
+    else if ((i = t.getAttribute('data-down')) !== null) { i = +i; items.splice(i + 1, 0, items.splice(i, 1)[0]); }
+    else if ((i = t.getAttribute('data-rm')) !== null) { items.splice(+i, 1); }
+    else return;
+    list(); say('acct-msg-sc', 'Not saved yet.', false);
+  });
+  $('acct-save-sc').addEventListener('click', function () {
+    api('PUT', 'shortcuts', { items: items }).then(function (j) { show(j.profile); say('acct-msg-sc', 'Saved. The bar updates on your next page.'); })
+      .catch(function (e) { say('acct-msg-sc', e.message, true); });
+  });
+  $('acct-save-me').addEventListener('click', function () {
+    api('PUT', '', { display_name: $('acct-name').value, inat_login: $('acct-inat').value }).then(function (j) { show(j.profile); say('acct-msg-me', 'Saved.'); })
+      .catch(function (e) { say('acct-msg-me', e.message, true); });
+  });
+  $('acct-delete').addEventListener('click', function () {
+    var b = $('acct-delete');
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Click again to delete'; setTimeout(function () { delete b.dataset.armed; b.textContent = 'Delete my profile'; }, 4000); return; }
+    api('DELETE', '').then(function () { say('acct-msg-del', 'Deleted.'); items = []; list(); $('acct-name').value = ''; $('acct-inat').value = ''; })
+      .catch(function (e) { say('acct-msg-del', e.message, true); });
+  });
+  $('acct-signout').addEventListener('click', function (e) {
+    e.preventDefault(); document.cookie = 'mv_si=; Path=/; Max-Age=0; Secure; SameSite=Lax'; location.href = '/cdn-cgi/access/logout';
+  });
+  api('GET', '').then(function (j) { if (j.signed_in) show(j.profile); else $('acct-out').hidden = false; })
+    .catch(function () { $('acct-out').hidden = false; });
+})();
+</script>

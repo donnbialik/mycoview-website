@@ -1,6 +1,7 @@
 // In-process run of the shared suite (node:sqlite stands in for D1). Run: npm run explorer:test
 import test from 'node:test';
 import { onRequest } from '../server/api.js';
+import { onRequest as profileApi } from '../server/profile.js';
 import { onRequest as comparatorGate } from '../../functions/explorer/comparator/_middleware.js';
 import { D1 } from './d1shim.mjs';
 import { makeKeys, AUD } from './keys.mjs';
@@ -23,4 +24,13 @@ async function page(path, token) {
   const headers = token ? { 'Cf-Access-Jwt-Assertion': token } : {};
   return comparatorGate({ request: new Request(ORIGIN + path, { headers }), env, next: async () => new Response('<!doctype html>comparator', { headers: { 'content-type': 'text/html' } }) });
 }
-suite(test, { req, keys, page, db: sql => db.prepare(sql).run() });
+async function profile(method, p, { token, cookie, body, origin = ORIGIN } = {}) {
+  const headers = {};
+  if (token) headers['Cf-Access-Jwt-Assertion'] = token;
+  if (cookie) headers.Cookie = `other=1; CF_Authorization=${cookie}`;
+  if (method !== 'GET') { if (origin) headers.Origin = origin; if (body !== undefined) headers['content-type'] = 'application/json'; }
+  const r = await profileApi({ request: new Request(`${ORIGIN}/api/profile/${p}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env });
+  const text = await r.text(); let b = null; try { b = JSON.parse(text); } catch {}
+  return { status: r.status, body: b, headers: r.headers };
+}
+suite(test, { req, keys, page, profile, db: sql => db.prepare(sql).run() });

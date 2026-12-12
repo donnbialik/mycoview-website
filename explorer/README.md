@@ -127,6 +127,27 @@ public page saying what the tool is and how to get access; its methods page stay
 * The page's code is in this public repository, so the restriction controls use of the hosted tool, not who can
   read the code.
 
+## Profiles and the shortcut bar
+
+Signed-in people (owner, active reviewers and observers, active members) have a **profile**: a name, an optional
+iNaturalist username and up to 12 **shortcuts**, shown as a sticky bar under the site header and under the tool bar
+of every standalone tool (`public/shared/hotbar.js`). "+ Pin" adds the page, or the headed section being read
+(`#id`). `/account/` edits, reorders and removes shortcuts and deletes the profile. API: `/api/profile`
+(`explorer/server/profile.js`); migration `0010_profiles`.
+
+* **Signing in from anywhere.** `/explorer/signin/?next=<path>` sits inside the Access application, so reaching it
+  signs the person in; it sends them back. On public pages the server verifies Access's `CF_Authorization` cookie,
+  which Access issues for the whole host (this needs the application's *Cookie Path Attribute* setting **off**,
+  the default).
+* **No cost for visitors.** The bar asks `/api/profile` only when the `mv_si=1` hint cookie is present (set while
+  someone is signed in, cleared otherwise) or on `/explorer/` and `/account/`. Anonymous visitors make no request.
+* **Moving to another sign-in later (NEO Myco).** Profiles are found through `profile_identities`
+  (provider + subject), never by e-mail directly. A new sign-in method (iNaturalist, e-mail codes, a paid identity
+  service) is added in one place, `signedIn()` in `members.js`, and links its identities to existing profiles (same
+  e-mail, or a one-time "link your account" step). Profiles, shortcuts, members and reviews are D1 rows and are
+  unaffected by changing Cloudflare plans.
+* Shortcuts may only point to paths on this site (not `/api/`); names are 1–40 characters.
+
 ## Tests
 
 ```bash

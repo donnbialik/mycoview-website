@@ -390,4 +390,27 @@ export const MIGRATIONS = [
       `CREATE TRIGGER members_no_delete BEFORE DELETE ON members BEGIN SELECT RAISE(ABORT, 'members are never deleted; deactivate instead'); END`,
     ],
   },
+  {
+    // Profiles and personal shortcut bars (profile.js). A PROFILE has its own id and is not tied to one sign-in
+    // method: profile_identities links sign-ins to it (today provider 'email' from Cloudflare Access; later others,
+    // e.g. 'inat'), so changing how people sign in adds identity rows and keeps every profile and shortcut.
+    // People may delete their own profile, so these tables are ordinary (not append-only).
+    id: '0010_profiles',
+    statements: [
+      `CREATE TABLE profiles (
+         id INTEGER PRIMARY KEY,
+         display_name TEXT NOT NULL,
+         inat_login TEXT,
+         shortcuts_json TEXT NOT NULL DEFAULT '[]',
+         created_at TEXT NOT NULL,
+         updated_at TEXT NOT NULL)`,
+      `CREATE TABLE profile_identities (
+         provider TEXT NOT NULL,
+         subject TEXT NOT NULL COLLATE NOCASE,
+         profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+         created_at TEXT NOT NULL,
+         PRIMARY KEY (provider, subject))`,
+      `CREATE INDEX profile_identities_profile ON profile_identities(profile_id)`,
+    ],
+  },
 ];

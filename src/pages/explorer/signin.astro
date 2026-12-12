@@ -1,0 +1,20 @@
+---
+// Sign-in door for the whole site. /explorer/ is inside the Cloudflare Access application, so reaching this page
+// means Access has signed the person in; the page then sends them back to where they came from (?next=, a path on
+// this site only). The sign-in also covers public pages, where the shortcut bar and /account/ can now see it.
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Signing in" description="MycoView sign-in." noindex>
+  <section class="section"><div class="container narrow">
+    <h1>Signed in</h1>
+    <p>Taking you back… If nothing happens, go to <a href="/account/">your profile</a>.</p>
+  </div></section>
+</Base>
+<script is:inline>
+(function () {
+  var n = new URLSearchParams(location.search).get('next') || '/account/';
+  if (!/^\/(?!\/)/.test(n) || /[\\\u0000-\u001f]/.test(n)) n = '/account/';
+  document.cookie = 'mv_si=1; Path=/; Max-Age=2592000; Secure; SameSite=Lax';
+  location.replace(n);
+})();
+</script>

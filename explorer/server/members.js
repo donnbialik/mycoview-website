@@ -16,28 +16,45 @@ const lower = s => String(s || '').trim().toLowerCase();
 const now = () => new Date().toISOString();
 export const MEMBER_KINDS = ['collaborator', 'neo-myco'];
 
-async function hasTable(env, name) {
+export async function hasTable(env, name) {
   try { return !!(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").bind(name).first()); }
   catch { return false; }
+}
+
+// Who is signed in. Today the only sign-in is Cloudflare Access: inside the Access application its token arrives as
+// the Cf-Access-Jwt-Assertion header; on public pages (outside the application) the browser still sends Access's
+// CF_Authorization cookie, which is issued for the whole host, and it is verified the same way. A future sign-in
+// method (for NEO Myco) is added HERE and returns the same shape, so profiles, members and dashboards do not change.
+// Returns { provider: 'email', subject: <lower-case e-mail> }, null when nobody is signed in; throws on a bad token.
+export async function signedIn(request, env) {
+  let t = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (!t) { const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(request.headers.get('Cookie') || ''); if (m) t = m[1]; }
+  if (!t) return null;
+  return { provider: 'email', subject: await verifyAccessJwt(t, env) };
+}
+
+// What a signed-in e-mail may use: { ok, via } (owner, an active reviewer or observer, or an active member).
+export async function accessFor(env, email) {
+  if (env.OWNER_EMAIL && email === lower(env.OWNER_EMAIL)) return { ok: true, via: 'owner' };
+  if (await hasTable(env, 'reviewers')) {
+    const r = await env.DB.prepare('SELECT role, active FROM reviewers WHERE email = ?').bind(email).first();
+    if (r && r.active && r.role !== 'owner') return { ok: true, via: r.role };
+  }
+  if (await hasTable(env, 'members')) {
+    const m = await env.DB.prepare('SELECT kind, active FROM members WHERE email = ?').bind(email).first();
+    if (m && m.active) return { ok: true, via: `member (${m.kind})` };
+  }
+  return { ok: false };
 }
 
 // Returns { ok: true, email, via } or { ok: false, status, reason, email? }.
 export async function comparatorAccess(request, env) {
   if (!env.DB) return { ok: false, status: 503, reason: 'not-configured' };
-  const t = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (!t) return { ok: false, status: 401, reason: 'no-sign-in' };
-  let email;
-  try { email = await verifyAccessJwt(t, env); } catch { return { ok: false, status: 401, reason: 'bad-sign-in' }; }
-  if (env.OWNER_EMAIL && email === lower(env.OWNER_EMAIL)) return { ok: true, email, via: 'owner' };
-  if (await hasTable(env, 'reviewers')) {
-    const r = await env.DB.prepare('SELECT role, active FROM reviewers WHERE email = ?').bind(email).first();
-    if (r && r.active && r.role !== 'owner') return { ok: true, email, via: r.role };
-  }
-  if (await hasTable(env, 'members')) {
-    const m = await env.DB.prepare('SELECT kind, active FROM members WHERE email = ?').bind(email).first();
-    if (m && m.active) return { ok: true, email, via: `member (${m.kind})` };
-  }
-  return { ok: false, status: 403, reason: 'not-allowed', email };
+  if (!request.headers.get('Cf-Access-Jwt-Assertion')) return { ok: false, status: 401, reason: 'no-sign-in' };
+  let who;
+  try { who = await signedIn(request, env); } catch { return { ok: false, status: 401, reason: 'bad-sign-in' }; }
+  const a = await accessFor(env, who.subject);
+  return a.ok ? { ok: true, email: who.subject, via: a.via } : { ok: false, status: 403, reason: 'not-allowed', email: who.subject };
 }
 
 // Owner-only member management. `me` is the owner's reviewer row; H carries json/err/audit helpers from api.js.
