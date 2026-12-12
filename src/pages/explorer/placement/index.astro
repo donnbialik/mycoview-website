@@ -1,10 +1,10 @@
 ---
 import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
 ---
-<ExplorerLayout title="Placement" active="placement">
-  <p class="ds-label">Placement tool · provisional species on curated reference trees</p>
-  <h1>Placement</h1>
-  <p class="lead">Paste one or more ITS sequences of provisional species. Leave the genus empty and the tool works out where each sequence belongs (family and genus, from NCBI's curated fungal ITS set) and uses the reference tree that fits; or choose a genus to use its tree. The analysis computer places them on the reference tree and checks them with identity, mPTP and ASAP, then says for each one whether it <strong>matches a known species</strong>, is <strong>the same as another provisional</strong>, looks <strong>possibly new</strong>, or <strong>cannot be told yet</strong>. Every verdict shows the evidence behind it and where each reference name comes from.</p>
+<ExplorerLayout title="Placement Check" active="placement">
+  <p class="ds-label">Placement Check · ITS sequences on curated reference trees · <a href="/investigate/placement-check/">about this tool</a></p>
+  <h1>Placement Check <span class="muted" style="font-weight:400">· known or new?</span></h1>
+  <p class="lead">Paste one or more ITS sequences. Leave the genus empty and the tool works out where each sequence belongs (family and genus, from NCBI's curated fungal ITS set) and uses the reference tree that fits; or choose a genus to use its tree. The analysis computer places them on the reference tree and checks them with identity, mPTP and ASAP, then says for each one whether it <strong>matches a known species</strong>, is <strong>the same as another provisional</strong>, looks <strong>possibly new</strong>, or <strong>cannot be told yet</strong>. Every verdict shows the evidence behind it and where each reference name comes from.</p>
   <div class="xp-msg info small" id="engine-note"><strong>Early version.</strong> Jobs are kept here until the analysis computer collects them. It checks for new work about once a minute while it is switched on; a job can wait longer if it is off. Results never change once written: to try different options, submit the job again.</div>
 
   <div class="xp-panel" id="new-job">

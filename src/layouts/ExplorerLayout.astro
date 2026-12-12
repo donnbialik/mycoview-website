@@ -3,7 +3,7 @@
 import Base from './Base.astro';
 import '../styles/explorer.css';
 const { title, active } = Astro.props;
-const links = [['trees', 'Tree review', '/explorer/tree/'], ['placement', 'Placement', '/explorer/placement/'], ['sources', 'Paper files', '/explorer/sources/'], ['worksets', 'Working sets', '/explorer/working-set/'], ['decisions', 'Genus decisions', '/explorer/decisions/'], ['records', 'Release records', '/explorer/'], ['cases', 'Release review cases', '/explorer/cases/'], ['guide', 'How to review', '/investigate/explorer/reviewing/'], ['methods', 'Methods and limits', '/investigate/explorer/']];
+const links = [['trees', 'Tree review', '/explorer/tree/'], ['placement', 'Placement Check', '/explorer/placement/'], ['sources', 'Paper files', '/explorer/sources/'], ['worksets', 'Working sets', '/explorer/working-set/'], ['decisions', 'Genus decisions', '/explorer/decisions/'], ['records', 'Release records', '/explorer/'], ['cases', 'Release review cases', '/explorer/cases/'], ['guide', 'How to review', '/investigate/explorer/reviewing/'], ['methods', 'Methods and limits', '/investigate/explorer/']];
 ---
 <Base title={`${title} · Explorer`} description="Barcode Reliability Explorer: restricted reviewer preview." tier="lab">
   <div class="container xp">
