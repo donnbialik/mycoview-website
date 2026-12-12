@@ -7,6 +7,7 @@ import '../styles/field.css';
 import '../styles/lab.css';
 import { getImage } from 'astro:assets';
 import { pageJsonLd, pageDatesFor, type PageKind } from '../lib/seo';
+import { searchSectionFor } from '../lib/search';
 import shareImageSource from '../assets/featured-orange-mushrooms.png';
 
 /** tier: which design tier the page belongs to. 'field' and 'lab' pages show the Field / Lab switch. */
@@ -35,6 +36,9 @@ const shareImage = await getImage({ src: shareImageSource, width: 1200, height: 
 const shareImageUrl = new URL(shareImage.src, Astro.site);
 const isPrivate = noindex || Astro.url.pathname.startsWith('/admin/') || Astro.url.pathname.startsWith('/explorer/') || Astro.url.pathname.startsWith('/404');
 const pageDates = isPrivate ? {} : pageDatesFor(Astro.url.pathname);
+// Site search (Pagefind, indexed after `astro build` by scripts/build-search.mjs). Private pages are never indexed.
+// section: the label and filter shown on each search result.
+const searchSection = searchSectionFor(Astro.url.pathname);
 const jsonLd = isPrivate ? '' : pageJsonLd({ path: Astro.url.pathname, title, description, kind: kind ?? (Astro.url.pathname === '/' ? 'home' : 'page'), image: shareImageUrl.href });
 import NewsletterForm from '../components/NewsletterForm.astro';
 import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoviewYouTube, podcastUrl, shopUrl } from '../data/site';
@@ -63,6 +67,8 @@ import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoview
   {jsonLd && <script type="application/ld+json" is:inline set:html={jsonLd} />}
   {kind === 'article' && pageDates.published && <meta property="article:published_time" content={pageDates.published} />}
   {kind === 'article' && pageDates.modified && <meta property="article:modified_time" content={pageDates.modified} />}
+  {!isPrivate && <meta data-pagefind-meta="title[content]" content={title} />}
+  {!isPrivate && <meta data-pagefind-filter="section[content]" data-pagefind-meta="section[content]" content={searchSection} />}
   <link rel="stylesheet" href="/fonts/mycoview.css" />
   <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/work-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -80,6 +86,13 @@ import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoview
       <nav class="ds-nav" aria-label="Primary navigation">
         {nav.map(([label, url]) => <a href={url} aria-current={Astro.url.pathname.startsWith(url) ? 'page' : undefined}>{label}</a>)}
       </nav>
+      <form class="ds-search" action="/search/" method="get" role="search" data-site-search>
+        <label class="ds-search-label" for="ds-search-q">Search MycoView</label>
+        <input id="ds-search-q" class="ds-search-input" type="search" name="q" placeholder="Search" autocomplete="off" enterkeyhint="search" aria-keyshortcuts="/" />
+        <button class="ds-search-button" type="submit" aria-label="Search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        </button>
+      </form>
       <details class="ds-menu">
         <summary aria-label="Menu">Menu
           <svg class="ds-icon-open" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -107,7 +120,7 @@ import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoview
       </div>
     </div>
   )}
-  <main id="main"><slot /></main>
+  <main id="main" {...(isPrivate ? {} : { 'data-pagefind-body': '' })}><slot /></main>
   <footer class="ds-footer">
     <div class="ds-footer-grid">
       <div class="ds-footer-brand">
@@ -172,6 +185,18 @@ import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoview
     show();
   })();
   </script>}
+<script is:inline>
+  // Press "/" anywhere (outside a text field) to jump to the site search box.
+  (function () {
+    var input = document.getElementById('ds-search-q'); if (!input) return;
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (getComputedStyle(input).display === 'none') return;
+      e.preventDefault(); input.focus();
+    });
+  })();
+  </script>
 <Fragment set:html={'<!--/email_off-->'} />
 </body>
 </html>

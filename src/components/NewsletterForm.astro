@@ -11,7 +11,7 @@ const { id, tone = 'light' } = Astro.props;
 const action = `https://buttondown.com/api/emails/embed-subscribe/${buttondownUsername}`;
 ---
 {buttondownUsername && (
-  <form class:list={['mv-news', `mv-news-${tone}`]} method="post" action={action} aria-label="MycoView newsletter sign-up">
+  <form data-pagefind-ignore class:list={['mv-news', `mv-news-${tone}`]} method="post" action={action} aria-label="MycoView newsletter sign-up">
     <label for={`${id}-email`}>Get new tools, stories and episodes by email</label>
     <div class="mv-news-row">
       <input id={`${id}-email`} type="email" name="email" autocomplete="email" placeholder="you@example.com" required />

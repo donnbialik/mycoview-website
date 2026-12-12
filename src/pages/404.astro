@@ -7,10 +7,59 @@ import Base from '../layouts/Base.astro';
 
     <h1>This trail goes cold.</h1>
     <p class="lead">The page you were looking for isn't here. It may have moved, or the link may be mistyped.</p>
+    <form class="mv-404-search" action="/search/" method="get" role="search">
+      <label for="mv-404-q">Search MycoView instead</label>
+      <div class="mv-404-row">
+        <input id="mv-404-q" type="search" name="q" autocomplete="off" enterkeyhint="search" />
+        <button type="submit">Search</button>
+      </div>
+    </form>
+    <div class="mv-404-guesses" data-404-guesses hidden>
+      <p>Were you looking for one of these?</p>
+      <ul></ul>
+    </div>
     <div class="station-actions">
       <a class="station-button" href="/">Back to MycoView</a>
       <a class="station-text-link" href="/investigate/">Explore the research</a>
     </div>
     </div>
   </section>
+
+<style is:global>
+  .mv-404-search { margin: 24px 0 8px; max-width: 620px; }
+  .mv-404-search label { display: block; font-weight: 600; margin-bottom: 8px; }
+  .mv-404-row { display: flex; gap: 10px; }
+  .mv-404-row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; font: 400 17px var(--ds-font-body); color: var(--ds-paper-ink); background: var(--ds-paper-card); border: 2px solid var(--ds-line-strong); border-radius: 8px; }
+  .mv-404-row input:focus, .mv-404-row button:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+  .mv-404-row button { min-height: 48px; padding: 0 20px; font: 600 16px var(--ds-font-body); background: var(--ds-action); color: var(--ds-action-ink); border: 0; border-radius: 8px; cursor: pointer; }
+  .mv-404-guesses { margin: 16px 0 8px; }
+  .mv-404-guesses p { margin: 0 0 6px; font-weight: 600; }
+  .mv-404-guesses ul { margin: 0; padding-left: 20px; }
+  .mv-404-guesses li { margin: 4px 0; }
+</style>
+<script is:inline type="module">
+  // Turn the missing address into search words (e.g. /investigate/rain-pocket → "rain pocket") and offer the closest pages.
+  const input = document.getElementById('mv-404-q');
+  const skip = new Set(['investigate', 'index', 'html', 'htm', 'www', 'mycoview', 'com', 'page']);
+  const words = decodeURIComponent(location.pathname).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !skip.has(w));
+  const q = [...new Set(words)].join(' ');
+  if (q) {
+    input.value = q;
+    try {
+      const pagefind = await import('/pagefind/pagefind.js');
+      let found = (await pagefind.search(q)).results;
+      // No page has every word: try them one at a time and keep the best hits.
+      if (!found.length && words.length > 1) found = (await Promise.all(words.map((w) => pagefind.search(w)))).flatMap((r) => r.results).sort((a, b) => b.score - a.score);
+      const seen = new Set(), top = [];
+      for (const r of found) { if (!seen.has(r.id)) { seen.add(r.id); top.push(r); } if (top.length === 4) break; }
+      const data = await Promise.all(top.map((r) => r.data()));
+      if (data.length) {
+        const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const box = document.querySelector('[data-404-guesses]');
+        box.querySelector('ul').innerHTML = data.map((d) => `<li><a href="${esc(d.url)}">${esc(d.meta?.title || d.url)}</a></li>`).join('');
+        box.hidden = false;
+      }
+    } catch (e) { /* no index (development server): the search box still works */ }
+  }
+</script>
 </Base>

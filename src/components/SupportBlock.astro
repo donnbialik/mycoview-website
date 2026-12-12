@@ -10,9 +10,9 @@ interface Props { compact?: boolean; id?: string }
 const { compact = false, id = 'support' } = Astro.props;
 ---
 {compact ? (
-  <p class="mv-support-line">MycoView’s tools are free to use. {donateUrl && <a href={donateUrl}>Support them with a donation</a>}{donateUrl && shopUrl && ' · '}{shopUrl && <a href={shopUrl}>Visit the MycoGeeky shop</a>}</p>
+  <p class="mv-support-line" data-pagefind-ignore>MycoView’s tools are free to use. {donateUrl && <a href={donateUrl}>Support them with a donation</a>}{donateUrl && shopUrl && ' · '}{shopUrl && <a href={shopUrl}>Visit the MycoGeeky shop</a>}</p>
 ) : (
-  <section class="mv-support station-content" id={id} aria-labelledby={`${id}-title`}>
+  <section data-pagefind-ignore class="mv-support station-content" id={id} aria-labelledby={`${id}-title`}>
     <div class="mv-support-head">
 
       <h2 id={`${id}-title`}>Keep MycoView growing.</h2>

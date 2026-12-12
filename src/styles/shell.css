@@ -88,3 +88,19 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 .ds-label { margin: 0 0 6px; font: 500 14px/1.4 var(--ds-font-body); letter-spacing: 0; text-transform: none; color: var(--ds-ink-muted); }
 .ds-label a { color: inherit; }
 .ds-label .mv-tool-step { margin-right: 8px; font-family: var(--ds-font-mono); letter-spacing: 0; }
+
+/* Site search box in the header. Wide screens: a field; narrow screens: an icon that opens /search/. */
+.ds-header-inner > .ds-brand { margin-right: auto; }
+.ds-search { display: flex; align-items: center; position: relative; }
+.ds-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ds-search-input { width: 168px; min-height: 40px; padding: 0 40px 0 14px; font: 400 15px var(--ds-font-body); color: var(--ds-ink); background: var(--ds-panel); border: 1.5px solid var(--ds-line-strong); border-radius: var(--ds-radius-pill); transition: width .15s ease; }
+.ds-search-input::placeholder { color: var(--ds-ink-muted); opacity: 1; }
+.ds-search-input:focus { width: 240px; outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+.ds-search-input::-webkit-search-cancel-button { display: none; }
+.ds-search-button { position: absolute; right: 4px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; background: none; border: 0; border-radius: 50%; color: var(--ds-ink); cursor: pointer; }
+.ds-search-button:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 1px; }
+@media (max-width: 1100px) { .ds-search-input { width: 120px; } .ds-search-input:focus { width: 180px; } }
+@media (max-width: 860px) {
+  .ds-search-input { display: none; }
+  .ds-search-button { position: static; width: 44px; height: 44px; }
+}

@@ -1,0 +1,178 @@
+---
+import Base from '../../layouts/Base.astro';
+// Site search. The index is built after `astro build` by scripts/build-search.mjs (Pagefind) and lives in /pagefind/.
+// Everything runs in the visitor's browser: queries are never sent to a server.
+// noindex: search-result pages stay out of search engines, the sitemap and the site's own index.
+const starters: [string, string, string][] = [
+  ['Research Workbench', '/investigate/#workbench', 'Every MycoView tool, in the order you would use them'],
+  ['Field Research Toolkit', '/investigate/field/', 'Photos, tracking, drying: collecting fungi for science'],
+  ['Provisional taxonomist guide', '/investigate/provisional-taxonomist/guide/', 'Your sequence came back as a code: what next?'],
+  ['Rain Pockets', '/investigate/rain-pockets/', 'Where the rain actually fell, and your saved spots'],
+  ['NEO Myco', '/neo-myco/', 'The northeast Ohio club, launching in 2027'],
+];
+---
+<Base title="Search" description="Search every MycoView page, guide and research tool." noindex>
+<div class="station-page mv-searchpage">
+  <section class="station-hero station-hero-solo"><div class="station-hero-copy">
+    <h1>Search MycoView</h1>
+    <form class="mv-search-form" action="/search/" method="get" role="search" data-search-form>
+      <label for="mv-search-input">Search pages, guides and tools</label>
+      <div class="mv-search-row">
+        <input id="mv-search-input" type="search" name="q" autocomplete="off" enterkeyhint="search" placeholder="Try “drying”, “provisional” or “rain”" />
+        <button type="submit">Search</button>
+      </div>
+    </form>
+  </div></section>
+
+  <section class="mv-search-body" aria-label="Search results">
+    <div class="mv-search-filters" data-search-filters hidden></div>
+    <p class="mv-search-status" role="status" aria-live="polite" data-search-status></p>
+    <ol class="mv-search-results" data-search-results></ol>
+    <button class="mv-search-more" type="button" data-search-more hidden>Show more results</button>
+
+    <div class="mv-search-starters" data-search-starters>
+      <h2>Not sure where to start?</h2>
+      <ul>
+        {starters.map(([name, href, blurb]) => <li><a href={href}>{name}</a><span>{blurb}</span></li>)}
+      </ul>
+    </div>
+    <noscript><p class="mv-search-status">Search needs JavaScript. You can browse from the <a href="/investigate/#workbench">Research Workbench</a> or the menu at the top of the page.</p></noscript>
+  </section>
+</div>
+
+<style is:global>
+  .mv-searchpage .station-hero-copy { padding-bottom: 28px; }
+  .mv-search-form label { display: block; font-weight: 600; margin: 0 0 8px; }
+  .mv-search-row { display: flex; gap: 10px; max-width: 720px; }
+  .mv-search-row input { flex: 1; min-width: 0; min-height: 52px; padding: 0 18px; font: 400 18px var(--ds-font-body); color: var(--ds-paper-ink); background: var(--ds-paper-card); border: 2px solid var(--ds-line-strong); border-radius: 8px; }
+  .mv-search-row input:focus { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+  .mv-search-row button, .mv-search-more { min-height: 52px; padding: 0 22px; font: 600 16px var(--ds-font-body); background: var(--ds-action); color: var(--ds-action-ink); border: 0; border-radius: 8px; cursor: pointer; }
+  .mv-search-row button:focus-visible, .mv-search-more:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+  .mv-search-body { width: min(900px, calc(100% - 48px)); margin: 0 auto; padding: 24px 0 72px; color: var(--ds-ink); }
+  .mv-search-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .mv-search-filters button { min-height: 40px; padding: 0 14px; font: 500 15px var(--ds-font-body); color: var(--ds-ink); background: transparent; border: 1.5px solid var(--ds-line-strong); border-radius: var(--ds-radius-pill); cursor: pointer; }
+  .mv-search-filters button[aria-pressed="true"] { background: var(--ds-action); color: var(--ds-action-ink); border-color: var(--ds-action); }
+  .mv-search-filters button:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+  .mv-search-status { margin: 0 0 12px; font-weight: 500; }
+  .mv-search-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .mv-search-results li { min-width: 0; overflow-wrap: anywhere; background: var(--ds-paper-card); color: var(--ds-paper-ink); padding: 18px 22px; box-shadow: var(--ds-shadow-paper); }
+  .mv-search-results .mv-hit-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 4px; font: 400 13px var(--ds-font-mono); color: var(--ds-paper-ink-muted); }
+  .mv-search-results h3 { margin: 0 0 6px; font-size: 1.3rem; letter-spacing: -.01em; line-height: 1.25; }
+  .mv-search-results h3 a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .mv-search-results p { margin: 0; line-height: 1.55; }
+  .mv-search-results mark { background: var(--ds-row-highlight); color: inherit; padding: 0 1px; font-weight: 600; }
+  .mv-search-results .mv-hit-subs { list-style: none; margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--ds-rule-ledger); display: grid; gap: 6px; }
+  .mv-search-results .mv-hit-subs li { padding: 0; box-shadow: none; background: none; }
+  .mv-search-results .mv-hit-subs a { font-weight: 600; }
+  .mv-search-results .mv-hit-subs p { font-size: .94rem; color: var(--ds-paper-ink-muted); }
+  .mv-search-more { margin-top: 20px; }
+  .mv-search-starters { margin-top: 8px; }
+  .mv-search-starters h2 { font-size: 1.6rem; margin: 0 0 12px; }
+  .mv-search-starters ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .mv-search-starters li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+  .mv-search-starters a { font-weight: 600; }
+  .mv-search-results .mv-hit-meta span { min-width: 0; }
+  @media (max-width: 520px) {
+    .mv-search-row { flex-direction: column; }
+    .mv-search-body { width: calc(100% - 32px); }
+    .mv-search-results li { padding: 16px; }
+    .mv-search-filters { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; padding: 2px 16px 6px 2px; scrollbar-width: thin; }
+    .mv-search-filters button { flex: none; }
+  }
+</style>
+
+<script is:inline type="module">
+  const form = document.querySelector('[data-search-form]');
+  const input = document.getElementById('mv-search-input');
+  const statusEl = document.querySelector('[data-search-status]');
+  const list = document.querySelector('[data-search-results]');
+  const more = document.querySelector('[data-search-more]');
+  const filtersEl = document.querySelector('[data-search-filters]');
+  const starters = document.querySelector('[data-search-starters]');
+  const PAGE = 10;
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // Pagefind excerpts are escaped page text with <mark> added; keep only those tags.
+  const excerpt = (s) => esc(s).replace(/&lt;(\/?)mark&gt;/g, '<$1mark>');
+
+  let pagefind = null, results = [], shown = 0, section = '', token = 0, timer = 0;
+  const params = new URLSearchParams(location.search);
+  input.value = params.get('q') || '';
+  section = params.get('section') || '';
+
+  try {
+    pagefind = await import('/pagefind/pagefind.js');
+    await pagefind.options({ excerptLength: 28 });
+    pagefind.init();
+    await pagefind.filters(); // loads the filter index, so search results include per-section counts
+  } catch (e) {
+    statusEl.textContent = 'Search isn’t available right now. The index is built with the site (npm run build), so it is missing on the development server.';
+  }
+
+  function setUrl(q) {
+    const u = new URL(location.href);
+    if (q) u.searchParams.set('q', q); else u.searchParams.delete('q');
+    if (section) u.searchParams.set('section', section); else u.searchParams.delete('section');
+    history.replaceState(null, '', u);
+  }
+
+  function renderFilters(counts) {
+    const entries = Object.entries(counts || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    if (entries.length < 2 && !section) { filtersEl.hidden = true; filtersEl.innerHTML = ''; return; }
+    const total = entries.reduce((n, [, c]) => n + c, 0);
+    const btn = (value, label, n) => `<button type="button" data-section="${esc(value)}" aria-pressed="${section === value}">${esc(label)} (${n})</button>`;
+    filtersEl.innerHTML = btn('', 'All', total) + entries.map(([k, n]) => btn(k, k, n)).join('');
+    filtersEl.hidden = false;
+  }
+
+  async function renderMore() {
+    const batch = results.slice(shown, shown + PAGE);
+    const data = await Promise.all(batch.map((r) => r.data()));
+    list.insertAdjacentHTML('beforeend', data.map((d) => {
+      const title = d.meta?.title || d.url;
+      const path = d.url.replace(/\/index\.html$/, '/');
+      // Sub-results point to headings inside the page; skip the one that is just the page itself.
+      const subs = (d.sub_results || []).filter((s) => s.url !== d.url && s.title && s.title !== title).slice(0, 3);
+      return `<li><p class="mv-hit-meta"><span>${esc(d.meta?.section || '')}</span><span>${esc(path)}</span></p>`
+        + `<h3><a href="${esc(d.url)}">${esc(title)}</a></h3><p>${excerpt(d.excerpt)}</p>`
+        + (subs.length ? `<ul class="mv-hit-subs">${subs.map((s) => `<li><a href="${esc(s.url)}">${esc(s.title)}</a><p>${excerpt(s.excerpt)}</p></li>`).join('')}</ul>` : '')
+        + '</li>';
+    }).join(''));
+    shown += batch.length;
+    more.hidden = shown >= results.length;
+  }
+
+  async function run() {
+    const q = input.value.trim();
+    setUrl(q);
+    if (!pagefind) return;
+    const mine = ++token;
+    if (!q) {
+      results = []; shown = 0; list.innerHTML = ''; more.hidden = true; filtersEl.hidden = true;
+      statusEl.textContent = ''; starters.hidden = false; return;
+    }
+    const opts = section ? { filters: { section } } : {};
+    const [search, all] = await Promise.all([pagefind.search(q, opts), section ? pagefind.search(q) : null]);
+    if (mine !== token || !search) return;
+    results = search.results; shown = 0; list.innerHTML = '';
+    renderFilters((all || search).filters?.section);
+    if (!results.length) {
+      statusEl.textContent = `Nothing found for “${q}”${section ? ' in ' + section : ''}. Try a shorter or different word, or start from one of these pages.`;
+      starters.hidden = false; more.hidden = true; return;
+    }
+    starters.hidden = true;
+    statusEl.textContent = `${results.length} ${results.length === 1 ? 'page' : 'pages'} found for “${q}”${section ? ' in ' + section : ''}.`;
+    await renderMore();
+  }
+
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 180); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(timer); run(); });
+  more.addEventListener('click', () => renderMore());
+  filtersEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-section]'); if (!b) return;
+    section = b.dataset.section; run().then(() => { const again = filtersEl.querySelector(`button[data-section="${CSS.escape(section)}"]`); if (again) again.focus(); });
+  });
+
+  run();
+  if (!input.value) input.focus();
+</script>
+</Base>
