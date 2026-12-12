@@ -34,9 +34,17 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <button type="button" class="secondary" id="wide" title="Make the branches longer (+)" aria-label="Wider">+</button>
       </span>
       <button type="button" class="secondary" id="ingroup" title="Stretch the branches so the genus fills the screen">Spread out the genus</button>
-      <button type="button" class="secondary" id="fit" title="Show the whole tree, outgroup included">Whole tree</button>
+      <button type="button" class="secondary" id="fit" title="Back to the width that fits the screen, scrolled to the root">Reset width</button>
+      <button type="button" class="secondary" id="overview" title="The whole tree on one screen; click a place to go there (O)">Fit whole tree in window</button>
       <button type="button" class="secondary" id="share" title="Copy a link to this tree (and the open tip)">Copy link</button>
       <label class="tv-check"><input type="checkbox" id="labelsProv" checked /> show what each name rests on</label>
+    </div>
+    <div class="tv-tools tv-tools2">
+      <label class="tv-check" title="Fold every clade whose tips all carry the same name into one triangle; untick to unfold them all"><input type="checkbox" id="group" /> group same-name tips into triangles <span id="groupN" class="muted"></span></label>
+      <label class="tv-check" id="agesBox" hidden title="Approximate ages from an ITS rate; click a branching point for how"><input type="checkbox" id="ages" /> show approximate ages (Mya)</label>
+      <button type="button" class="secondary" id="autoZones" title="Shade the genus's sections (or its major well-supported clades) in colour">Colour sections</button>
+      <button type="button" class="secondary" id="clearZones" title="Remove every colour zone">Clear colours</button>
+      <span class="small muted">Click a support value (like 83/97) for advice; weak ones are in orange. Click a branching point to colour its clade.</span>
       <span class="tv-legend">
         <span><i class="tv-dot red"></i> needs review</span>
         <span><i class="tv-dot pale"></i> needs review, tree agrees</span>
@@ -54,7 +62,11 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <div id="panelBody"></div>
       </aside>
     </div>
-    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Keys: <kbd>N</kbd> next, <kbd>+</kbd>/<kbd>−</kbd> wider/narrower, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
+    <div class="tv-ovl" id="ovl" hidden role="dialog" aria-label="Whole tree">
+      <div class="tv-ovl-head"><strong>Whole tree</strong> <span class="small muted" id="ovlNote"></span><button type="button" class="secondary" id="ovlClose" aria-label="Close">Close ×</button></div>
+      <canvas id="ovlCanvas"></canvas>
+    </div>
+    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Keys: <kbd>N</kbd> next, <kbd>O</kbd> whole tree, <kbd>+</kbd>/<kbd>−</kbd> wider/narrower, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
   </section>
 </ExplorerLayout>
 <script is:inline src="/vendor/dikarya/d3.v7.min.js"></script>
@@ -80,6 +92,25 @@ import '../../../scripts/explorer/tree.js';
   .tv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
   html[data-tier] .xp .tv-tools button { margin-top: 0; padding: 8px 12px; }
   html[data-tier] .xp .tv-tools input[type=search] { width: 300px; max-width: 100%; padding: 8px 10px; margin: 0; }
+  .tv-tools2 { margin-top: -4px; }
+  #tree-container text.node-support-value { cursor: pointer; pointer-events: auto; }
+  #tree-container text.node-support-value.tv-weak { fill: #c46a00; }
+  #tree-container text.tv-group { fill: #333; cursor: pointer; }
+  #tree-container text.tv-group.has-red { fill: #b71c1c; }
+  #tree-container path.clade { cursor: pointer; }
+  #tree-container path.clade.tv-group-red { fill: #f3c7c7; }
+  #tree-container text.tv-age { fill: #6a4c93; cursor: pointer; font-weight: 600; }
+  .tv-zone { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  html[data-tier] .xp .tv-zone input { width: 220px; margin: 0; padding: 6px 8px; }
+  .tv-swatches { display: inline-flex; gap: 4px; }
+  html[data-tier] .xp .tv-swatch { width: 22px; height: 22px; min-width: 0; padding: 0; margin: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #bbb; }
+  html[data-tier] .xp .tv-swatch.on { box-shadow: 0 0 0 2px #222; }
+  .tv-advice li { margin-bottom: 6px; }
+  .tv-ovl { position: fixed; inset: 12px; z-index: 50; background: #fff; border: 1px solid #ccc; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+  .tv-ovl[hidden] { display: none; }
+  .tv-ovl-head { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #eee; }
+  html[data-tier] .xp .tv-ovl-head button { margin: 0 0 0 auto; padding: 6px 10px; }
+  .tv-ovl canvas { flex: 1; width: 100%; min-height: 0; cursor: crosshair; }
   .tv-check { font-size: .8rem; display: inline-flex; gap: 4px; align-items: center; }
   .tv-legend { display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: .78rem; margin-left: auto; }
   .tv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }

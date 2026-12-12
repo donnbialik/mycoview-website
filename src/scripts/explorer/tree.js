@@ -4,13 +4,14 @@
 // answers, and keep a shareable link (?id=<tree>&tip=<tip>) to the open tip.
 import { api, apiText, post, esc, $, whoami, showError } from './common.js';
 import { TREE_CHOICES, ASSESSMENTS, needsName } from '../../../explorer/contract/treereview.js';
+import * as T from './treetools.js';
 
 const P = new URLSearchParams(location.search);
 const treeId = P.get('id');
 const DOCUMENTED = new Set(['type', 'published', 'expert_vouchered', 'expert_unvouchered']);
 const PROV_SHORT = { type: 'type', published: 'published', expert_vouchered: 'expert + specimen', expert_unvouchered: 'expert', sequence_derived: 'named from DNA', pipeline_override: 'tool', unknown: 'unknown' };
 const COLORS = { agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8' };
-let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, viewer, order = [], openTip = null, openClade = null;
+let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, viewer, order = [], openTip = null, openClade = null, zones = [];
 
 const fmtN = n => Number(n).toLocaleString('en-US');
 // Tree distance in plain words (IQ-TREE floors identical sequences at about 0.00001).
@@ -137,7 +138,15 @@ function wireForm(tipList) {
   return c => { const b = body.querySelector(`[data-choice="${c}"]`); if (b) b.click(); };
 }
 let pick = null;
+// A tip folded inside a same-name triangle is unfolded first, so the tree can show it.
+function revealTip(id) {
+  const root = T.rootOf(); if (!root) return;
+  let leaf = null; const find = n => { if (leaf) return; if (!(n.children && n.children.length)) { if (T.idOf(n) === id) leaf = n; } else n.children.forEach(find); }; find(root);
+  const folded = []; for (let n = leaf && leaf.parent; n; n = n.parent) if (n.collapsed) folded.push(n);
+  if (folded.length) { viewer._setCladesCollapsed(folded, false, 'show a tip'); T.drawGroupLabels(tips, review); }
+}
 function openTipPanel(id, scroll = true) {
+  if (viewer) revealTip(id);
   openTip = id; openClade = null; setUrl();
   const t = tips[id] || {}, r = review[id], mine = answers.mine[id];
   const ctx = r && r.context;
@@ -153,9 +162,11 @@ function openTipPanel(id, scroll = true) {
       ${ctx ? `<h3>What the tree says</h3>
         <p class="small">Documented sequences in its part of the tree (${fmtN(ctx.clade_tips)} tips${ctx.clade_support ? `, support ${esc(ctx.clade_support)}` : ''}):</p>${chips(ctx.documented, t.name)}
         ${ctx.nearest_documented ? `<p class="small">Nearest documented: <a href="#" data-goto="${esc(ctx.nearest_documented.tip)}"><em>${esc(ctx.nearest_documented.name)}</em> ${esc(acc(ctx.nearest_documented.tip))}</a> (${esc(PROV_SHORT[ctx.nearest_documented.provenance] || '')}), ${dist(ctx.nearest_documented.distance)}.</p>` : ''}` : ''}
+      ${paperHtml(id)}
       <h3>Check it</h3><div class="tv-links">${(r.links || []).map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)} ↗</a>`).join('')}</div>
       ${r.copies && r.copies.length ? `<h3>Identical sequences on this tip</h3><ul class="small">${r.copies.slice(0, 20).map(c => `<li>${esc(c[1])} ${esc(c[0].split(':')[1] || c[0])} (${esc(PROV_SHORT[c[2]] || c[2])})</li>`).join('')}</ul>` : ''}`
     : `<p class="small">This tip does not need review: ${esc(PROV_SHORT[t.provenance] === 'unknown' ? 'it is not a GenBank record' : 'its name rests on ' + (PROV_SHORT[t.provenance] || t.provenance))}. You can still answer if you see a problem.</p>
+      ${paperHtml(id)}
       ${bundle.tip_notes && bundle.tip_notes[id] ? `<p class="small">${linkify(bundle.tip_notes[id])}</p>` : ''}
       ${t.source === 'genbank' ? `<div class="tv-links"><a href="https://www.ncbi.nlm.nih.gov/nuccore/${esc(id)}" target="_blank" rel="noopener noreferrer">GenBank record ↗</a></div>` : ''}`}
     ${mine ? `<div class="xp-msg info small">Your answer: <strong>${esc(TREE_CHOICES[mine.choice])}</strong>${mine.detail ? ` <em>${esc(mine.detail)}</em>` : ''} (${esc(mine.mode)}, ${esc(mine.created_at.slice(0, 10))}). A new answer replaces it.</div>` : ''}
@@ -176,12 +187,17 @@ function openCladePanel(leafIds, node) {
   $('panelBody').innerHTML = `<h2>Clade of ${fmtN(leafIds.length)} tips</h2>
     <p class="small"><strong class="tv-red">${fmtN(red.length)}</strong> need review${pale ? ` (${fmtN(pale)} of them light green: the tree agrees)` : ''}, ${fmtN(open.length)} not yet answered by you.</p>
     <p class="small" style="margin:0"><button type="button" class="secondary" id="stretchClade">Stretch this clade across the screen</button></p>
+    ${node && node.collapsed ? '<p class="small"><button type="button" class="secondary" id="unfold">Unfold this triangle</button></p>' : ''}
+    ${node && bundle.clock ? T.ageHtml(node, bundle.clock, ingroupNode()) : ''}
+    ${zoneControls(leafIds)}
     <h3>Documented sequences in it</h3>${chips(Object.fromEntries(Object.entries(docs).sort((a, b) => b[1] - a[1])))}
     <h3>Names on the red tips</h3>${chips(Object.fromEntries(Object.entries(names).sort((a, b) => b[1] - a[1])))}
     ${open.length && me.role !== 'observer' ? answerForm(open.length, Object.entries(docs).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || '') : '<p class="small muted">Nothing left to answer here.</p>'}
     <p class="small muted">Tip: click a single tip to see its details. Click the clade again to deselect it.</p>`;
   if (open.length && me.role !== 'observer') pick = wireForm(open);
   $('stretchClade').addEventListener('click', () => { if (node) viewer.stretchCladeToWidth(node); });
+  if ($('unfold')) $('unfold').addEventListener('click', () => { viewer._setCladesCollapsed([node], false, 'unfold'); T.drawGroupLabels(tips, review); $('unfold').remove(); });
+  wireZoneControls(leafIds);
 }
 function next() {
   // Red tips first; the light green ones (tree agrees) once every red tip is answered.
@@ -208,14 +224,24 @@ async function showViewer() {
   $('sub').innerHTML = `${esc(bundle.genus)} · ${fmtN(bundle.tips.length)} tips · <span class="tv-red">${fmtN(Object.keys(review).length)} need review</span> (${Object.entries(by).map(([k, n]) => `${fmtN(n)} ${esc((ASSESSMENTS[k] || k).toLowerCase())}`).join(', ')}) · model ${esc(bundle.model || '')} · built ${esc(String(bundle.built).slice(0, 10))} · <a href="${esc(bundle.source)}" target="_blank" rel="noopener">files</a>${meta.withdrawn ? ` · <strong class="tv-red">withdrawn: ${esc(meta.withdrawn.reason)}</strong>` : ''}`;
   $('names').innerHTML = [...new Set(Object.values(tips).map(t => t.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
   $('tree-container').innerHTML = '';
-  viewer = new window.DikaryaTreeViewer('tree-container', {}, { layout: 'linear' });
+  // Show every support value (the viewer hides those under 70 by default): weak ones are where advice helps most.
+  viewer = new window.DikaryaTreeViewer('tree-container', {}, { layout: 'linear', bootstrapThreshold: 0 });
   await viewer.render(bundle.newick, {});
+  // The viewer re-adds its support labels after every layout change: redraw our own marks (weak support, triangle
+  // names, ages) at the same moment so they never describe an older layout.
+  const addSupport = viewer._addSupportLabels.bind(viewer);
+  viewer._addSupportLabels = (...a) => { const r = addSupport(...a); afterLayout(); return r; };
   // The Dikarya viewer handles clicks in the capture phase (selection highlight). This listener, on the same element and
   // registered after it, still runs and opens our panel: a tip opens its details, an inner node its clade.
   let lastClade = null;
   $('tree-container').addEventListener('click', ev => {
     const t = ev.target;
     if (ev.button !== 0 || ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (t.classList.contains('node-support-value')) { const d = t.parentNode && t.parentNode.__data__; if (d) { lastClade = null; openSupportPanel(d); } return; }
+    if (t.closest && t.closest('.tv-group, path.clade, .tv-age')) {
+      const el = t.closest('.tv-group, path.clade, .tv-age'); const d = el.__data__ || (el.classList.contains('tv-age') ? el.__node : null);
+      if (d) { lastClade = d; openCladePanel(viewer.getDescendantLeafIds(d), d); } return;
+    }
     if (!(t.classList.contains('phylotree-node-text') || t.tagName === 'circle')) return;
     const d = window.d3v7.select(t).datum(); if (!d) return;
     const leaf = !(d.children && d.children.length);
@@ -228,9 +254,74 @@ async function showViewer() {
   }, true);
   order = viewer.getVisibleTipOrder();
   relabel();
+  zones = T.loadZones(treeId); if (zones.length) T.applyZones(viewer, zones);
+  $('agesBox').hidden = !bundle.clock;
+  $('autoZones').textContent = (bundle.sections || []).length ? 'Colour sections' : 'Colour main clades';
+  afterLayout();
   document.querySelector('.tv-tools').scrollIntoView({ block: 'start', behavior: 'smooth' });
   const start = P.get('tip');
   if (start && tips[start]) setTimeout(() => openTipPanel(start), 300);
+}
+
+function afterLayout() {
+  if (!viewer) return;
+  T.markSupport(viewer);
+  T.drawGroupLabels(tips, review);
+  T.drawAges($('ages').checked, bundle.clock, ingroupNode());
+}
+// Paper links for blue tips (type or published): the paper the GenBank record cites, with its DOI when found.
+function paperHtml(id) {
+  const p = bundle.papers && bundle.papers[id]; if (!p) return '';
+  const t = tips[id] || {}, name = encodeURIComponent(t.name || '');
+  const cite = p.cite ? esc(p.cite) : 'the paper this record comes from';
+  return `<h3>${p.type ? 'Type and description' : 'Published in'}</h3>
+    ${p.type ? `<p class="small">GenBank marks this sequence as <strong>${esc(p.type)}</strong>.</p>` : ''}
+    <p class="small">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${cite} ↗</a>` : `${cite}${p.cite ? ' <span class="muted">(no DOI found)</span>' : ''}`}</p>
+    ${p.type ? `<div class="tv-links"><a href="https://www.indexfungorum.org/Names/Names.asp?SearchBy=N&amp;SearchTerm=${name}" target="_blank" rel="noopener noreferrer">${esc(t.name)} in Index Fungorum (name, author, where it was described) ↗</a></div>` : ''}`;
+}
+function openSupportPanel(d) {
+  openTip = null; openClade = null; setUrl();
+  $('panel').hidden = false;
+  $('panelBody').innerHTML = T.supportHtml(viewer, d, { tips, review, bundle, acc })
+    + (bundle.clock ? T.ageHtml(d, bundle.clock, ingroupNode()) : '')
+    + `<p class="small" style="margin-top:12px"><button type="button" class="secondary" id="toClade">Open this clade's tips</button></p>`;
+  $('panelBody').querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); openTipPanel(a.dataset.goto); }));
+  $('toClade').addEventListener('click', () => openCladePanel(viewer.getDescendantLeafIds(d), d));
+}
+// Colour zones: a band behind a clade, kept in this browser only.
+function zoneControls(leafIds) {
+  const key = [...leafIds].sort().join('|'); const z = zones.find(x => [...x.ids].sort().join('|') === key);
+  return `<h3>Colour zone</h3><div class="tv-zone">
+    <input type="text" id="zoneLabel" maxlength="60" placeholder="Label, e.g. sect. Celluloderma" value="${z ? esc(z.label) : ''}" />
+    <span class="tv-swatches">${T.ZONE_COLORS.map(c => `<button type="button" class="tv-swatch${z && z.color === c ? ' on' : ''}" data-color="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</span>
+    ${z ? '<button type="button" class="secondary" id="zoneRemove">Remove colour</button>' : ''}</div>
+    <p class="small muted">Pick a colour to shade this clade. Saved in this browser only.</p>`;
+}
+function wireZoneControls(leafIds) {
+  const key = [...leafIds].sort().join('|');
+  const save = () => { T.saveZones(treeId, zones); T.applyZones(viewer, zones); };
+  $('panelBody').querySelectorAll('.tv-swatch').forEach(b => b.addEventListener('click', () => {
+    let z = zones.find(x => [...x.ids].sort().join('|') === key);
+    if (!z) { z = { id: 'z' + Date.now().toString(36), ids: leafIds.slice() }; zones.push(z); }
+    z.color = b.dataset.color; z.label = $('zoneLabel').value.trim();
+    $('panelBody').querySelectorAll('.tv-swatch').forEach(x => x.classList.toggle('on', x === b)); save();
+  }));
+  $('zoneLabel').addEventListener('change', () => { const z = zones.find(x => [...x.ids].sort().join('|') === key); if (z) { z.label = $('zoneLabel').value.trim(); save(); } });
+  if ($('zoneRemove')) $('zoneRemove').addEventListener('click', () => { zones = zones.filter(x => [...x.ids].sort().join('|') !== key); save(); $('zoneRemove').remove(); $('panelBody').querySelectorAll('.tv-swatch').forEach(x => x.classList.remove('on')); });
+}
+function autoColour() {
+  const { zones: auto, notes } = T.autoZones(viewer, bundle, tips, ingroupNode());
+  zones = zones.filter(z => !z.auto).concat(auto);
+  T.saveZones(treeId, zones); T.applyZones(viewer, zones);
+  $('panel').hidden = false; openTip = null; setUrl();
+  $('panelBody').innerHTML = `<h2>Colour zones</h2><p class="small">${auto.length} zone${auto.length === 1 ? '' : 's'} drawn.</p><ul class="small">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    ${(bundle.sections || []).length ? `<p class="small"><a href="${esc(bundle.sections[0].url)}" target="_blank" rel="noopener noreferrer">The classification used ↗</a></p>` : ''}
+    <p class="small muted">To colour any other clade, click its branching point and pick a colour. "Clear colours" removes them all.</p>`;
+}
+function overview() {
+  $('ovl').hidden = false;
+  const n = T.drawOverview($('ovlCanvas'), { tips, colorOf: stateOf, zones, grouped: $('group').checked, from: ingroupNode(), onPick: id => { $('ovl').hidden = true; openTipPanel(id); } });
+  $('ovlNote').textContent = `The genus: ${fmtN(n)} rows${$('group').checked ? ' (same-name groups folded)' : ' (tick "group same-name tips" for fewer rows)'}; outgroup left out. Click anywhere to go to that place in the tree.`;
 }
 
 // The genus as drawn: the smallest clade holding (nearly) every ingroup tip (the outgroup and labelled neighbours fall outside).
@@ -252,6 +343,13 @@ function spreadIngroup() { const n = ingroupNode(); if (n) viewer.stretchCladeTo
 function wire() {
   $('next').addEventListener('click', next);
   $('fit').addEventListener('click', () => viewer && viewer.fitToView());
+  $('group').addEventListener('change', () => { if (!viewer) return; const n = T.setGrouped(viewer, $('group').checked, tips, review); $('groupN').textContent = $('group').checked ? `(${fmtN(n)})` : ''; order = viewer.getVisibleTipOrder(); });
+  $('ages').addEventListener('change', () => viewer && T.drawAges($('ages').checked, bundle.clock, ingroupNode()));
+  $('autoZones').addEventListener('click', () => viewer && autoColour());
+  $('clearZones').addEventListener('click', () => { if (!viewer) return; zones = []; T.saveZones(treeId, zones); T.applyZones(viewer, zones); });
+  $('overview').addEventListener('click', () => viewer && overview());
+  $('ovlClose').addEventListener('click', () => { $('ovl').hidden = true; });
+  window.addEventListener('resize', () => { if (!$('ovl').hidden) overview(); });
   $('ingroup').addEventListener('click', () => viewer && spreadIngroup());
   $('wide').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(1));
   $('narrow').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(-1));
@@ -274,7 +372,8 @@ function wire() {
     if (k === 'n') { ev.preventDefault(); next(); }
     else if (k === '+' || k === '=') { ev.preventDefault(); viewer.stepHorizontalPercent(1); }
     else if (k === '-' || k === '_') { ev.preventDefault(); viewer.stepHorizontalPercent(-1); }
-    else if (k === 'escape') { $('panel').hidden = true; openTip = null; setUrl(); }
+    else if (k === 'escape') { if (!$('ovl').hidden) { $('ovl').hidden = true; return; } $('panel').hidden = true; openTip = null; setUrl(); }
+    else if (k === 'o') { ev.preventDefault(); if ($('ovl').hidden) overview(); else $('ovl').hidden = true; }
     else if (pick && !$('panel').hidden && ({ u: 'use', r: 'rename', x: 'exclude' })[k]) { ev.preventDefault(); pick(({ u: 'use', r: 'rename', x: 'exclude' })[k]); }
   });
 }

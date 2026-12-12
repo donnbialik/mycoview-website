@@ -67,6 +67,20 @@ export function validateTreeBundle(b) {
     if (r && r.links && (!Array.isArray(r.links) || r.links.some(l => !Array.isArray(l) || !/^https:\/\//.test(String(l[1]))))) e.push(`review ${k}: links must be [label, https URL] pairs`);
     if (e.length > 30) return e;
   }
+  // Optional reading aids: paper links for blue tips, a section list for colour zones, an ITS clock for ages.
+  if (b.papers !== undefined) {
+    if (!b.papers || typeof b.papers !== 'object' || Array.isArray(b.papers)) e.push('papers must be an object keyed by tip id');
+    else for (const [k, p] of Object.entries(b.papers)) {
+      if (!ids.has(k)) { e.push(`papers ${k.slice(0, 30)}: not a tip of the tree`); if (e.length > 30) return e; continue; }
+      if (p && p.url !== undefined && !/^https:\/\//.test(String(p.url))) e.push(`papers ${k}: url must start with https://`);
+    }
+  }
+  if (b.sections !== undefined && (!Array.isArray(b.sections) || b.sections.some(s => !s || typeof s.name !== 'string' || !Array.isArray(s.indicators)))) e.push('sections must be a list of {name, indicators}');
+  if (b.clock !== undefined) {
+    const c = b.clock || {};
+    if (!(c.rate_low > 0 && c.rate_per_site_per_myr >= c.rate_low && c.rate_high >= c.rate_per_site_per_myr)) e.push('clock needs rate_low <= rate_per_site_per_myr <= rate_high, all above 0');
+    if (!/^https:\/\//.test(String(c.url || '')) || typeof c.source !== 'string' || typeof c.caveat !== 'string') e.push('clock needs source, caveat and an https url');
+  }
   return e;
 }
 
