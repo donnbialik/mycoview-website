@@ -35,6 +35,10 @@ export const PROVENANCE = ['type_material', 'published', 'expert_vouchered', 'ex
 
 const str = (x, max = 2000) => typeof x === 'string' && x.trim().length > 0 && x.length <= max;
 const GENUS = /^[A-Z][a-z]+$/;
+// A job with no genus is automatic: the engine finds each sequence's family and genus with NCBI's curated fungal
+// ITS set and places it on the tree that fits, or says where it belongs when no tree does. Stored as 'Auto'.
+export const AUTO_GENUS = 'Auto';
+export const jobGenus = g => (String(g ?? '').trim() === '' || /^auto(matic)?$/i.test(String(g).trim())) ? AUTO_GENUS : String(g).trim();
 
 // ---------------------------------------------------------------- queries (what a person pastes)
 // FASTA or a single plain sequence. Returns { queries: [{label, sequence}], errors: [] }.
@@ -62,7 +66,7 @@ export function parseQueries(text, { maxQueries = 50, maxLength = 5000 } = {}) {
 export function validateJobRequest(b) {
   const e = [];
   if (!b || typeof b !== 'object') return ['the request is empty'];
-  if (!GENUS.test(String(b.genus || ''))) e.push('choose a genus (for example Clitocybula)');
+  if (jobGenus(b.genus) !== AUTO_GENUS && !GENUS.test(jobGenus(b.genus))) e.push('give a genus as one word (for example Clitocybula), or leave it empty to let the tool decide');
   if (b.title != null && !str(b.title, 200)) e.push('the title is too long');
   const { errors } = parseQueries(b.sequences_text);
   e.push(...errors);

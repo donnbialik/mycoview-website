@@ -13,7 +13,7 @@
 // Paper files: trees, alignments and specimen tables from published studies. The owner uploads them with their
 // citation; the bytes go to R2 (binding FILES), the citation and SHA-256 to D1. Reviewers can list and download them;
 // the engine downloads them for the genus of each job. Files are never edited or deleted, only withdrawn with a reason.
-import { JOB_CONTRACT, RESULT_CONTRACT, SOURCE_KINDS, MAX_SOURCE_BYTES, parseQueries, validateJobRequest, validateResult,
+import { JOB_CONTRACT, jobGenus, RESULT_CONTRACT, SOURCE_KINDS, MAX_SOURCE_BYTES, parseQueries, validateJobRequest, validateResult,
   validateSourceMeta, inspectSource } from '../contract/placement.js';
 import { canonical, sha256 } from '../contract/release.js';
 
@@ -48,7 +48,7 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
       const b = await request.json();
       const errors = validateJobRequest(b);
       if (errors.length) return h.err(400, 'the job was not submitted', errors);
-      const job = { contract: JOB_CONTRACT, genus: b.genus, title: b.title ? String(b.title).trim() : null,
+      const job = { contract: JOB_CONTRACT, genus: jobGenus(b.genus), title: b.title ? String(b.title).trim() : null,
         queries: parseQueries(b.sequences_text).queries, options: { count_boundary_substitutions: false, learn_mode: false, ...(b.options || {}) } };
       const text = canonical(job); const digest = await sha256(text);
       const res = await env.DB.prepare('INSERT INTO placement_jobs (genus, title, contract, job_json, sha256, queries, submitted_by, submitted_at) VALUES (?,?,?,?,?,?,?,?) RETURNING id')

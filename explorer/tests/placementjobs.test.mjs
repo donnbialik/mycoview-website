@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { onRequest } from '../server/api.js';
 import { D1 } from './d1shim.mjs';
 import { makeKeys, AUD } from './keys.mjs';
-import { parseQueries, validateResult, inspectSource, RESULT_CONTRACT } from '../contract/placement.js';
+import { parseQueries, validateResult, validateJobRequest, jobGenus, inspectSource, RESULT_CONTRACT } from '../contract/placement.js';
 
 const OWNER = 'owner@example.org', R1 = 'r1@example.org', R2 = 'r2@example.org', OBS = 'obs@example.org';
 const WORKER = 'worker-client-id.access';
@@ -56,6 +56,15 @@ test('parseQueries: plain and FASTA, U to T, refuses junk, short and duplicate l
   assert.ok(parseQueries('>a\nACGTXX' + SEQ).errors[0].includes('not DNA'));
   assert.ok(parseQueries('>a\nACGT').errors[0].includes('shorter'));
   assert.ok(parseQueries(`>a\n${SEQ}\n>a\n${SEQ}`).errors[0].includes('twice'));
+});
+
+test('genus is optional: empty or "auto" means the tool decides (stored as Auto); a chosen genus is one capitalised word', () => {
+  assert.equal(jobGenus(''), 'Auto'); assert.equal(jobGenus(undefined), 'Auto'); assert.equal(jobGenus(' automatic '), 'Auto');
+  assert.equal(jobGenus('Clitocybula'), 'Clitocybula');
+  assert.deepEqual(validateJobRequest({ genus: '', sequences_text: fasta(1) }), []);
+  assert.deepEqual(validateJobRequest({ sequences_text: fasta(1) }), []);
+  assert.deepEqual(validateJobRequest({ genus: 'Megacollybia', sequences_text: fasta(1) }), []);
+  assert.ok(validateJobRequest({ genus: 'clitocybula', sequences_text: fasta(1) })[0].includes('leave it empty'));
 });
 
 test('jobs: reviewers submit, observers cannot, people see only their own jobs (owner sees all)', async () => {
