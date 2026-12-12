@@ -116,6 +116,19 @@ import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoview
         if (/(?:^|;\s*)mv_si=1/.test(document.cookie)) { a.href = '/account/'; a.lastElementChild.textContent = 'My profile'; a.setAttribute('aria-label', 'My profile'); a.title = 'My profile'; }
         else a.href = '/explorer/signin/?next=' + encodeURIComponent(location.pathname + location.search); });
     </script>
+    <script is:inline>
+      /* Phone menu: the Menu / X button opens and closes it; tapping anywhere outside it, pressing Escape or
+         choosing a link also closes it. Handled here rather than left to the browser, so it behaves the same on iPhone. */
+      (function () {
+        var m = document.querySelector('.ds-menu'); if (!m) return;
+        var sum = m.querySelector('summary');
+        sum.addEventListener('click', function (e) { e.preventDefault(); m.open = !m.open; });
+        // pointerdown, not click: iPhone Safari sends no click for a tap on plain page background.
+        document.addEventListener('pointerdown', function (e) { if (m.open && !m.contains(e.target)) m.open = false; });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.open) { m.open = false; sum.focus(); } });
+        m.querySelector('nav').addEventListener('click', function (e) { if (e.target.closest('a')) m.open = false; });
+      })();
+    </script>
   {tier && (
     <div class="ds-tierbar">
       <div class="ds-tierbar-inner">

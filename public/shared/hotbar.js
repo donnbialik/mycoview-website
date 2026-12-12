@@ -1,8 +1,8 @@
 /* MycoView shortcut bar ("my shortcuts"): a signed-in person's own buttons at the top of every page.
-   Sticky, so "+ Pin" is in reach wherever you are on a page. Loaded by every site page (Base.astro) and by the standalone tools (through /investigate/toolbar.js).
+   Loaded by every site page (Base.astro) and by the standalone tools (through /investigate/toolbar.js).
    Visitors who never signed in: nothing is shown and nothing is requested (the mv_si hint cookie is absent).
    Shortcuts live in the person's MycoView profile (/api/profile), so they follow them to any device.
-   "Pin" offers this page or, when the page has headed sections, the section you are reading. */
+   "Pin" offers this page or, when the page has headed sections, the section you are reading (or last read further down). */
 (function () {
   'use strict';
   if (window.__mvHotbar) return; window.__mvHotbar = true;
@@ -10,22 +10,22 @@
   var hinted = /(?:^|;\s*)mv_si=1/.test(document.cookie);
   if (!hinted && !/^\/(explorer|account)\//.test(P)) return;
 
-  var CSS = '.mvhb{background:#2A1E10;color:#F3EDE2;font:500 14px/1.3 "Work Sans",system-ui,sans-serif;position:sticky;top:0;z-index:1100;border-top:1px solid #4a3920}'
-    + '.mvhb-in{display:flex;align-items:center;gap:8px;padding:6px max(16px,env(safe-area-inset-left)) 6px max(16px,env(safe-area-inset-right))}'
-    + '.mvhb-s{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin}'
-    + '@media (max-width:560px){.mvhb-t{display:none}}'
-    + '.mvhb-t{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.75;white-space:nowrap}'
-    + '.mvhb a.mvhb-c{display:inline-block;white-space:nowrap;color:#1A120A;background:#E9D3B0;border-radius:999px;padding:4px 12px;text-decoration:none;font-weight:600}'
+  // Deliberately quiet: a thin strip in the page's own colours, not sticky, no label; Pin and Edit are small text links.
+  var CSS = '.mvhb{background:rgba(26,18,10,.06);color:#1A120A;font:500 13px/1.2 "Work Sans",system-ui,sans-serif;position:relative;z-index:1100;border-bottom:1px solid rgba(26,18,10,.12)}'
+    + '.mvhb-in{display:flex;align-items:center;gap:6px;padding:3px max(16px,env(safe-area-inset-left)) 3px max(16px,env(safe-area-inset-right));min-height:26px}'
+    + '.mvhb-s{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}.mvhb-s::-webkit-scrollbar{display:none}'
+    + '.mvhb a.mvhb-c{display:inline-block;white-space:nowrap;color:#1A120A;background:rgba(255,255,255,.55);border:1px solid rgba(26,18,10,.15);border-radius:999px;padding:2px 9px;text-decoration:none;font-weight:600}'
     + '.mvhb a.mvhb-c:hover,.mvhb a.mvhb-c:focus-visible{background:#fff}'
-    + '.mvhb a.mvhb-c[aria-current=page]{background:#C49A63}'
-    + '.mvhb button,.mvhb a.mvhb-l{font:inherit;white-space:nowrap;color:#F3EDE2;background:transparent;border:1px solid #8A6438;border-radius:999px;padding:3px 10px;cursor:pointer;text-decoration:none}'
-    + '.mvhb button:hover,.mvhb a.mvhb-l:hover{border-color:#F3EDE2}'
-    + '.mvhb-sp{flex:1 0 8px}'
+    + '.mvhb a.mvhb-c[aria-current=page]{background:#fff;border-color:#1A120A}'
+    + '.mvhb-e{opacity:.7;white-space:nowrap}'
+    + '.mvhb button.mvhb-a,.mvhb a.mvhb-l{font:inherit;white-space:nowrap;color:#1A120A;opacity:.75;background:none;border:0;padding:4px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}'
+    + '.mvhb button.mvhb-a:hover,.mvhb a.mvhb-l:hover{opacity:1}'
+    + '.mvhb .mvhb-ctl{display:flex;gap:10px;flex:0 0 auto}'
     + '.mvhb-pop{position:absolute;right:max(16px,env(safe-area-inset-right));top:100%;margin-top:4px;background:#fff;color:#1A120A;border:1px solid #1A120A;border-radius:10px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);width:min(340px,calc(100vw - 32px));z-index:60}'
-    + '.mvhb-pop label{display:block;font-size:13px;margin:8px 0 2px}.mvhb-pop input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #8A6438;border-radius:6px;font:inherit}'
+    + '.mvhb-pop label{display:block;font-size:13px;margin:8px 0 2px}.mvhb-pop input[type=text]{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #8A6438;border-radius:6px;font:inherit;font-size:16px}'
     + '.mvhb-pop .mvhb-opt{display:flex;gap:6px;align-items:flex-start;margin:4px 0;font-size:14px}'
     + '.mvhb-pop .mvhb-row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}'
-    + '.mvhb-pop button{color:#1A120A;border-color:#1A120A}.mvhb-pop button.mvhb-go{background:#1A120A;color:#fff}'
+    + '.mvhb-pop button{font:inherit;color:#1A120A;background:#fff;border:1px solid #1A120A;border-radius:999px;padding:4px 12px;cursor:pointer}.mvhb-pop button.mvhb-go{background:#1A120A;color:#fff}'
     + '.mvhb-msg{font-size:13px;margin-top:6px}';
 
   var profile = null, bar = null, pop = null;
@@ -39,6 +39,8 @@
     return t.slice(0, 40);
   }
   // The headed section nearest above the top of the screen, if it has an id to link to.
+  var lastSec = null;
+  window.addEventListener('scroll', function () { if (window.scrollY > 200) { var c = currentSection(); if (c) lastSec = c; } }, { passive: true });
   function currentSection() {
     var hs = document.querySelectorAll('main h2[id], main h3[id], main section[id], h2[id], h3[id]'), best = null;
     for (var i = 0; i < hs.length; i++) { var r = hs[i].getBoundingClientRect(); if (r.top <= 140) best = hs[i]; else break; }
@@ -56,12 +58,12 @@
 
   function render() {
     var s = profile.shortcuts || [];
-    var html = '<div class="mvhb-in"><div class="mvhb-s"><span class="mvhb-t">My shortcuts</span>';
+    var html = '<div class="mvhb-in"><div class="mvhb-s">';
     html += s.length ? s.map(function (x) { return '<a class="mvhb-c" href="' + esc(x.href) + '"' + (here(x.href) ? ' aria-current="page"' : '') + '>' + esc(x.label) + '</a>'; }).join('')
-      : '<span style="opacity:.8;white-space:nowrap">Pin the pages you use most.</span>';
-    html += '</div>';
-    if (s.length < (profile.max_shortcuts || 12)) html += '<button type="button" data-mvhb-pin aria-haspopup="dialog">+ Pin</button>';
-    html += '<a class="mvhb-l" href="/account/">Edit</a></div>';
+      : '<span class="mvhb-e">My shortcuts</span>';
+    html += '</div><span class="mvhb-ctl">';
+    if (s.length < (profile.max_shortcuts || 12)) html += '<button type="button" class="mvhb-a" data-mvhb-pin aria-haspopup="dialog">Pin</button>';
+    html += '<a class="mvhb-l" href="/account/">Edit</a></span></div>';
     bar.innerHTML = html;
     var pin = bar.querySelector('[data-mvhb-pin]'); if (pin) pin.addEventListener('click', openPin);
   }
@@ -69,7 +71,7 @@
   function closePin() { if (pop) { pop.remove(); pop = null; } }
   function openPin() {
     if (pop) return closePin();
-    var sec = currentSection();
+    var sec = currentSection() || lastSec;
     var page = { href: P + location.search, label: pageName() };
     pop = document.createElement('div'); pop.className = 'mvhb-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Pin a shortcut');
     pop.innerHTML = '<strong>Pin a shortcut</strong>'
@@ -99,9 +101,7 @@
     var after = document.querySelector('.ds-header') || document.querySelector('.mvtb');
     if (after && after.parentNode) after.parentNode.insertBefore(bar, after.nextSibling); else document.body.insertBefore(bar, document.body.firstChild);
     render();
-    // Links to a section (#id) land below the sticky bar, not under it.
-    try { document.documentElement.style.scrollPaddingTop = (bar.offsetHeight + 8) + 'px'; } catch (e) { /* older browsers */ }
-    document.addEventListener('click', function (e) { if (pop && !bar.contains(e.target)) closePin(); });
+    document.addEventListener('pointerdown', function (e) { if (pop && !bar.contains(e.target)) closePin(); });
   }
 
   // The header's Sign in / My profile link follows what the server says.
