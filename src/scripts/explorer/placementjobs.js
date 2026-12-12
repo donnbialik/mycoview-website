@@ -8,13 +8,13 @@ const pillFor = s => `<span class="pill ${STATUS[s]?.[0] ?? ''}" title="${esc(ST
 const PROV = { type_material: 'type specimen', published: 'published study', expert_vouchered: 'expert, with voucher', expert_unvouchered: 'expert, no voucher',
   sequence_derived: 'name came from the sequence itself', unknown: 'unknown' };
 const when = t => new Date(t).toLocaleString();
-let me = null, timer = null;
+let me = null, timer = null, detailTimer = null;
 
 async function loadJobs() {
   const all = $('all').checked;
   const { jobs } = await api('placement/jobs' + (all ? '?all=1' : ''));
   $('jobs').innerHTML = jobs.map(j => `<tr><td><a href="#job-${j.id}">#${j.id}</a> ${esc(j.title || '')}${all ? `<div class="muted small">${esc(j.submitted_by)}</div>` : ''}</td>
-    <td><em>${esc(j.genus)}</em></td><td>${j.queries}</td><td>${esc(when(j.submitted_at))}</td><td>${pillFor(j.status)}</td></tr>`).join('')
+    <td>${j.genus === 'Auto' ? 'Automatic' : `<em>${esc(j.genus)}</em>`}</td><td>${j.queries}</td><td>${esc(when(j.submitted_at))}</td><td>${pillFor(j.status)}</td></tr>`).join('')
     || '<tr><td colspan="5" class="muted">No jobs yet.</td></tr>';
   // keep the list fresh while anything is still waiting or running
   clearTimeout(timer);
@@ -25,6 +25,7 @@ function resultHtml(r) {
   const credits = r.methods.map(m => `<li>${esc(m.name)} ${esc(m.version)}: ${esc(m.citation)}</li>`).join('');
   const q = r.queries.map(x => `<div class="xp-card">
       <h3>${esc(x.label)}: ${esc(VERDICTS[x.verdict] || x.verdict)}</h3>
+      ${'tree' in x ? `<p class="small muted">${x.tree ? `Placed on the <em>${esc(x.tree)}</em> tree` : 'No curated tree used'}${x.wanted_genus ? ` · <em>${esc(x.wanted_genus)}</em> has no tree yet` : ''}</p>` : ''}
       <p>${esc(x.verdict_reason)}</p>
       <p class="small"><strong>Evidence</strong></p>
       <ul class="small">${x.evidence.map(e => `<li><strong>${esc(e.method)}</strong>: ${esc(e.result)}${e.explanation_url ? ` <a href="${esc(e.explanation_url)}">what this means</a>` : ''}</li>`).join('')}</ul>
@@ -49,12 +50,14 @@ async function showJob(id) {
   const j = await api('placement/jobs/' + id);
   const canCancel = ['waiting', 'claimed', 'running'].includes(j.status);
   box.innerHTML = `<h2>Job #${j.id} ${esc(j.job.title || '')} ${pillFor(j.status)}</h2>
-    <p class="small"><em>${esc(j.job.genus)}</em> · ${j.job.queries.length} sequence${j.job.queries.length === 1 ? '' : 's'} (${j.job.queries.map(q => esc(q.label)).join(', ')}) · submitted ${esc(when(j.submitted_at))}
+    <p class="small">${j.job.genus === 'Auto' ? 'Automatic (the tool chooses the tree for each sequence)' : `<em>${esc(j.job.genus)}</em>`} · ${j.job.queries.length} sequence${j.job.queries.length === 1 ? '' : 's'} (${j.job.queries.map(q => esc(q.label)).join(', ')}) · submitted ${esc(when(j.submitted_at))}
     · options: repeat substitutions ${j.job.options.count_boundary_substitutions ? 'counted' : 'forgiven (MycoBLAST default)'}${j.job.options.learn_mode ? ', learn mode' : ''}</p>
     <ul class="small">${j.events.map(e => `<li>${esc(when(e.at))}: ${esc(e.status)}${e.detail?.reason ? ` (${esc(e.detail.reason)})` : ''}${e.detail?.note ? ` (${esc(e.detail.note)})` : ''}</li>`).join('') || '<li>Waiting for the analysis computer to collect it.</li>'}</ul>
     ${canCancel ? '<p><button type="button" class="secondary" id="cancel">Cancel this job</button></p>' : ''}
     ${j.result ? resultHtml(j.result) : ''}`;
   box.hidden = false;
+  clearTimeout(detailTimer);
+  if (canCancel) detailTimer = setTimeout(() => showJob(id).catch(showError), 15000);
   if (canCancel) $('cancel').addEventListener('click', async () => {
     try { await post(`placement/jobs/${j.id}/cancel`, {}); await Promise.all([showJob(j.id), loadJobs()]); } catch (e) { showError(e); }
   });
