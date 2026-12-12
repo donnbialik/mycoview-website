@@ -44,7 +44,7 @@ export function suite(test, ctx) {
   });
   test('owner applies the schema once; it is recorded and audited', async () => {
     const m = await as(OWNER, 'POST', 'admin/migrate', {});
-    assert.equal(m.status, 200, JSON.stringify(m.body)); assert.deepEqual(m.body.applied, ['0001_release1', '0002_supplements', '0003_genus_decisions', '0004_question_set_withdrawals', '0005_working_sets', '0006_question_passes', '0007_placement_jobs', '0008_tree_reviews', '0009_tool_members']);
+    assert.equal(m.status, 200, JSON.stringify(m.body)); assert.deepEqual(m.body.applied, ['0001_release1', '0002_supplements', '0003_genus_decisions', '0004_question_set_withdrawals', '0005_working_sets', '0006_question_passes', '0007_placement_jobs', '0008_tree_reviews', '0009_tool_members', '0010_profiles']);
     assert.deepEqual((await as(OWNER, 'POST', 'admin/migrate', {})).body.applied, []);
     assert.ok((await as(OWNER, 'GET', 'admin/status')).body.migrations.every(x => x.applied && !x.changed_since_applied));
   });
@@ -372,5 +372,36 @@ export function suite(test, ctx) {
       assert.equal((await ctx.page('/explorer/comparator/', keys.sign(M1))).status, 200);
     }
     if (ctx.db) await assert.rejects(ctx.db('DELETE FROM members'), undefined, 'members are never deleted');
+  });
+  test('profiles: only allowed people get one; sign-in by header or the Access cookie; shortcuts stay on this site', async () => {
+    if (!ctx.profile) return;
+    const M1 = 'member@example.org';
+    const P = (method, path, who, body, extra = {}) => ctx.profile(method, path, { ...(who ? { cookie: keys.sign(who) } : {}), body, ...extra });
+    let r = await P('GET', '', null); assert.equal(r.status, 200); assert.equal(r.body.signed_in, false);
+    assert.match(r.headers.get('set-cookie') || '', /mv_si=;/, 'signed-out visitors get the hint cookie cleared');
+    assert.equal((await P('PUT', 'shortcuts', null, { items: [] })).status, 401);
+    assert.equal((await P('GET', '', 'stranger@example.org')).body.signed_in, false, 'a valid sign-in alone is not enough');
+    assert.equal((await ctx.profile('GET', '', { cookie: keys.forge(M1) })).body.signed_in, false, 'forged cookie refused');
+    r = await P('GET', '', M1); assert.equal(r.body.signed_in, true); assert.equal(r.body.profile.display_name, 'Member One');
+    assert.deepEqual(r.body.profile.shortcuts, []); assert.match(r.headers.get('set-cookie') || '', /mv_si=1/);
+    assert.equal((await ctx.profile('GET', '', { token: keys.sign(M1) })).body.signed_in, true, 'the Access header works too');
+    const good = [{ label: 'Comparator', href: '/explorer/comparator/' }, { label: 'Rain map', href: '/investigate/rain-pockets/#map' }];
+    r = await P('PUT', 'shortcuts', M1, { items: good }); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.deepEqual(r.body.profile.shortcuts, good);
+    for (const href of ['https://evil.example/', '//evil.example/x', 'javascript:alert(1)', '/api/profile', 'relative/path', '/a\\b'])
+      assert.equal((await P('PUT', 'shortcuts', M1, { items: [{ label: 'x', href }] })).status, 400, href);
+    assert.equal((await P('PUT', 'shortcuts', M1, { items: [{ label: '', href: '/' }] })).status, 400, 'empty name');
+    assert.equal((await P('PUT', 'shortcuts', M1, { items: Array.from({ length: 13 }, (_, i) => ({ label: 'n' + i, href: '/' })) })).status, 400, 'too many');
+    assert.equal((await P('PUT', 'shortcuts', M1, { items: [] }, { origin: 'https://evil.example' })).status, 403, 'cross-origin refused');
+    assert.deepEqual((await P('GET', '', M1)).body.profile.shortcuts, good, 'refused saves change nothing');
+    assert.equal((await P('PUT', '', M1, { display_name: 'M. One', inat_login: '@mycogeeky' })).body.profile.inat_login, 'mycogeeky');
+    assert.equal((await P('PUT', '', M1, { inat_login: 'not a username!' })).status, 400);
+    assert.deepEqual((await P('GET', '', R2)).body.profile.shortcuts, [], 'each person has their own bar');
+    const id = (await as(OWNER, 'GET', 'members')).body.members.find(x => x.email === M1).id;
+    await as(OWNER, 'POST', `members/${id}/active`, { enabled: false });
+    assert.equal((await P('GET', '', M1)).body.signed_in, false, 'deactivated: no profile');
+    await as(OWNER, 'POST', `members/${id}/active`, { enabled: true });
+    assert.deepEqual((await P('GET', '', M1)).body.profile.shortcuts, good, 'reactivated: shortcuts kept');
+    assert.equal((await P('DELETE', '', M1)).status, 200);
+    r = await P('GET', '', M1); assert.deepEqual(r.body.profile.shortcuts, [], 'after deleting, a fresh profile starts empty'); assert.equal(r.body.profile.inat_login, '');
   });
 }

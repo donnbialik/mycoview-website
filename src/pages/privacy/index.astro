@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { contactEmail, inaturalistProfile } from '../../data/site';
 // Keep this page true to what the site actually does. If a page adds a new outside service
 // (an embed, a script, an API the browser calls), add it here.
-const updated = '23 November 2026';
+const updated = '11 December 2026';
 ---
 <Base title="Privacy" description="What MycoView collects (very little), which outside services the site and its research tools contact, and how to reach us.">
 <div class="station-page">
@@ -64,6 +64,10 @@ const updated = '23 November 2026';
     <p>The MycoView newsletter and NEO Myco launch updates are sent with Buttondown. When you sign up, Buttondown stores your email address and anything else you choose to give: for NEO Myco, your name, town or county, interests and how you heard about us. We use it only to send the MycoView newsletter, which also carries NEO Myco news. Every email has an unsubscribe link, and you can ask us to delete your details at any time. See <a href="https://buttondown.com/legal/privacy">Buttondown’s privacy policy</a>.</p>
   </section>
 
+  <section>
+    <h2>Profiles and shortcuts (signed-in people only)</h2>
+    <p>Invited collaborators, reviewers and members can sign in, through Cloudflare Access, with a one-time code sent to their e-mail. Signing in creates a MycoView profile holding your e-mail address, the name you choose, an iNaturalist username if you add one, and the shortcuts you pin to your bar. It is used only to show you your own bar and tools, and you can delete it yourself on <a href="/account/">My profile</a>. While you're signed in, the site also sets a small cookie, <code>mv_si</code>, that only says "someone is signed in on this browser", so pages know whether to fetch your bar; it holds nothing about you. Visitors who don't sign in get no profile and no cookie.</p>
+  </section>
   <section>
     <h2>The restricted Barcode Reliability Explorer</h2>
     <p>Invited reviewers sign in to the restricted Explorer through Cloudflare Access, which handles the sign-in. The Explorer stores each reviewer’s email address with the reviews they submit, along with a log of changes, so every review can be traced to the person who made it. Nothing from the public site is added to it.</p>

@@ -91,6 +91,8 @@ export const GET: APIRoute = () => {
   render();
   document.body.insertBefore(bar, document.body.firstChild);
   document.documentElement.classList.add('has-mvtb');
+  // Signed-in people's own shortcut bar (/shared/hotbar.js) goes just below this one.
+  var hb = document.createElement('script'); hb.src = '/shared/hotbar.js'; hb.defer = true; document.head.appendChild(hb);
 })();
 `;
   return new Response(js, { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } });
