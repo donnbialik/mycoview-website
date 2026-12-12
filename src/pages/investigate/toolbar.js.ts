@@ -4,6 +4,7 @@
 // Without JavaScript the tools keep their own "← MycoView Research Workbench" link.
 import type { APIRoute } from 'astro';
 import { researchPaths, tools } from '../../data/tools';
+import { assetVersion } from '../../lib/asset-version';
 
 export const GET: APIRoute = () => {
   const toolData = tools
@@ -96,7 +97,7 @@ export const GET: APIRoute = () => {
   document.body.insertBefore(bar, document.body.firstChild);
   document.documentElement.classList.add('has-mvtb');
   // Signed-in people's own shortcut bar (/shared/hotbar.js) goes just below this one.
-  var hb = document.createElement('script'); hb.src = '/shared/hotbar.js'; hb.defer = true; document.head.appendChild(hb);
+  var hb = document.createElement('script'); hb.src = '/shared/hotbar.js?v=${assetVersion('shared/hotbar.js')}'; hb.defer = true; document.head.appendChild(hb);
 })();
 `;
   return new Response(js, { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } });

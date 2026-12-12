@@ -42,6 +42,8 @@ const searchSection = searchSectionFor(Astro.url.pathname);
 const jsonLd = isPrivate ? '' : pageJsonLd({ path: Astro.url.pathname, title, description, kind: kind ?? (Astro.url.pathname === '/' ? 'home' : 'page'), image: shareImageUrl.href });
 import NewsletterForm from '../components/NewsletterForm.astro';
 import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoviewYouTube, podcastUrl, shopUrl } from '../data/site';
+import { assetVersion } from '../lib/asset-version';
+const hotbarSrc = `/shared/hotbar.js?v=${assetVersion('shared/hotbar.js')}`;
 ---
 <!doctype html>
 <html lang="en" data-tier={tier ?? 'field'} data-theme="day">
@@ -72,7 +74,7 @@ import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoview
   <link rel="stylesheet" href="/fonts/mycoview.css" />
   <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/work-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <script src="/shared/hotbar.js" defer is:inline></script>
+  <script src={hotbarSrc} defer is:inline></script>
 </head>
 <body>
   {/* Cloudflare would rewrite mailto links to /cdn-cgi/l/email-protection, a 404 for crawlers and link checkers. The contact address is public, so keep links as written. */}
