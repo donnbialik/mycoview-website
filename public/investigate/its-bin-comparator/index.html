@@ -18,7 +18,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"ITS Bin Comparator","description":"Compare two groups of fungal ITS sequences and see within- and between-group differences. Paste FASTA or load sequences from iNaturalist or GenBank.","url":"https://mycoview.com/investigate/its-bin-comparator/","applicationCategory":"ScienceApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","@id":"https://mycoview.com/about/#donn","name":"Donn Bialik"},"publisher":{"@type":"Organization","@id":"https://mycoview.com/#organization","name":"MycoView"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MycoView","item":"https://mycoview.com/"},{"@type":"ListItem","position":2,"name":"Investigate","item":"https://mycoview.com/investigate/"},{"@type":"ListItem","position":3,"name":"ITS Bin Comparator","item":"https://mycoview.com/investigate/its-bin-comparator/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"ITS Bin Comparator","description":"Compare two groups of fungal ITS sequences and see within- and between-group differences. Paste FASTA or load sequences from iNaturalist or GenBank.","url":"https://mycoview.com/investigate/its-bin-comparator/","applicationCategory":"ScienceApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","@id":"https://mycoview.com/about/#mycogeeky","name":"MycoGeeky"},"publisher":{"@type":"Organization","@id":"https://mycoview.com/#organization","name":"MycoView"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MycoView","item":"https://mycoview.com/"},{"@type":"ListItem","position":2,"name":"Investigate","item":"https://mycoview.com/investigate/"},{"@type":"ListItem","position":3,"name":"ITS Bin Comparator","item":"https://mycoview.com/investigate/its-bin-comparator/"}]}]}</script>
 <!-- seo:end -->
 <link rel="stylesheet" href="/fonts/mycoview.css" />
 <style>
@@ -1014,7 +1014,7 @@ function summarizeFixed(sites,ctx){
   return res;
 }
 function summ(arr){if(!arr.length)return{n:0,min:NaN,mean:NaN,max:NaN};let mn=Infinity,mx=-Infinity,s=0;for(const x of arr){if(x<mn)mn=x;if(x>mx)mx=x;s+=x;}return{n:arr.length,min:mn,mean:s/arr.length,max:mx};}
-// 2026-12-11 (Donn): "large spread inside a group is a warning sign". One group's sequences are linked by their closest
+// 2026-12-11 (MycoGeeky): "large spread inside a group is a warning sign". One group's sequences are linked by their closest
 // pairs (a minimum spanning tree, i.e. single linkage) and cut at the widest link. The cut is reported as a split when the two
 // parts are further apart than any two sequences within either part. Distances are the metric chosen in Settings.
 function groupStructure(items,pairs,g,metric){
@@ -1040,7 +1040,7 @@ function groupStructure(items,pairs,g,metric){
   out.split={parts:parts.map(P=>P.map(j=>idx[j]).sort((x,y)=>x-y)).sort((x,y)=>x.length-y.length||x[0]-y[0]),apart:cut[2],count:C[cut[0]][cut[1]],inner:Number.isFinite(inner)?inner:0,clean:cut[2]>(Number.isFinite(inner)?inner:0)};
   return out;
 }
-// 2026-12-11 (Donn): "small consistent differences are leads worth testing". Names the place of each counted fixed difference
+// 2026-12-11 (MycoGeeky): "small consistent differences are leads worth testing". Names the place of each counted fixed difference
 // (res.list from summarizeFixed), so it can be checked: region, alignment column, and position in the alignment's centre sequence.
 function fixedPlaces(list,o){
   o=o||{};const max=o.max||6,ctr=o.center,rn=r=>r==='unk'?'unlabelled region':r,nA=o.nameA||'A',nB=o.nameB||'B';
@@ -1609,7 +1609,7 @@ function groupStats(an,A,B,metric){
   return{intraA,intraB,inter,otherInter};
 }
 
-// 2026-12-11 (Donn): a group whose own sequences fall apart is a warning sign that it holds more than one species, whatever the
+// 2026-12-11 (MycoGeeky): a group whose own sequences fall apart is a warning sign that it holds more than one species, whatever the
 // A–B call. A split is reported when (1) the two parts are further apart than any two sequences within either part, (2) the link
 // between them is at least 2 differences (one can be a reading error), and (3) it is at least as wide as the closest A–B pair or
 // the cutoff, whichever is smaller. Separately, a spread at or above the cutoff is reported. Weak when both parts have 2 or more
@@ -1880,7 +1880,7 @@ async function genusSurvey(){
     for(const r of out.recs){const s=byName.get((r.ofName||'').toLowerCase())||(r.spec&&byName.get(binomial(r.spec.sci).toLowerCase()));
       if(s){s.recs.push(r);if(r.ofName&&r.ofName.toLowerCase()!==s.name.toLowerCase())s.syn.add(r.ofName);}
       else if(r.ofName&&!/\bsp\.?$/.test(r.ofName)){if(!unmatched.has(r.ofName))unmatched.set(r.ofName,[]);unmatched.get(r.ofName).push(r);}}
-    // 2026-12-04 (Donn): list each species' type specimens from GBIF (herbarium specimens and specimens cited in treatments), so the
+    // 2026-12-04 (MycoGeeky): list each species' type specimens from GBIF (herbarium specimens and specimens cited in treatments), so the
     // herbarium holding the type can be seen; RefSeq sequence records in GBIF duplicate GenBank and are not listed.
     let typesUnplaced=0;
     for(const sp of out.specs||[]){if(sp.basis==='MATERIAL_SAMPLE'||/RefSeq/i.test(sp.dataset))continue;
@@ -1991,7 +1991,7 @@ function genusForComparison(A,B,an){
 }
 function calFor(g){if(!g)return null;const k=Object.keys(state.cal||{}).find(x=>x.toLowerCase()===g.toLowerCase());return k?state.cal[k]:null;}
 function effThr(A,B,opt){
-  // 2026-12-04 (Donn): the genus standard describes the genus; it never sets the verdict's cutoff. A near-zero standard cutoff
+  // 2026-12-04 (MycoGeeky): the genus standard describes the genus; it never sets the verdict's cutoff. A near-zero standard cutoff
   // (Psilocybe: 0.075%, 74% of comparisons misplaced) otherwise turns close pairs into "separates" on fixed differences alone.
   const cal=calFor(genusForComparison(A,B,state.analysis));
   return{pct:opt.thr,src:(opt.thr===1.5?'the default fixed value':'your fixed setting')+(cal?` (the ${cal.genus} standard is shown for context and does not set the cutoff)`:''),cal};
@@ -2009,7 +2009,7 @@ async function buildCalibration(){
   const genus=genusOf($('#calGenus').value.trim());
   if(!genus){log('Enter a genus name, capitalized, e.g. Clitocybula.','bad');return;}
   const per=clamp(parseInt($('#calPer').value)||5,1,10),maxSp=clamp(parseInt($('#calMaxSp').value)||80,3,200);
-  // 2026-12-04 (Donn): a type-only picture, or an all-data picture from the sources ticked; every record keeps its source label
+  // 2026-12-04 (MycoGeeky): a type-only picture, or an all-data picture from the sources ticked; every record keeps its source label
   const mode=$('#calMode')?$('#calMode').value:'all',typesOnly=mode==='types';
   const useV=!typesOnly&&$('#calVoucher').checked,useUnv=!typesOnly&&!!($('#calUnv')&&$('#calUnv').checked),useINat=!typesOnly&&$('#calINat').checked,useProv=!typesOnly&&!!($('#calProv')&&$('#calProv').checked);
   const needV=!useUnv;
@@ -2142,7 +2142,7 @@ async function buildCalibration(){
   }catch(e){log(`Genus picture failed: ${e.message}`,'bad');calSet('Stopped with an error; see Activity.');}
   finally{$('#calGo').disabled=false;$('#calCancel').disabled=true;setTimeout(()=>$('#calBar').style.width='0',1200);}
 }
-/* 2026-12-04 (Donn): the genus portrait. Uses every sequence in the standard, not just one per species:
+/* 2026-12-04 (MycoGeeky): the genus portrait. Uses every sequence in the standard, not just one per species:
    - each sequence is aligned with its PORTRAIT_K most similar sequences by 8-mer overlap (all pairs would be too slow in a browser);
    - identical named pairs: different names, 0 differences over >= 300 compared positions;
    - groups without names: single-linkage at each threshold on those alignments (p-distance, standard rules);
@@ -2185,7 +2185,7 @@ async function portraitPass(st,cmp,diag){
   diag.push({label:'Barcode gaps and geography: sequences with a location (coordinates or a state, province or country)',n:all.filter(s=>s.geo&&(Number.isFinite(s.geo.lat)||s.geo.region)).length});
   return{n,edges:edges.length,k:PORTRAIT_K,identical,groups,isolated,srcCounts,nProv:st.filter(s=>s.arr.some(x=>x.prov)).length,gapGeo};
 }
-/* 2026-12-04 (Donn, step 4): barcode gaps and geography.
+/* 2026-12-04 (MycoGeeky, step 4): barcode gaps and geography.
    For each species: the usual (global) gap = closest other-species distance minus the largest within-species distance, using every
    sequence; the local gap uses only pairs of sequences collected near each other (both with precise coordinates within GAP_LOCAL_KM,
    or in the same US state or Canadian province). A species with no global gap but a positive local gap is one that ITS separates where
@@ -2468,7 +2468,7 @@ function resolveCall(an,A,B,opt,thrE,rec){
   let out=applyCoverageRule(an,ia,ib,resOf,rec);
   const bad=k=>an.items[k].qc.bad,ga=ia.filter(k=>!bad(k)),gb=ib.filter(k=>!bad(k));
   if(out.cls==='conspecific'&&(!ga.length||!gb.length)){const g=!ga.length?A:B,gi=!ga.length?ia:ib,ks=gi.map(k=>partialKind(an.items[k].regions)),sp=ks.every(x=>x==='ITS1')?'ITS1':ks.every(x=>x==='ITS2')?'ITS2':'';
-    // 2026-12-04 (Donn): a single spacer can delimit species, so the call stands; but no difference in one spacer says nothing about the other, so the label says which spacer it rests on.
+    // 2026-12-04 (MycoGeeky): a single spacer can delimit species, so the call stands; but no difference in one spacer says nothing about the other, so the label says which spacer it rests on.
     if(sp)return Object.assign({},out,{label:`ITS does not separate the sampled groups (over ${sp} only)`,spacerOnly:sp,evidence:[...out.evidence,`Every sequence in ${g} covers ${sp} only, so this call rests on ${sp}. ${sp==='ITS1'?'ITS2':'ITS1'} was not compared and may differ; add a full-length ITS sequence for ${g} to check.`]});
     return Object.assign({},out,{label:'Ambiguous: needs more data',cls:'ambiguous',evidence:[...out.evidence,`No sequence in ${g} has a recognisable ITS region (no 5.8S found), so the call is left open.`]});}
   if(out.cls!=='quality'&&out.cls!=='ambiguous'&&(ga.length<ia.length||gb.length<ib.length)&&ga.length&&gb.length){
@@ -2534,11 +2534,11 @@ function trustRating(an,A,B,thrE,rec){
   const fullGap=rec.gap,overlapMakers=Number.isFinite(fullGap)&&fullGap<=0?loo.filter(x=>x&&Number.isFinite(x.c.gap)&&x.c.gap>0).map(x=>x.k):[];
   if(odd.length||overlapMakers.length)cap(6,'Outliers','Moderate',[odd.length?`${odd.slice(0,3).map(s=>s.label).join(', ')} ${odd.length===1?'is':'are'} closest to a sequence of another genus`:'',overlapMakers.length?`dropping ${overlapMakers.slice(0,3).map(lab).join(' or ')} alone removes the overlap between the groups`:''].filter(Boolean).join('; ')+'.','Check the identification and trace of the sequences named.');
   // 7 (removed 2026-12-04): the genus standard no longer sets the cutoff, so it no longer bears on support for the call.
-  // 9 (2026-12-04, Donn): a 'does not separate' call is never rated above Weak. In the benchmark (Hebeloma, Russula, Laetiporus) such calls were
+  // 9 (2026-12-04, MycoGeeky): a 'does not separate' call is never rated above Weak. In the benchmark (Hebeloma, Russula, Laetiporus) such calls were
   // right about half the time whatever the other checks said, and a genus-wide standard cannot show that ITS resolves a given section or clade.
   if(rec.cls==='conspecific'){const cal=calFor(genusForComparison(A,B,an));
     cap(9,'ITS resolution','Weak',`ITS not separating two groups is weak evidence that they are one species: in some genera and sections accepted species share identical ITS.${cal&&cal.gapOf?` In the ${cal.genus} standard, ${cal.gapN} of ${cal.gapOf} species show a barcode gap; that is a genus-wide figure and says little about a single section or clade.`:''}`,'Check morphology and a second gene (TEF1, RPB2) before treating the groups as one species.');}
-  // 11 (2026-12-11, Donn): one group falling apart is a warning sign that it holds more than one species
+  // 11 (2026-12-11, MycoGeeky): one group falling apart is a warning sign that it holds more than one species
   for(const nt of structureNotes(an,A,B,opt,thrE.pct))cap(11,'Within-group structure',nt.level,nt.text,nt.next);
   // 8. stability: leave-one-out and bootstrap (starting values: 95% and 80%)
   if(nIA<2||nIB<2)cap(8,'Stability','Weak','Stability cannot be tested: a group has one sequence, so dropping or resampling it leaves nothing to compare.','Add sequences to the single-sequence group.');
@@ -2629,7 +2629,7 @@ function takeawayText(t){
   const unc=t.uncov||0,unTxt=unc?` ${unc} more position${unc===1?' differs':'s differ'} between the groups where not every sequence has data, so ${unc===1?'it is':'they are'} not counted.`:'';
   const where=t.fx.list&&t.fx.list.length?` (${fixedPlaces(t.fx.list,{center:t.center,short:true,nameA:t.A,nameB:t.B})})`:'';
   if(fxN&&fxN>=t.opt.minFixed)items.push(['key',`Every ${t.A} sequence differs from every ${t.B} sequence at ${fxN===1?'this place':`these ${fxN} places`}${where}. These distinguish the sequences compared under these settings.${unTxt}`,`${fxN} consistent difference${fxN===1?'':'s'}`]);
-  // 2026-12-11 (Donn): a few consistent differences are a lead worth testing, not a result and not noise
+  // 2026-12-11 (MycoGeeky): a few consistent differences are a lead worth testing, not a result and not noise
   else if(fxN)items.push(['key',`Every ${t.A} sequence differs from every ${t.B} sequence at ${fxN===1?'this place':`these ${fxN} places`}${where}. Fewer than the ${t.opt.minFixed} you set to call groups distinct, so treat ${fxN===1?'it':'them'} as a lead worth testing, not a result: a real difference should hold as more sequences from more places are added, and show up in a second gene (TEF1 or RPB2) or in morphology.${unTxt}`,`A lead to test: ${fxN===1?'one consistent difference':`${fxN} consistent differences`}`]);
   else items.push(['bad',`None of the differences is consistent across every sequence in both groups.${unTxt}`,'No consistent difference']);
   if(t.regs.length){const names={ITS1:'ITS1 (a variable spacer)','5.8S':'5.8S (a highly conserved region, which is unusual)',ITS2:'ITS2 (a variable spacer)',unk:'regions the tool could not label',SSU:'the neighboring small-subunit gene',LSU:'the neighboring large-subunit gene'};
@@ -2651,7 +2651,7 @@ function takeawayText(t){
   const std=t.cal&&t.pair?calSentences(t.cal,t.pair):null;
   return{head,sub,items,plain,next,std};
 }
-// 2026-12-11 (Donn): the points that matter come first, concerns before good signs, each with a short bold title, a colour and
+// 2026-12-11 (MycoGeeky): the points that matter come first, concerns before good signs, each with a short bold title, a colour and
 // an icon (never colour alone). How the numbers were counted folds away below.
 const TK_RANK={bad:0,warn:1,key:2,good:3},TK_ICON={bad:'!',warn:'!',key:'?',good:'✓'},TK_WORD={bad:'Concern',warn:'Caution',key:'Lead',good:'Good sign'};
 function tkPointsHTML(items){
@@ -2771,7 +2771,7 @@ function renderSites(){
 ['siteClass','siteReg','siteType','siteAmbOnly'].forEach(id=>$('#'+id).addEventListener('change',renderSites));
 $('#siteTable').addEventListener('click',e=>{const t=e.target.closest('th.sort');if(!t)return;const k=t.dataset.k,c=state.siteSort||{k:'col',d:1};state.siteSort=c.k===k?{k,d:-c.d}:{k,d:1};renderSites();});
 
-/* 2026-12-04 (Donn, step 2): haplotypes and an indel catalogue.
+/* 2026-12-04 (MycoGeeky, step 2): haplotypes and an indel catalogue.
    Haplotype: sequences with 0 differences under the run's counting settings over >= HAP_MIN_COVER of the shorter sequence, with
    every member identical to every other (as in the group split under Samples, findHaplotypes). Clean full-length reads are placed
    first; a read that fits several haplotypes is "uncertain".
@@ -2829,7 +2829,7 @@ function indelEvents(an){
     return{start:e.start,end:e.end,len:e.end-e.start+1,region:r1===r2?r1:`${r1}–${r2}`,pos,hp,bases:segs[0]||'',gapped,carriers,cls,tA,tB,skipped:hp&&hpRule};
   });
 }
-/* 2026-12-04 (Donn, step 3): place and season.
+/* 2026-12-04 (MycoGeeky, step 3): place and season.
    Phase 1, well-defined haplotypes: >= GEO_MIN_CLEAN clean reads (full length, < 3 ambiguity codes); >= 1 solid difference from the
      nearest haplotype under the standard's rules (substitution between definite bases or a non-homopolymer indel); at least one clean
      read not from Nanopore, so the difference is not carried by Nanopore error alone.

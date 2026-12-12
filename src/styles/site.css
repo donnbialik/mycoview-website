@@ -242,7 +242,7 @@
 .fungal-person-caption span{font-size:.8rem;color:#4e6858}
 .fungal-person-caption small{font-size:.65rem;color:#6a746a}
 
-/* "I do this" badge on research areas Donn works in, and the "Closer to home" story */
+/* "I do this" badge on research areas Geeky works in, and the "Closer to home" story */
 .fungal-field-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px}
 .mine-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 4px;border-radius:30px;background:#f3e3c8;color:#5a4318;font:700 .68rem var(--ds-font-body);letter-spacing:.04em;white-space:nowrap}
 .mine-badge img{width:18px;height:18px;object-fit:contain}.mine-badge{text-decoration:none}.mine-badge:hover{background:#ead29e}.mine-badge:focus-visible{outline:3px solid #9b7229;outline-offset:3px}#surveys,#my-inat,#ampg{scroll-margin-top:24px}

@@ -41,7 +41,7 @@ for (const [slug, [title, description]] of Object.entries(tools)) {
   const ld = JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'WebApplication', name: title.split(':')[0], description, url, applicationCategory: 'ScienceApplication', operatingSystem: 'Any (web browser)', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@type': 'Person', '@id': `${SITE}/about/#donn`, name: 'Donn Bialik' }, publisher: { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'MycoView' } },
+      { '@type': 'WebApplication', name: title.split(':')[0], description, url, applicationCategory: 'ScienceApplication', operatingSystem: 'Any (web browser)', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@type': 'Person', '@id': `${SITE}/about/#mycogeeky`, name: 'MycoGeeky' }, publisher: { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'MycoView' } },
       { '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'MycoView', item: `${SITE}/` },
         { '@type': 'ListItem', position: 2, name: 'Investigate', item: `${SITE}/investigate/` },

@@ -7,7 +7,7 @@ export type PageKind = 'home' | 'about' | 'article' | 'page';
 
 const SITE = 'https://mycoview.com';
 const ORG_ID = `${SITE}/#organization`;
-const PERSON_ID = `${SITE}/about/#donn`;
+const PERSON_ID = `${SITE}/about/#mycogeeky`;
 
 // Readable names for path segments, used in breadcrumbs. Anything not listed falls back to Title Case.
 const SEGMENT_NAMES: Record<string, string> = {
@@ -25,8 +25,8 @@ const organization = {
 };
 
 const person = {
-  '@type': 'Person', '@id': PERSON_ID, name: 'Donn Bialik', alternateName: 'MycoGeeky', url: `${SITE}/about/`,
-  description: 'Mycology researcher, educator and community builder, known as MycoGeeky.',
+  '@type': 'Person', '@id': PERSON_ID, name: 'MycoGeeky', url: `${SITE}/about/`,
+  description: 'Mycology researcher, educator and community builder in Northeast Ohio.',
   knowsAbout: ['Mycology', 'Fungal taxonomy', 'DNA barcoding', 'iNaturalist', 'Mushroom cultivation'],
   sameAs: [inaturalistProfile, mycogeekyYouTube, podcastUrl].filter(Boolean),
 };
@@ -70,7 +70,7 @@ export function pageJsonLd(opts: { path: string; title: string; description: str
     graph.push({
       '@type': 'Article', headline: title, description, url, mainEntityOfPage: url, inLanguage: 'en', ...dates,
       ...(image ? { image } : {}),
-      author: { '@type': 'Person', '@id': PERSON_ID, name: 'Donn Bialik', url: `${SITE}/about/` },
+      author: { '@type': 'Person', '@id': PERSON_ID, name: 'MycoGeeky', url: `${SITE}/about/` },
       publisher: { '@type': 'Organization', '@id': ORG_ID, name: 'MycoView', url: `${SITE}/` },
     });
   } else {

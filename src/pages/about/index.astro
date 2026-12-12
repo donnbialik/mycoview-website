@@ -4,14 +4,14 @@ import Base from '../../layouts/Base.astro';
 import { contactEmail } from '../../data/site';
 const email = contactEmail;
 const inquiry = (subject: string) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
-const bio = 'Donn Bialik, known as MycoGeeky, is an independent mycology researcher, educator, community builder and iNaturalist Ambassador based in Northeast Ohio. He hosted more than 130 episodes of The MycoGeeky Podcast over four years, sharing in-depth conversations about mushrooms and helping enthusiasts develop practical skills. His current work includes collaborative species descriptions and permitted fungal surveys. Through MycoView and the developing Northeast Ohio Mycology Collaborative (NEO Myco), he brings together scientific storytelling, accessible research tools, and opportunities to learn and contribute. His guiding question: what could people who love mushrooms discover together?';
+const bio = 'MycoGeeky is an independent mycology researcher, educator, community builder and iNaturalist Ambassador based in Northeast Ohio. He hosted more than 130 episodes of The MycoGeeky Podcast over four years, sharing in-depth conversations about mushrooms and helping enthusiasts develop practical skills. His current work includes collaborative species descriptions and permitted fungal surveys. Through MycoView and the developing Northeast Ohio Mycology Collaborative (NEO Myco), he brings together scientific storytelling, accessible research tools, and opportunities to learn and contribute. His guiding question: what could people who love mushrooms discover together?';
 const talks = [
   { title: 'A Closer Look at Fungi', text: 'How slowing down, noticing details, and sharing observations can deepen your understanding of fungi—and give you a practical place to begin.' },
   { title: 'From Mushroom Walk to Meaningful Research', text: 'How clubs can build achievable projects, document useful observations, and connect members with research opportunities.' },
   { title: 'Beyond the Mushroom Photo', text: 'What observations, specimens, microscopy, and DNA can each tell us—and how to recognize the limits of the evidence.' },
 ];
 ---
-<Base kind="about" title="Donn Bialik · Meet MycoGeeky" description="Meet Donn Bialik (MycoGeeky): NE Ohio mycology researcher, educator and community builder. His research, story, podcast and speaking topics.">
+<Base kind="about" title="Meet MycoGeeky" description="Meet MycoGeeky: NE Ohio mycology researcher, educator and community builder. His research, story, podcast and speaking topics.">
   <div class="about-page">
     <section class="about-hero" aria-labelledby="about-title">
       <div class="about-hero-copy">
@@ -20,7 +20,7 @@ const talks = [
         <p>Based in Northeast Ohio. Usually following a question into the woods—or introducing two people who really ought to know each other.</p>
         <div class="about-actions"><a class="mv-primary" href="#research">Explore my work</a><a class="mv-secondary" href="#speaking">Speaking &amp; press</a></div>
       </div>
-      <figure class="about-portrait"><Photo src="mycogeeky-1.jpg" alt="Donn Bialik, MycoGeeky, holding two mushrooms with an exuberant expression" loading="eager" fetchpriority="high" /></figure>
+      <figure class="about-portrait"><Photo src="mycogeeky-1.jpg" alt="MycoGeeky holding two mushrooms with an exuberant expression" loading="eager" fetchpriority="high" /></figure>
     </section>
 
     <nav class="about-nav" aria-label="On this page"><a href="#story">My story</a><a href="#research">Research</a><a href="#together">NEO Myco &amp; community</a><a href="#speaking">Speaking</a><a href="#press">Press resources</a></nav>
@@ -60,11 +60,11 @@ const talks = [
     <section class="about-section" id="speaking" aria-labelledby="speaking-title">
       <div class="about-heading"><h2 id="speaking-title">Bring your curiosity. <br/><em>Let’s put it to work.</em></h2><p>Invite me to your mushroom club, festival, or community event for accessible science, lively stories, and practical next steps. Let’s discuss a talk, workshop, or conversation suited to your audience.</p></div>
       <div class="about-talks">{talks.map((talk, i) => <article><h3>{talk.title}</h3><p>{talk.text}</p></article>)}</div>
-      <div class="about-booking"><a class="mv-primary" href={inquiry('Speaking inquiry for Donn / MycoGeeky')}>Invite MycoGeeky to speak</a><p>Tell me about your audience, location, dates, and the questions you’d like to explore.</p></div>
+      <div class="about-booking"><a class="mv-primary" href={inquiry('Speaking inquiry for MycoGeeky')}>Invite MycoGeeky to speak</a><p>Tell me about your audience, location, dates, and the questions you’d like to explore.</p></div>
     </section>
 
     <section class="about-section about-press" id="press" aria-labelledby="press-title">
-      <div><h2 id="press-title">A few useful details.</h2><p>For interviews, event introductions, photographs, and research inquiries.</p><a class="mv-inline-link" href={inquiry('Press inquiry for Donn / MycoGeeky')}>{email}</a></div>
+      <div><h2 id="press-title">A few useful details.</h2><p>For interviews, event introductions, photographs, and research inquiries.</p><a class="mv-inline-link" href={inquiry('Press inquiry for MycoGeeky')}>{email}</a></div>
       <div class="about-press-materials">
         <details open><summary>Short biography</summary><p id="short-bio">{bio}</p><button id="copy-bio" type="button" hidden>Copy biography</button><span id="copy-status" role="status" aria-live="polite"></span></details>
         <details><summary>Photographs &amp; event materials</summary><p>Email me for a portrait, the appropriate photographer credit, and a biography or topic description tailored to your event.</p><a class="mv-inline-link" href={inquiry('Photo and event materials request')}>Request materials</a></details>
