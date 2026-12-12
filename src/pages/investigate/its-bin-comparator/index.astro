@@ -1,0 +1,25 @@
+---
+// PUBLIC page: what the ITS Bin Comparator is and who can use it. The tool itself is restricted and lives at
+// /explorer/comparator/ (Cloudflare Access sign-in, then functions/explorer/comparator/_middleware.js).
+import Base from '../../../layouts/Base.astro';
+import { tools } from '../../../data/tools';
+const tool = tools.find((t) => t.id === 'its-comparison')!;
+---
+<Base kind="article" tier="lab" title="ITS Bin Comparator" description="Compare two groups of fungal ITS sequences and see their within- and between-group differences. By invitation: sign-in needed.">
+  <section class="station-hero station-hero-solo"><div class="station-hero-copy">
+    <h1>ITS Bin Comparator</h1>
+    <p class="lead">{tool.description}</p>
+    <div class="tag-row"><span class="tag">experimental</span><span class="tag neutral">Not independently evaluated</span><span class="tag neutral">By invitation</span></div>
+  </div></section>
+  <section class="section soft"><div class="container narrow">
+    <h2>Who can use it</h2>
+    <p>The comparator is open to invited collaborators and to reviewers of the <a href="/investigate/explorer/">Barcode Reliability Explorer</a>. Sign in with the e-mail address you were invited with; you will receive a one-time code, so there is no password to remember.</p>
+    <p><a class="button primary" href="/explorer/comparator/">Sign in and open the comparator</a></p>
+    <p class="muted small">Not invited yet? Ask through the <a href="/connect/">contact page</a>.</p>
+  </div></section>
+  <section class="section"><div class="container narrow">
+    <h2>What it cannot establish</h2>
+    <ul>{tool.limitations.map((l) => <li>{l}</li>)}</ul>
+    <p><a href="/investigate/its-bin-comparator/methods/">How this tool works: methods and validation</a></p>
+  </div></section>
+</Base>

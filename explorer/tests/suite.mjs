@@ -44,7 +44,7 @@ export function suite(test, ctx) {
   });
   test('owner applies the schema once; it is recorded and audited', async () => {
     const m = await as(OWNER, 'POST', 'admin/migrate', {});
-    assert.equal(m.status, 200, JSON.stringify(m.body)); assert.deepEqual(m.body.applied, ['0001_release1', '0002_supplements', '0003_genus_decisions', '0004_question_set_withdrawals', '0005_working_sets', '0006_question_passes', '0007_placement_jobs', '0008_tree_reviews']);
+    assert.equal(m.status, 200, JSON.stringify(m.body)); assert.deepEqual(m.body.applied, ['0001_release1', '0002_supplements', '0003_genus_decisions', '0004_question_set_withdrawals', '0005_working_sets', '0006_question_passes', '0007_placement_jobs', '0008_tree_reviews', '0009_tool_members']);
     assert.deepEqual((await as(OWNER, 'POST', 'admin/migrate', {})).body.applied, []);
     assert.ok((await as(OWNER, 'GET', 'admin/status')).body.migrations.every(x => x.applied && !x.changed_since_applied));
   });
@@ -344,5 +344,33 @@ export function suite(test, ctx) {
       "UPDATE questions SET subject = 'x'", 'DELETE FROM question_sets', 'DELETE FROM question_set_withdrawals',
       "UPDATE ws_records SET role = 'excluded'", 'DELETE FROM ws_snapshots', "UPDATE ws_changes SET value = 'x'", 'DELETE FROM ws_changes'])
       await assert.rejects(ctx.db(sql), undefined, sql);
+  });
+  test('comparator members: owner-only management; members get the comparator but none of the Explorer', async () => {
+    const M1 = 'member@example.org';
+    assert.equal((await as(R1, 'POST', 'members', { email: M1, display_name: 'Member One', kind: 'collaborator' })).status, 403, 'reviewers cannot add members');
+    assert.equal((await as(OWNER, 'POST', 'members', { email: 'not-an-email', display_name: 'X', kind: 'collaborator' })).status, 400);
+    assert.equal((await as(OWNER, 'POST', 'members', { email: 'z@example.org', display_name: 'Z', kind: 'owner' })).status, 400, 'unknown kind refused');
+    assert.equal((await as(OWNER, 'POST', 'members', { email: M1, display_name: 'Member One', kind: 'collaborator' })).status, 201);
+    assert.equal((await as(OWNER, 'POST', 'members', { email: M1.toUpperCase(), display_name: 'Again', kind: 'neo-myco' })).status, 409, 'one row per e-mail, case-insensitive');
+    const list = await as(OWNER, 'GET', 'members'); assert.equal(list.status, 200);
+    const m = list.body.members.find(x => x.email === M1); assert.equal(m.active, 1); assert.equal(m.kind, 'collaborator');
+    for (const p of ['me', 'cases', 'releases/synthetic-v1/records.json', 'question-sets', 'members'])
+      assert.equal((await as(M1, 'GET', p)).status, 403, `a member is refused ${p}`);
+    if (ctx.page) {
+      assert.equal((await ctx.page('/explorer/comparator/', null)).status, 401, 'no sign-in, no comparator');
+      assert.equal((await ctx.page('/explorer/comparator/', keys.forge(M1))).status, 401, 'forged sign-in refused');
+      assert.equal((await ctx.page('/explorer/comparator/', keys.sign('stranger@example.org'))).status, 403, 'unknown e-mail refused');
+      for (const e of [OWNER, R2, M1]) {
+        const r = await ctx.page('/explorer/comparator/', keys.sign(e)); assert.equal(r.status, 200, e);
+        assert.match(r.headers.get('cache-control') || '', /no-store/); assert.match(r.headers.get('x-robots-tag') || '', /noindex/);
+      }
+      assert.equal((await ctx.page('/explorer/comparator/tour.js', keys.sign('stranger@example.org'))).status, 403, 'its files are gated too');
+      assert.equal((await as(OWNER, 'POST', `members/${m.id}/active`, { enabled: false })).status, 200);
+      assert.equal((await ctx.page('/explorer/comparator/', keys.sign(M1))).status, 403, 'deactivation takes effect immediately');
+      assert.equal((await ctx.page('/explorer/comparator/', keys.sign(OBS))).status, 403, 'deactivated reviewers lose the comparator too');
+      assert.equal((await as(OWNER, 'POST', `members/${m.id}/active`, { enabled: true })).status, 200);
+      assert.equal((await ctx.page('/explorer/comparator/', keys.sign(M1))).status, 200);
+    }
+    if (ctx.db) await assert.rejects(ctx.db('DELETE FROM members'), undefined, 'members are never deleted');
   });
 }

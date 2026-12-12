@@ -212,7 +212,7 @@ import vm from 'node:vm';
 const SYN = JSON.parse(readFileSync(new URL('./fixtures/atlas/synthetic/cases.json', import.meta.url), 'utf8'));
 const syn = id => SYN.cases.find(c => c.id === id);
 const comparatorCore = (() => {
-  const html = readFileSync(new URL('../public/investigate/its-bin-comparator/index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../public/explorer/comparator/index.html', import.meta.url), 'utf8');
   const ctx = vm.createContext({});
   vm.runInContext(html.slice(html.indexOf('/*CORE-START*/'), html.indexOf('/*CORE-END*/')) + ';globalThis.C={align,compareAln};', ctx);
   return ctx.C;

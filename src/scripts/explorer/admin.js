@@ -26,6 +26,7 @@ async function loadAll() {
     <td><input type="checkbox" data-id="${r.id}" data-k="formal" ${r.formal_reviews_enabled ? 'checked' : ''} aria-label="Formal reviews for ${esc(r.display_name)}" /></td>
     <td>${r.role === 'owner' ? 'yes' : `<input type="checkbox" data-id="${r.id}" data-k="active" ${r.active ? 'checked' : ''} aria-label="Account active for ${esc(r.display_name)}" />`}</td>
     <td>${r.role === 'owner' ? 'all' : `<input type="text" data-genera="${r.id}" value="${esc((r.genera || []).join(', '))}" placeholder="all genera" aria-label="Genera ${esc(r.display_name)} may answer for" />`}</td></tr>`).join('');
+  await loadMembers();
   const { sets } = await api('question-sets?withdrawn=1');
   $('ledgers').innerHTML = sets.length ? '<ul>' + sets.map(x => `<li>${esc(x.genus)} · ${esc(x.id)} · ${x.withdrawn ? `<strong>withdrawn</strong>${x.withdrawn.replaced_by ? ' (replaced by ' + esc(x.withdrawn.replaced_by) + ')' : ''}` : Object.entries(x.status_counts).map(([k, n]) => `${n} ${esc(k)}`).join(', ')}
     <button class="secondary" type="button" data-ledger="${esc(x.id)}">Download the ledger</button>${x.withdrawn ? '' : ` <button class="secondary" type="button" data-withdraw="${esc(x.id)}">Withdraw</button>`}</li>`).join('') + '</ul>' : 'No question sets yet.';
@@ -206,4 +207,27 @@ $('wimport').addEventListener('click', async () => {
       ` <a href="/explorer/working-set/?genus=${encodeURIComponent(r.genus)}">Open the working set</a>`);
     await loadAll();
   } catch (e) { say('wmsg', 'bad', `<strong>${esc(e.message)}</strong>` + (Array.isArray(e.detail) ? list(e.detail) : '')); }
+});
+
+// ---- comparator members (members.js): tool access only, never Explorer evidence.
+async function loadMembers() {
+  try {
+    const { members } = await api('members');
+    $('mems').innerHTML = members.length ? members.map(m => `<tr><td>${esc(m.display_name)}<div class="muted small">${esc(m.email)}</div></td><td>${esc(m.kind)}</td>
+      <td><input type="checkbox" data-mid="${m.id}" ${m.active ? 'checked' : ''} aria-label="Comparator access for ${esc(m.display_name)}" /></td></tr>`).join('')
+      : '<tr><td colspan="3" class="muted">No members yet.</td></tr>';
+  } catch (e) { $('mems').innerHTML = `<tr><td colspan="3" class="muted">${esc(e.message)}</td></tr>`; }
+}
+$('m-add').addEventListener('click', async () => {
+  try { const email = $('m-email').value.trim(), name = $('m-name').value.trim(), kind = $('m-kind').value;
+    await post('members', { email, display_name: name, kind }); say('mmsg', 'ok', 'Added.'); await loadMembers();
+    $('minviteText').value = `Hello ${name},\n\nI have given you access to the ITS Bin Comparator on MycoView. It compares groups of fungal ITS sequences and shows their within- and between-group differences.\n\nOpen ${location.origin}/explorer/comparator/ and sign in with this e-mail address (${email}); you will receive a one-time code, so there is no password.\n\nHow it works: ${location.origin}/investigate/its-bin-comparator/methods/\n\nThank you!`;
+    $('minvite').hidden = false; }
+  catch (e) { say('mmsg', 'bad', esc(e.message)); }
+});
+$('minviteCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('minviteText').value); say('mmsg', 'ok', 'Invitation copied.'); } catch { $('minviteText').select(); } });
+$('mems').addEventListener('change', async ev => {
+  const t = ev.target; if (!t.dataset.mid) return;
+  try { await post(`members/${t.dataset.mid}/active`, { enabled: t.checked }); say('mmsg', 'ok', t.checked ? 'Access restored.' : 'Access removed.'); await loadMembers(); }
+  catch (e) { say('mmsg', 'bad', esc(e.message)); t.checked = !t.checked; }
 });

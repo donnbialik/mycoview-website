@@ -373,4 +373,21 @@ export const MIGRATIONS = [
          BEGIN SELECT RAISE(ABORT, 'this tree has been withdrawn'); END`,
     ],
   },
+  {
+    // Tool members (members.js). People the owner lets use restricted tools, today the ITS Bin Comparator, WITHOUT
+    // making them Explorer reviewers: a member sees none of the evidence, reviews or genus questions. Active
+    // reviewers and observers can use the comparator too. kind records why someone is a member ('collaborator',
+    // or 'neo-myco' for club members later). Members are never deleted: deactivate instead, so the history stays.
+    id: '0009_tool_members',
+    statements: [
+      `CREATE TABLE members (
+         id INTEGER PRIMARY KEY,
+         email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+         display_name TEXT NOT NULL,
+         kind TEXT NOT NULL CHECK (kind IN ('collaborator', 'neo-myco')),
+         active INTEGER NOT NULL DEFAULT 1,
+         created_at TEXT NOT NULL)`,
+      `CREATE TRIGGER members_no_delete BEFORE DELETE ON members BEGIN SELECT RAISE(ABORT, 'members are never deleted; deactivate instead'); END`,
+    ],
+  },
 ];

@@ -1,4 +1,4 @@
-// Regression tests for the ITS Bin Comparator (public/investigate/its-bin-comparator/index.html).
+// Regression tests for the ITS Bin Comparator (public/explorer/comparator/index.html).
 // Added by the December 2026 audit. Run with: npm run test:comparator
 //
 // 1. Core numbers: alignment score and every per-pair count for fixture pairs under all 18 settings combinations, against values
@@ -13,7 +13,7 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import { JSDOM, VirtualConsole } from 'jsdom';
 
-const PAGE = new URL('../public/investigate/its-bin-comparator/index.html', import.meta.url);
+const PAGE = new URL('../public/explorer/comparator/index.html', import.meta.url);
 const html = readFileSync(PAGE, 'utf8');
 const FX = JSON.parse(readFileSync(new URL('./fixtures/its-bin-comparator/core-expected.json', import.meta.url), 'utf8'));
 const close = (a, b, msg) => {
