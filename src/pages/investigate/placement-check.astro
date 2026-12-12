@@ -35,9 +35,10 @@ const status = [
     <h2>How it decides</h2>
     <ol class="muted">
       <li><strong>Finding the group.</strong> Your sequence is compared with NCBI's curated set of fungal ITS sequences, about 20,000 records, nearly all from type specimens. A family or genus is named only when most of the closest records agree <em>and</em> the best match is close enough for that rank (94.3% for a genus, 88.5% for a family; Vu et al. 2019). One mislabelled record cannot decide it.</li>
-      <li><strong>Choosing the tree.</strong> If a curated tree exists for that genus, the sequence goes on it. Each tree also holds the neighbouring genera, so it can tell when a sequence does not belong. You can also choose a genus yourself.</li>
+      <li><strong>Choosing the tree.</strong> If a curated tree exists for that genus, the sequence goes on it. Each tree also holds the neighbouring genera, so it can tell when a sequence does not belong. If none fits, the tool builds a tree for your job from GenBank and iNaturalist records of the closest genera. Those results say plainly that the names are as filed and nothing is benchmarked, so treat them as a lead. You can also choose a genus yourself.</li>
       <li><strong>Three independent questions.</strong> Where does it land on the tree (EPA-ng)? Which records does it group with, by the tree (mPTP) and by distances (ASAP)? How close is it to each record (adjusted identity, the MycoBLAST rules)? The verdict needs these to agree.</li>
       <li><strong>Where each name comes from.</strong> Every reference records what its name rests on: a type specimen, an expert's identification of a kept specimen, a published study, or only the sequence itself. Names that came from the sequence are shown but never count as support, so a name cannot support itself.</li>
+      <li><strong>Showing the tree.</strong> Each result draws the part of the tree around your sequence in text, with branch support, and can be copied as a comment for the iNaturalist observation.</li>
     </ol>
     <h2 style="margin-top:40px">The four verdicts</h2>
     <div class="xp-panel xp-scroll"><table><thead><tr><th>Verdict</th><th>What it takes</th></tr></thead>
@@ -49,7 +50,7 @@ const status = [
     <h2 style="margin-top:40px">Learn to read a result</h2>
     <p class="muted">Every number in a result links to a short explanation: what it measures, what a good value looks like, and how it can mislead. <a href={DOCS}>Reading a result</a> walks through each part. The engine, its methods and its reference data are open: <a href={ENGINE}>mycoview-placement on GitHub</a> (BSD 3-Clause).</p>
     <h2 style="margin-top:40px">Credits</h2>
-    <p class="muted small">Adjusted identity follows the MycoBLAST approach (Stephen Russell, Mycota Lab). Family and genus come from NCBI RefSeq Targeted Loci, fungal ITS (Schoch et al. 2014) with thresholds from Vu et al. 2019. Placement and grouping use MAFFT, trimAl, IQ-TREE, RAxML-NG, EPA-ng, gappa, mPTP and ASAP; each result lists every program and version it used.</p>
+    <p class="muted small">Adjusted identity follows the MycoBLAST approach (Stephen Russell, Mycota Lab). Family and genus come from NCBI RefSeq Targeted Loci, fungal ITS (Schoch et al. 2014) with thresholds from Vu et al. 2019. Placement and grouping use MAFFT, trimAl, IQ-TREE, RAxML-NG, EPA-ng, gappa, mPTP and ASAP; each result lists every program and version it used. The text tree excerpt follows the format of the excerpts Synnemata (Harte Singer and Joshua Walker) posts with its identifications on iNaturalist; MycoView draws its own from its own trees.</p>
     <p style="margin-top:30px"><a class="button primary" href="/explorer/placement/">Sign in to the Placement Check</a> <span class="muted small">For people the site owner has added.</span></p>
   </div></section>
 </Base>
