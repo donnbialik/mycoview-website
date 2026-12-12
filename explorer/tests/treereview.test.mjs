@@ -58,6 +58,15 @@ test('contract: the synthetic tree passes; broken ones are refused with reasons'
   assert.ok(validateTreeBundle({ ...bundle, review: { 'XX000002.1': { why_flagged: 'x', concern: 'y', tree_agrees: 'yes' } } }).some(e => e.includes('tree_agrees')));
 });
 
+test('contract: optional paper links, sections and clock', () => {
+  const clock = { rate_per_site_per_myr: 0.0031, rate_low: 0.00142, rate_high: 0.00584, source: 'Ryberg & Matheny 2012', url: 'https://doi.org/10.1098/rspb.2011.2428', caveat: 'rough' };
+  assert.deepEqual(validateTreeBundle({ ...bundle, papers: { 'XX000002.1': { cite: 'A paper', url: 'https://doi.org/10.1/x' } }, sections: [{ name: 'sect. A', indicators: ['G a'] }], clock }), []);
+  assert.ok(validateTreeBundle({ ...bundle, papers: { NOPE: { url: 'https://x' } } }).some(e => e.includes('not a tip')));
+  assert.ok(validateTreeBundle({ ...bundle, papers: { 'XX000002.1': { url: 'javascript:alert(1)' } } }).some(e => e.includes('https')));
+  assert.ok(validateTreeBundle({ ...bundle, sections: [{ name: 'x' }] }).some(e => e.includes('sections')));
+  assert.ok(validateTreeBundle({ ...bundle, clock: { ...clock, rate_low: 0.01 } }).some(e => e.includes('clock')));
+});
+
 test('outcome: open, answered, disputed (a rename counts with its name)', () => {
   assert.equal(tipOutcome([]).status, 'open');
   assert.equal(tipOutcome([{ choice: 'use' }, { choice: 'use' }]).status, 'answered');
