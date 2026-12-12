@@ -1,0 +1,55 @@
+---
+// PUBLIC page: what the Placement Check is, how it decides, what it is not, and how well it has been tested.
+// It holds no job data; the tool itself is at /explorer/placement/ behind sign-in, for people the owner adds.
+import Base from '../../layouts/Base.astro';
+import '../../styles/explorer.css';
+const ENGINE = 'https://github.com/donnbialik/mycoview-placement';
+const DOCS = `${ENGINE}/blob/main/docs/reading-a-result.md`;
+const verdicts = [
+  ['Groups with a known species', 'Both grouping methods put it with documented records of a described species, and its identity is inside the range that, for this genus, separates same-species pairs from different-species pairs. "Same as A or B" means a pair the curator says ITS cannot tell apart.'],
+  ['Groups with another provisional', 'Both methods group it with a provisional (not yet described) name, inside that name\u2019s identity range, and no described species in its group is inside the range. A lead for a curator to compare; an ITS grouping alone is no reason to merge names.'],
+  ['Stands apart from documented species', 'Both methods keep it on its own, and it is outside the identity range of every documented species. On ITS alone this is not evidence of a new species: the closest species may be unsampled.'],
+  ['Cannot tell yet', 'The evidence is missing, weak or conflicting, it lands among the neighbouring genera kept in the tree, or no curated tree exists for its genus. The result always says which.'],
+];
+const status = [
+  ['Placement Check (this tool)', 'experimental · by invitation', 'Development status, not scientific validation.'],
+  ['Clitocybula verdicts', 'benchmarked: 77 right, 0 wrong, 1 unresolved', 'Each documented record was hidden and put back. 45 of 45 "same as a described species" and 32 of 32 "not Clitocybula" calls were right.'],
+  ['Megacollybia verdicts', 'benchmarked: 125 right, 0 wrong, 20 unresolved', 'Same test. Some species pairs share their ITS; the tool says so instead of choosing between them.'],
+  ['Finding the group (family and genus)', 'new, 12 Dec 2026 · not yet benchmarked', 'Agreement among the closest records in NCBI’s curated fungal ITS set, with published thresholds. Groups the set covers thinly are named only to order.'],
+  ['Other genera', 'no curated tree yet', 'The tool says where the sequence belongs and logs the genus as wanted; the most-requested genera are built next.'],
+];
+---
+<Base kind="article" tier="lab" title="Placement Check" description="Known or new? Place an ITS sequence on a curated reference tree and see what it groups with, evidence shown. A research tool, not an identification service.">
+  <section class="station-hero station-hero-solo"><div class="station-hero-copy">
+    <h1>Known or new?</h1>
+    <p class="lead">Paste an ITS sequence, with or without a genus. The Placement Check works out where it belongs, places it on a curated reference tree for that genus, and tells you whether it groups with a known species, groups with another provisional, stands apart from documented species, or cannot be told yet. Every verdict shows the evidence behind it, and where each reference name comes from.</p>
+    <div class="tag-row"><span class="tag">experimental</span><span class="tag neutral">Science: not validated as an identification method</span><span class="tag neutral">By invitation</span></div>
+  </div></section>
+
+  <section class="section soft"><div class="container narrow xp" style="padding:0">
+    <h2>What it is not</h2>
+    <p><strong>It is not an identification service, and a verdict is not a species delimitation.</strong> The grouping methods it uses can split populations as readily as species. Treat every verdict as a lead to check with specimens, morphology and other evidence. The tool never renames, merges or describes anything.</p>
+  </div></section>
+
+  <section class="section"><div class="container xp" style="padding:0">
+    <h2>How it decides</h2>
+    <ol class="muted">
+      <li><strong>Finding the group.</strong> Your sequence is compared with NCBI's curated set of fungal ITS sequences, about 20,000 records, nearly all from type specimens. A family or genus is named only when most of the closest records agree <em>and</em> the best match is close enough for that rank (94.3% for a genus, 88.5% for a family; Vu et al. 2019). One mislabelled record cannot decide it.</li>
+      <li><strong>Choosing the tree.</strong> If a curated tree exists for that genus, the sequence goes on it. Each tree also holds the neighbouring genera, so it can tell when a sequence does not belong. You can also choose a genus yourself.</li>
+      <li><strong>Three independent questions.</strong> Where does it land on the tree (EPA-ng)? Which records does it group with, by the tree (mPTP) and by distances (ASAP)? How close is it to each record (adjusted identity, the MycoBLAST rules)? The verdict needs these to agree.</li>
+      <li><strong>Where each name comes from.</strong> Every reference records what its name rests on: a type specimen, an expert's identification of a kept specimen, a published study, or only the sequence itself. Names that came from the sequence are shown but never count as support, so a name cannot support itself.</li>
+    </ol>
+    <h2 style="margin-top:40px">The four verdicts</h2>
+    <div class="xp-panel xp-scroll"><table><thead><tr><th>Verdict</th><th>What it takes</th></tr></thead>
+      <tbody>{verdicts.map(([a, b]) => <tr><td><strong>{a}</strong></td><td class="muted">{b}</td></tr>)}</tbody></table></div>
+    <h2 style="margin-top:40px">How well it has been tested</h2>
+    <div class="xp-panel xp-scroll"><table><thead><tr><th>Part</th><th>Status</th><th>What that means</th></tr></thead>
+      <tbody>{status.map(([a, b, c]) => <tr><td><strong>{a}</strong></td><td>{b}</td><td class="muted">{c}</td></tr>)}</tbody></table></div>
+    <p class="muted small">A benchmark hides one record with a reliable name at a time and asks the tool to place it again. It measures how the tool does on records like the ones it has, not on every sequence you might send.</p>
+    <h2 style="margin-top:40px">Learn to read a result</h2>
+    <p class="muted">Every number in a result links to a short explanation: what it measures, what a good value looks like, and how it can mislead. <a href={DOCS}>Reading a result</a> walks through each part. The engine, its methods and its reference data are open: <a href={ENGINE}>mycoview-placement on GitHub</a> (BSD 3-Clause).</p>
+    <h2 style="margin-top:40px">Credits</h2>
+    <p class="muted small">Adjusted identity follows the MycoBLAST approach (Stephen Russell, Mycota Lab). Family and genus come from NCBI RefSeq Targeted Loci, fungal ITS (Schoch et al. 2014) with thresholds from Vu et al. 2019. Placement and grouping use MAFFT, trimAl, IQ-TREE, RAxML-NG, EPA-ng, gappa, mPTP and ASAP; each result lists every program and version it used.</p>
+    <p style="margin-top:30px"><a class="button primary" href="/explorer/placement/">Sign in to the Placement Check</a> <span class="muted small">For people the site owner has added.</span></p>
+  </div></section>
+</Base>
