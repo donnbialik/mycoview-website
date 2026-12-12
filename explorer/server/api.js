@@ -19,6 +19,7 @@ import * as Q from './decisions.js';
 import * as WS from './workingset.js';
 import * as PJ from './placementjobs.js';
 import * as TR from './treereview.js';
+import * as MB from './members.js';
 
 const DECISIONS = ['accept name', 'other name', 'reject as reference', 'unresolved'];
 const VOUCHER = ['yes', 'no', 'unknown'];
@@ -408,6 +409,7 @@ export async function onRequest(context) {
       await audit(env, me.email, 'accept outcome into a future release', c.id, { acceptance_id: res.id, target_release: b.target_release, basis: formal.map(r => r.id) });
       return json({ accepted: true, acceptance_id: res.id, target_release: b.target_release, note: 'recorded for a future release; the current release is unchanged' }, 201);
     }
+    if (parts[0] === 'members') return MB.ownerRequest(request, env, me, parts, { ...H, audit });
     if (M === 'GET' && parts[0] === 'reviewers') {
       const rs = (await env.DB.prepare('SELECT id, email, display_name, role, formal_reviews_enabled, active, created_at FROM reviewers ORDER BY id').all()).results;
       const gs = (await env.DB.prepare('SELECT reviewer_id, genus FROM reviewer_genera ORDER BY genus').all()).results;

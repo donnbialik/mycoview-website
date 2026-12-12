@@ -17,8 +17,9 @@ const between = (text, start, end) => {
 const plain = value => JSON.parse(JSON.stringify(value));
 
 test('all modified standalone tool scripts remain syntactically valid', () => {
-  for (const name of ['survey-report', 'provisional-finder', 'its-bin-comparator']) {
-    const html = read(`public/investigate/${name}/index.html`);
+  for (const path of ['investigate/survey-report', 'investigate/provisional-finder', 'explorer/comparator']) {
+    const name = path.split('/').pop();
+    const html = read(`public/${path}/index.html`);
     for (const [, attrs, body] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
       if (!/src=|application\/ld\+json|type="module"/.test(attrs)) new vm.Script(body, { filename: name });
     }

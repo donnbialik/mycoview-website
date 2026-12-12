@@ -108,6 +108,25 @@ e-mail must also be admitted by the Cloudflare Access policy of the Explorer, un
 a one-time PIN and leaves the decision to the database (every API call is refused unless the e-mail is an active
 reviewer in D1).
 
+## ITS Bin Comparator (restricted tool, members)
+
+The comparator lives at `/explorer/comparator/` (`public/explorer/comparator/`), inside the Explorer's Access
+application, so sign-in is the same one-time PIN. `functions/explorer/comparator/_middleware.js` then checks every
+request for the page and its files (`explorer/server/members.js`): the owner, active reviewers and observers, and
+active **members** may use it; anyone else gets a "not on the list" page. `/investigate/its-bin-comparator/` is the
+public page saying what the tool is and how to get access; its methods page stays public.
+
+* **Members** (migration `0009_tool_members`) are people the owner adds for tool access only: they are refused by every
+  `/api/explorer/` endpoint, so they see no evidence, reviews or genus questions. Kind is `collaborator` or `neo-myco`.
+  Add, deactivate or reactivate them on the set-up page; members are never deleted, so the record stays.
+* Before a member can sign in, the Access policy must admit their e-mail, unless it admits any e-mail with a one-time
+  PIN and leaves the decision to the database (as for reviewers).
+* Limits: Cloudflare Zero Trust Free counts up to 50 users. If NEO Myco members get the comparator, check the seat
+  count first; past 50, sign-in needs either paid seats or a different sign-in method, while the members table and
+  the middleware stay as they are.
+* The page's code is in this public repository, so the restriction controls use of the hosted tool, not who can
+  read the code.
+
 ## Tests
 
 ```bash

@@ -30,7 +30,8 @@ async function req(method, p, { token, body, origin = BASE, contentType = 'appli
   const text = await r.text(); let b = null; try { b = JSON.parse(text); } catch {}
   return { status: r.status, body: b, text, headers: r.headers };
 }
-suite(test, { req, keys });
+async function page(p, token) { return fetch(BASE + p, { headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} }); }
+suite(test, { req, keys, page });
 test('static pages are served and carry no evidence; security headers are set on Explorer pages', async () => {
   for (const p of ['/explorer/', '/explorer/record/', '/explorer/cases/', '/explorer/case/', '/explorer/admin/', '/explorer/working-set/', '/explorer/placement/', '/explorer/sources/', '/investigate/explorer/']) {
     const r = await fetch(BASE + p); const t = await r.text();
