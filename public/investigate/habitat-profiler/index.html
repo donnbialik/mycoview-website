@@ -310,6 +310,7 @@ table.cmp td{vertical-align:middle}
   <p class="note" style="margin-top:22px">Experimental and not independently evaluated. Data: <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a>; vegetation type from <a href="https://landfire.gov" target="_blank" rel="noopener">LANDFIRE</a>; elevation from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles on AWS</a> (Mapzen; USGS 3DEP, SRTM and other sources); soils from USDA NRCS SSURGO; basemap from the <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS National Map</a> (public domain). Not affiliated with or endorsed by any of these.</p>
 </main>
 
+<script src="/investigate/shared/habitat-stats.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 (() => {
@@ -335,8 +336,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = (n, d = 0) => n == null || !Number.isFinite(n) ? '—' : Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
 const pct = (a, n) => n ? `${Math.round(100 * a / n)}%` : '—';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const median = a => { const b = a.filter(Number.isFinite).sort((x, y) => x - y); if (!b.length) return null; const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
-const quantile = (a, q) => { const b = a.filter(Number.isFinite).sort((x, y) => x - y); if (!b.length) return null; const i = (b.length - 1) * q, lo = Math.floor(i); return b[lo] + (b[Math.min(lo + 1, b.length - 1)] - b[lo]) * (i - lo); };
+const { median, quantile, fisherP, signP, evidence, compareCat, lrTable } = MVHabitatStats; // shared engine: /investigate/shared/habitat-stats.js
 const plural = (n, w, ws) => `${fmt(n)} ${n === 1 ? w : (ws || w + 's')}`;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const localToday = () => new Date().toLocaleDateString('en-CA');
@@ -362,39 +362,7 @@ function setChip(id, cls, text) { const c = $(id); c.classList.remove('live', 'f
 const metersToDeg = (lat, dn, de) => [dn / 111320, de / (111320 * Math.cos(lat * Math.PI / 180))];
 const distM = (a, b) => { const [dy, dx] = [(a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180)]; return Math.hypot(dx, dy); };
 
-/* ================= statistics ================= */
-// Fisher's exact test (two-sided) on a 2×2 table, with log-factorials.
-const LF = [0]; const lnFact = n => { while (LF.length <= n) LF.push(LF[LF.length - 1] + Math.log(LF.length)); return LF[n]; };
-function fisherP(a, b, c, d) {
-  const r1 = a + b, r2 = c + d, c1 = a + c, n = r1 + r2;
-  const lp = x => lnFact(r1) + lnFact(r2) + lnFact(c1) + lnFact(n - c1) - lnFact(n) - lnFact(x) - lnFact(r1 - x) - lnFact(c1 - x) - lnFact(r2 - c1 + x);
-  const obs = lp(a); let p = 0;
-  for (let x = Math.max(0, c1 - r2); x <= Math.min(r1, c1); x++) { const v = lp(x); if (v <= obs + 1e-7) p += Math.exp(v); }
-  return Math.min(1, p);
-}
-// Two-sided sign test: k of n paired differences positive.
-function signP(k, n) { if (!n) return 1; let p = 0; const m = Math.min(k, n - k); for (let i = 0; i <= m; i++) p += Math.exp(lnFact(n) - lnFact(i) - lnFact(n - i) - n * Math.LN2); return Math.min(1, 2 * p); }
-function evidence(p, a) {
-  if (p < 0.01 && a >= 5) return ['clear', 'Clear difference'];
-  if (p < 0.05 && a >= 3) return ['some', 'Some evidence'];
-  if (p < 0.2) return ['hint', 'A hint only'];
-  return ['none', 'No clear difference'];
-}
-// Compare how often each category occurs at finds vs background.
-function compareCat(F, B) {
-  const nF = F.length, nB = B.length, cats = new Set([...F, ...B]), K = cats.size || 1, out = [];
-  for (const c of cats) {
-    const a = F.filter(x => x === c).length, b = B.filter(x => x === c).length;
-    const ratio = ((a + 0.5) / (nF + 0.5 * K)) / ((b + 0.5) / (nB + 0.5 * K));
-    const p = fisherP(a, nF - a, b, nB - b);
-    out.push({ cat: c, a, b, nF, nB, ratio, p, ev: evidence(p, ratio >= 1 ? a : b) }); // a claim that a category is favoured needs finds in it
-  }
-  return out.sort((x, y) => (y.a + y.b) - (x.a + x.b));
-}
-// Likelihood ratio used for scoring the map (add-one smoothing so rare categories stay near 1).
-function lrTable(F, B) { const cats = new Set([...F, ...B]), K = cats.size + 1, m = new Map();
-  for (const c of cats) { const a = F.filter(x => x === c).length, b = B.filter(x => x === c).length; m.set(c, ((a + 1) / (F.length + K)) / ((b + 1) / (B.length + K))); }
-  m.unseen = ((1) / (F.length + K)) / ((1) / (B.length + K)); return m; }
+/* ================= statistics: in /investigate/shared/habitat-stats.js ================= */
 
 /* ================= state ================= */
 const S = { run: 0, sites: [], bg: [], settings: {}, ssurgoUp: null, prog: {}, map: null, layers: {}, taxon: null, place: null };
