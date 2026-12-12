@@ -61,7 +61,7 @@ export function normalizeFeature(input) {
 
 // ---------------------------------------------------------------- pieces
 
-/** The paper voucher slip laid on the photo: ruled boxes over "MG-<iNat number>", like the slips Donn photographs with collections. */
+/** The paper voucher slip laid on the photo: ruled boxes over "MG-<iNat number>", like the slips MycoGeeky photographs with collections. */
 export const voucherNumber = (id) => `MG-${id}`;
 function voucherSlipSvg(id) {
   const x0 = 16, cw = 41.6, top = 12, bot = 62, n = 5, k = `vs${id}`;
