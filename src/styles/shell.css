@@ -13,7 +13,13 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 .mv-context-links a { padding: 6px 0; }
 
 /* Header */
-.ds-header { background: var(--ds-ground); color: var(--ds-ink); border-bottom: 1px solid var(--ds-line-subtle); }
+.ds-header { background: var(--ds-ground); color: var(--ds-ink); border-bottom: 1px solid var(--ds-line-subtle); position: relative; z-index: 1200; } /* above the shortcut bar (hotbar.js, 1100) so the menu drops over it */
+/* Sign in / My profile, in the header on every page (label set by the script after it and by hotbar.js). */
+.ds-signin { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1.5px solid var(--ds-line-strong); border-radius: var(--ds-radius-pill); font-size: 15px; font-weight: 600; text-decoration: none; color: inherit; white-space: nowrap; }
+.ds-signin:hover { background: var(--ds-panel); }
+.ds-signin:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 2px; }
+@media (max-width: 860px) { .ds-signin { padding: 0 10px; min-height: 36px; font-size: 14px; } }
+@media (max-width: 600px) { .ds-signin span { display: none; } .ds-signin { width: 40px; height: 40px; padding: 0; justify-content: center; } } /* icon only on phones; the label stays in aria-label */
 .ds-header-inner { width: min(1360px, calc(100% - 48px)); margin: 0 auto; min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .ds-brand { display: flex; align-items: center; gap: 12px; padding: 8px 0; text-decoration: none; color: inherit; }
 .ds-wordmark { border: 2px solid currentColor; padding: 3px 9px; font-family: var(--ds-font-display); font-stretch: 70%; font-weight: 800; font-size: 22px; letter-spacing: 0.04em; line-height: 1.2; }

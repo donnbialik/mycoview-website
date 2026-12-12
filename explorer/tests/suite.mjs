@@ -380,7 +380,8 @@ export function suite(test, ctx) {
     let r = await P('GET', '', null); assert.equal(r.status, 200); assert.equal(r.body.signed_in, false);
     assert.match(r.headers.get('set-cookie') || '', /mv_si=;/, 'signed-out visitors get the hint cookie cleared');
     assert.equal((await P('PUT', 'shortcuts', null, { items: [] })).status, 401);
-    assert.equal((await P('GET', '', 'stranger@example.org')).body.signed_in, false, 'a valid sign-in alone is not enough');
+    const st = (await P('GET', '', 'stranger@example.org')).body;
+    assert.equal(st.signed_in, false, 'a valid sign-in alone is not enough'); assert.equal(st.not_invited, 'stranger@example.org'); assert.equal(st.profile, undefined);
     assert.equal((await ctx.profile('GET', '', { cookie: keys.forge(M1) })).body.signed_in, false, 'forged cookie refused');
     r = await P('GET', '', M1); assert.equal(r.body.signed_in, true); assert.equal(r.body.profile.display_name, 'Member One');
     assert.deepEqual(r.body.profile.shortcuts, []); assert.match(r.headers.get('set-cookie') || '', /mv_si=1/);

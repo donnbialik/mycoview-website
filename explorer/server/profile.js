@@ -75,7 +75,8 @@ export async function onRequest({ request, env }) {
   let who = null;
   try { who = await signedIn(request, env); } catch { who = null; }
   const allowed = who && (await accessFor(env, who.subject)).ok && await hasTable(env, 'profiles');
-  if (!allowed) return M === 'GET' && !parts.length ? json({ signed_in: false }, 200, HINT_OFF) : err(401, 'sign-in required');
+  // Signed in but not invited: say so (their own address only), so the profile page can explain instead of looping.
+  if (!allowed) return M === 'GET' && !parts.length ? json(who ? { signed_in: false, not_invited: who.subject } : { signed_in: false }, 200, HINT_OFF) : err(401, 'sign-in required');
   try {
     if (M === 'GET' && !parts.length) return json({ signed_in: true, profile: view(await findOrCreate(env, who), who) }, 200, HINT_ON);
     if (M === 'PUT' && !parts.length) {

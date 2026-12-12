@@ -11,6 +11,10 @@ import Base from '../../layouts/Base.astro';
       <p><a class="button primary" href="/explorer/signin/?next=/account/">Sign in</a></p>
       <p class="muted small">You'll get a one-time code by e-mail; there is no password.</p>
     </div>
+    <div id="acct-no" hidden>
+      <p>You're signed in as <strong id="acct-no-who"></strong>, but this address hasn't been given access yet. Profiles are for invited collaborators and reviewers for now.</p>
+      <p>Invited with a different address? <a href="#" data-signout>Sign out</a> and sign in with that one. Otherwise, ask through the <a href="/connect/">contact page</a>.</p>
+    </div>
     <div id="acct-in" hidden>
       <p class="muted small">Signed in as <strong id="acct-who"></strong>. <a href="#" id="acct-signout">Sign out</a></p>
 
@@ -92,7 +96,11 @@ import Base from '../../layouts/Base.astro';
   $('acct-signout').addEventListener('click', function (e) {
     e.preventDefault(); document.cookie = 'mv_si=; Path=/; Max-Age=0; Secure; SameSite=Lax'; location.href = '/cdn-cgi/access/logout';
   });
-  api('GET', '').then(function (j) { if (j.signed_in) show(j.profile); else $('acct-out').hidden = false; })
+  document.addEventListener('click', function (e) { if (e.target.matches && e.target.matches('[data-signout]')) { e.preventDefault(); document.cookie = 'mv_si=; Path=/; Max-Age=0; Secure; SameSite=Lax'; location.href = '/cdn-cgi/access/logout'; } });
+  api('GET', '').then(function (j) {
+    if (j.signed_in) show(j.profile);
+    else if (j.not_invited) { $('acct-no-who').textContent = j.not_invited; $('acct-no').hidden = false; }
+    else $('acct-out').hidden = false; })
     .catch(function () { $('acct-out').hidden = false; });
 })();
 </script>

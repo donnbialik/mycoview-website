@@ -58,7 +58,7 @@
     var s = profile.shortcuts || [];
     var html = '<div class="mvhb-in"><div class="mvhb-s"><span class="mvhb-t">My shortcuts</span>';
     html += s.length ? s.map(function (x) { return '<a class="mvhb-c" href="' + esc(x.href) + '"' + (here(x.href) ? ' aria-current="page"' : '') + '>' + esc(x.label) + '</a>'; }).join('')
-      : '<span style="opacity:.8;white-space:nowrap">Pin the pages you use most to keep them here.</span>';
+      : '<span style="opacity:.8;white-space:nowrap">Pin the pages you use most.</span>';
     html += '</div>';
     if (s.length < (profile.max_shortcuts || 12)) html += '<button type="button" data-mvhb-pin aria-haspopup="dialog">+ Pin</button>';
     html += '<a class="mvhb-l" href="/account/">Edit</a></div>';
@@ -104,7 +104,17 @@
     document.addEventListener('click', function (e) { if (pop && !bar.contains(e.target)) closePin(); });
   }
 
+  // The header's Sign in / My profile link follows what the server says.
+  function headerLink(signed) {
+    var t = signed ? 'My profile' : 'Sign in';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mv-signin]'), function (a) {
+      a.href = signed ? '/account/' : '/explorer/signin/?next=' + encodeURIComponent(location.pathname + location.search);
+      if (a.lastElementChild) a.lastElementChild.textContent = t;
+      if (a.classList.contains('ds-signin')) { a.setAttribute('aria-label', t); a.title = t; }
+    });
+  }
   api('GET', '').then(function (j) {
+    headerLink(!!j.signed_in);
     if (!j.signed_in) return;
     profile = j.profile;
     window.mvProfile = profile;   // other scripts (e.g. the account page, tools that could prefill an iNat username) may read it
