@@ -39,8 +39,8 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 @media (max-width: 1050px) { .ds-brand-sub { display: none; } }
 @media (min-width: 481px) and (max-width: 600px) { .ds-header .ds-wordmark { width: min(260px, 46vw); } }
 @media (max-width: 480px) {
-  .ds-header .ds-header-inner { width: calc(100% - 24px); column-gap: 8px; }
-  .ds-header .ds-wordmark { width: min(196px, calc(100vw - 207px)); }
+  .ds-header .ds-header-inner { width: calc(100% - 24px); column-gap: 5px; }
+  .ds-header .ds-wordmark { width: min(196px, calc(100vw - 230px)); }
 }
 .ds-brand-sub { font-family: var(--ds-font-mono); font-size: 15px; color: var(--ds-ink-muted); }
 .ds-nav { display: flex; flex-wrap: wrap; margin: 0 -12px; }
