@@ -99,6 +99,8 @@ export function validateResult(r, job) {
       if (!str(x.method, 200) || !str(x.result, 4000)) e.push(`${at}.evidence[${j}] needs a method and a result`);
       if (x.explanation_url != null && !/^(https:\/\/|\/)/.test(String(x.explanation_url))) e.push(`${at}.evidence[${j}].explanation_url must be a link`);
     });
+    if (q.tree_excerpt != null && (typeof q.tree_excerpt !== 'object' || !str(q.tree_excerpt.text, 12000) || !str(q.tree_excerpt.caption, 2000)))
+      e.push(`${at}.tree_excerpt needs its text and caption`);
     if (!Array.isArray(q.nearest)) e.push(`${at}: nearest must be a list (it may be empty)`);
     else q.nearest.forEach((n, j) => {
       if (!str(n.name, 300) || !str(n.accession, 100)) e.push(`${at}.nearest[${j}] needs a name and an accession`);
@@ -275,4 +277,27 @@ export async function resolveSources(text, { getJson, getText }) {
     }
   }
   return { fasta: parts.join('\n'), notes, problems, looked_up: inatIds.length + accs.length };
+}
+
+// ---------------------------------------------------------------- iNaturalist comment
+// The reading of one sequence as a Markdown comment for its iNaturalist observation: the verdict, the closest
+// references, the tree excerpt and its caption, and a link to how it was made (same layout idea as Synnemata's).
+export function inatComment(q, r, methodsUrl = 'https://mycoview.com/investigate/placement-check/') {
+  const pct = x => typeof x === 'number' ? (100 * x).toFixed(1) + '%' : '';
+  const link = n => {
+    const m = /^inat[:_ ]?(\d+)$/i.exec(String(n.accession).replace(/^iNat\s+/i, 'inat_'));
+    return m ? `[iNat ${m[1]}](https://www.inaturalist.org/observations/${m[1]})`
+      : (n.source_url && /^https:\/\//.test(n.source_url) ? `[${n.accession}](${n.source_url})` : n.accession);
+  };
+  const lines = [`MycoView Placement Check: ${VERDICTS[q.verdict] || q.verdict}${q.tree ? ` (tree: ${q.tree})` : ''}. ${q.verdict_reason}`, ''];
+  const near = (q.nearest || []).slice(0, 5);
+  if (near.length) {
+    lines.push('Closest references:', '');
+    for (const n of near) lines.push(`* ${link(n)} · ${n.name} · ${pct(n.identity)}${typeof n.query_covered === 'number' ? ' · ' + pct(n.query_covered).replace('.0%', '%') + ' cov.' : ''}${n.counts_as_support ? '' : ' (name not independently documented)'}`);
+    lines.push('');
+  }
+  if (q.tree_excerpt?.text) lines.push('```', q.tree_excerpt.text, '```', '', q.tree_excerpt.caption, '');
+  lines.push(`Engine ${r.engine?.name || ''} ${r.engine?.version || ''}; how this reading was made: ${methodsUrl}`,
+    'An exploratory reading, not a species delimitation or an identification.');
+  return lines.join('\n');
 }

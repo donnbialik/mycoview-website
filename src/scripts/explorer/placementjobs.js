@@ -1,6 +1,6 @@
 // Client code of the placement page (a data-free shell; jobs and results come only from the authenticated API).
 import { api, post, esc, $, whoami, showError } from './common.js';
-import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources } from '../../../explorer/contract/placement.js';
+import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources, inatComment } from '../../../explorer/contract/placement.js';
 
 const STATUS = { waiting: ['', 'Waiting for the analysis computer'], claimed: ['test', 'Collected by the analysis computer'], running: ['test', 'Running'],
   done: ['agree', 'Done'], failed: ['conflict', 'Failed'], cancelled: ['na', 'Cancelled'] };
@@ -27,6 +27,10 @@ function resultHtml(r) {
       <h3>${esc(x.label)}: ${esc(VERDICTS[x.verdict] || x.verdict)}</h3>
       ${'tree' in x ? `<p class="small muted">${x.tree ? `Placed on the <em>${esc(x.tree)}</em> tree` : 'No curated tree used'}${x.wanted_genus ? ` · <em>${esc(x.wanted_genus)}</em> has no tree yet` : ''}</p>` : ''}
       <p>${esc(x.verdict_reason)}</p>
+      ${x.tree_excerpt?.text ? `<p class="small"><strong>Where it sits on the tree</strong></p>
+      <pre class="small" style="overflow-x:auto;line-height:1.2">${esc(x.tree_excerpt.text)}</pre>
+      <p class="small muted">${esc(x.tree_excerpt.caption)}</p>` : ''}
+      <p><button type="button" class="xp-copy-inat" data-q="${r.queries.indexOf(x)}">Copy for iNaturalist</button> <span class="small muted" data-copied></span></p>
       <p class="small"><strong>Evidence</strong></p>
       <ul class="small">${x.evidence.map(e => `<li><strong>${esc(e.method)}</strong>: ${esc(e.result)}${e.explanation_url ? ` <a href="${esc(e.explanation_url)}">what this means</a>` : ''}</li>`).join('')}</ul>
       ${x.nearest.length ? `<p class="small"><strong>Nearest reference names</strong> (only names backed by independent evidence count as support)</p>
@@ -56,6 +60,12 @@ async function showJob(id) {
     ${canCancel ? '<p><button type="button" class="secondary" id="cancel">Cancel this job</button></p>' : ''}
     ${j.result ? resultHtml(j.result) : ''}`;
   box.hidden = false;
+  box.querySelectorAll('.xp-copy-inat').forEach(b => b.addEventListener('click', async () => {
+    const text = inatComment(j.result.queries[+b.dataset.q], j.result, location.origin + '/investigate/placement-check/');
+    const say = b.nextElementSibling;
+    try { await navigator.clipboard.writeText(text); say.textContent = 'Copied. Paste it as a comment on the observation.'; }
+    catch { say.textContent = 'Your browser blocked copying; select the text below instead.'; b.insertAdjacentHTML('afterend', `<textarea rows="12" style="width:100%">${esc(text)}</textarea>`); }
+  }));
   clearTimeout(detailTimer);
   if (canCancel) detailTimer = setTimeout(() => showJob(id).catch(showError), 15000);
   if (canCancel) $('cancel').addEventListener('click', async () => {

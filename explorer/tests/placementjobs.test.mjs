@@ -218,3 +218,21 @@ test('inspectSource: support values on internal nodes are not counted as tips', 
   const s = inspectSource('tree', enc("((A|MH1:0.1,'B c':0.2)95.2/100:0.05,(C:0.1,D:0.3)88/97:0.2);")).summary;
   assert.equal(s.tips, 4);
 });
+
+test('a tree excerpt is checked and becomes an iNaturalist comment', async () => {
+  const { validateResult, inatComment } = await import('../contract/placement.js');
+  const base = JSON.parse(JSON.stringify(globalThis.__okResult ?? null));
+  const q = { label: 'iNat_1_X', verdict: 'matches_known', verdict_reason: 'Groups with X.', evidence: [{ method: 'm', result: 'r' }],
+    nearest: [{ name: 'Ramaria sp. PNW10', accession: 'iNat 329926759', provenance: 'expert_vouchered', counts_as_support: true, identity: 0.998, query_covered: 1 },
+              { name: 'Ramaria rubrievanescens', accession: 'JX310409.1', provenance: 'unknown', counts_as_support: false, identity: 0.97, source_url: 'https://www.ncbi.nlm.nih.gov/nuccore/JX310409.1' }],
+    tree: 'Ramaria', tree_excerpt: { text: ' ┌── a\n─┤ 100\n └── ◀ this sequence', caption: 'ITS ML tree excerpt.' } };
+  const text = inatComment(q, { engine: { name: 'mycoview-placement', version: '0.7.0' } }, 'https://mycoview.com/m');
+  assert.match(text, /\[iNat 329926759\]\(https:\/\/www\.inaturalist\.org\/observations\/329926759\)/);
+  assert.match(text, /\[JX310409\.1\]\(https:\/\/www\.ncbi/);
+  assert.match(text, /```\n ┌── a/);
+  assert.match(text, /not independently documented/);
+  const bad = { ...q, tree_excerpt: { text: 'x' } };
+  const errs = validateResult({ queries: [bad] }, null).filter(e => e.includes('tree_excerpt'));
+  assert.equal(errs.length, 1);
+  void base;
+});
