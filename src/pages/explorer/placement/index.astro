@@ -13,14 +13,16 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <div><label for="genus">Genus (optional)</label><input style="width:100%" id="genus" list="genera" value="" placeholder="Automatic: let the tool decide" autocomplete="off" /><datalist id="genera"></datalist></div>
       <div class="wide"><label for="title">Title (optional)</label><input style="width:100%" id="title" maxlength="200" placeholder="for example: Akron 2026 plate 4" /></div>
     </div>
-    <label for="seqs">Sequences (FASTA, or one plain sequence; up to 50)</label>
-    <textarea id="seqs" rows="8" spellcheck="false" autocomplete="off" style="width:100%;font-family:monospace" placeholder=">MG-365930723&#10;ACGT..."></textarea>
+    <label for="seqs">Sequences: FASTA, one plain sequence, iNaturalist observation numbers or links, or GenBank accession numbers or links, in any mix (up to 50)</label>
+    <textarea id="seqs" rows="8" spellcheck="false" autocomplete="off" style="width:100%;font-family:monospace" placeholder=">MG-365930723&#10;ACGT...&#10;&#10;or, one per line or separated by commas:&#10;401480266&#10;https://www.inaturalist.org/observations/254321161&#10;OR238881.1"></textarea>
+    <div id="lookup-notes" aria-live="polite"></div>
     <details class="small"><summary><strong>Options</strong> (the defaults match MycoBLAST)</summary>
       <p><label><input type="checkbox" id="opt-boundary" /> Count a substitution between two repeated runs as a difference</label><br />
         <span class="muted">MycoBLAST forgives it (for example CC|T against C|TT). The number forgiven is always reported either way. <a href="https://github.com/donnbialik/mycoview-placement/blob/main/docs/identity-parity.md" rel="noopener">What this means</a></span></p>
       <p><label><input type="checkbox" id="opt-learn" /> Learn mode: show each step with an explanation</label></p>
     </details>
-    <p><button id="submit" type="button">Submit the job</button> <span id="smsg" class="small" aria-live="polite"></span></p>
+    <p class="small muted">iNaturalist numbers and GenBank accessions are looked up in your browser (iNaturalist's public API and NCBI) and replaced by their sequences, labelled with their number, before anything is sent. A record that is already a reference in the tree is recognised by that number and left out of the comparison.</p>
+    <p><button id="lookup" type="button">Look up</button> <button id="submit" type="button">Submit the job</button> <span id="smsg" class="small" aria-live="polite"></span></p>
   </div>
 
   <div class="xp-panel">

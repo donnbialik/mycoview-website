@@ -168,3 +168,111 @@ export function inspectSource(kind, bytes, filename = '') {
   }
   return { summary, warnings };
 }
+
+// ---- Where sequences can come from (added 2026-12-12)
+// Besides FASTA or one plain sequence, the sequences box takes iNaturalist observation numbers or links and GenBank
+// accession numbers or links, in any mix, one per line or separated by commas or spaces. The page looks them up in the
+// person's browser (iNaturalist's public API and NCBI E-utilities, as the ITS Bin Comparator does), shows what it found,
+// and submits plain FASTA, so the job, the server and the engine are unchanged. Each fetched sequence is labelled with its
+// number (iNat_401480266_Hydropus_praedecurrens, OR238881.1_Clitocybula_fuscostriata), which is how the engine recognises
+// a record that is already a reference of its tree and leaves that reference out instead of comparing it with itself.
+export const INAT_API = 'https://api.inaturalist.org/v1';
+export const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
+const DNA = /^[ACGTURYSWKMBDHVN-]+$/i;
+const RE_INAT = [/inaturalist\.org\/observations\/(\d{1,10})/i, /^inat[a-z]*[:_#\s-]*(\d{1,10})$/i, /^(\d{5,10})$/];
+const RE_GB = [/ncbi\.nlm\.nih\.gov\/(?:nuccore|nucleotide)\/([A-Z]{1,2}_?\d{5,8}(?:\.\d+)?)/i, /^(?:genbank[:_#\s-]*)?([A-Z]{1,2}_?\d{5,8}(?:\.\d+)?)$/i];
+const safe = s => String(s || '').replace(/[^A-Za-z0-9.]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80);
+
+export function classifyToken(tok) {
+  const t = String(tok || '').trim().replace(/[),.;]+$/, (m) => (/^\.\d/.test(m) ? m : ''));
+  for (const r of RE_INAT) { const m = t.match(r); if (m) return { kind: 'inat', id: m[1] }; }
+  for (const r of RE_GB) { const m = t.match(r); if (m) return { kind: 'genbank', acc: m[1].toUpperCase() }; }
+  return null;
+}
+
+// Splits the box into FASTA blocks and look-up items, in the order given. Text with no '>' and nothing but DNA
+// letters stays one plain sequence (as before).
+export function parseSources(text) {
+  const t = String(text || '').replace(/\r/g, '').trim();
+  const items = [], errors = [];
+  if (!t) return { items, errors };
+  if (!t.includes('>') && DNA.test(t.replace(/\s+/g, ''))) return { items: [{ kind: 'fasta', text: t }], errors };
+  let block = null;
+  const flush = () => { if (block) { items.push({ kind: 'fasta', text: block.join('\n') }); block = null; } };
+  for (const raw of t.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('>')) { flush(); block = [line]; continue; }
+    if (block && DNA.test(line.replace(/\s+/g, ''))) { block.push(line); continue; }
+    flush();
+    for (const tok of line.split(/[\s,;]+/).filter(Boolean)) {
+      const c = classifyToken(tok);
+      if (c) items.push(c); else errors.push(`"${tok.slice(0, 40)}" is not a sequence, an iNaturalist observation or a GenBank accession`);
+    }
+  }
+  flush();
+  return { items, errors };
+}
+
+export const needsLookup = text => parseSources(text).items.some(i => i.kind !== 'fasta');
+
+const ofvName = f => f.name || (f.field && f.field.name) || '';
+export function inatRecord(o) {
+  const ofvs = o.ofvs || [];
+  const its = ofvs.find(f => /^DNA Barcode ITS$/i.test(ofvName(f))) || ofvs.find(f => /barcode.*\bITS\b/i.test(ofvName(f)));
+  const prov = ofvs.find(f => /^Provisional Species Name$/i.test(ofvName(f)));
+  const tech = ofvs.find(f => /^sequencing technology$/i.test(ofvName(f)));
+  const name = (prov && String(prov.value).trim()) || (o.taxon && o.taxon.name) || 'unnamed';
+  const sequence = its ? String(its.value || '').replace(/[^A-Za-z]/g, '').toUpperCase() : '';
+  return { id: String(o.id), name, sequence, label: safe(`iNat_${o.id}_${name}`), tech: tech ? String(tech.value) : '',
+    field: its ? ofvName(its) : '', observer: o.user ? o.user.login : '' };
+}
+
+export function genbankRecords(fastaText) {
+  const out = [];
+  for (const b of String(fastaText || '').replace(/\r/g, '').split(/\n(?=>)/)) {
+    const [head, ...rest] = b.trim().split('\n');
+    if (!head || !head.startsWith('>')) continue;
+    const acc = head.slice(1).split(/\s+/)[0];
+    const title = head.slice(1 + acc.length).trim();
+    const organism = title.split(/\s+/).slice(0, 2).join(' ');
+    out.push({ acc, title, sequence: rest.join('').replace(/\s+/g, '').toUpperCase(), label: safe(`${acc}_${organism}`),
+      looksIts: /internal transcribed spacer|\bITS\b|5\.8S/i.test(title) });
+  }
+  return out;
+}
+
+// Looks every number up and returns the FASTA to submit, a note per record and the problems found. getJson and
+// getText are fetch wrappers (injected, so tests need no network).
+export async function resolveSources(text, { getJson, getText }) {
+  const { items, errors } = parseSources(text);
+  const notes = [], problems = [...errors];
+  const inatIds = [...new Set(items.filter(i => i.kind === 'inat').map(i => i.id))];
+  const accs = [...new Set(items.filter(i => i.kind === 'genbank').map(i => i.acc))];
+  const inat = new Map(), gb = new Map();
+  for (let i = 0; i < inatIds.length; i += 100) {
+    const j = await getJson(`${INAT_API}/observations/${inatIds.slice(i, i + 100).join(',')}?per_page=100`);
+    for (const o of j.results || []) inat.set(String(o.id), inatRecord(o));
+  }
+  if (accs.length) {
+    const fa = await getText(`${EUTILS}/efetch.fcgi?db=nuccore&rettype=fasta&retmode=text&tool=mycoview_placement&id=${accs.map(encodeURIComponent).join(',')}`);
+    for (const r of genbankRecords(fa)) { gb.set(r.acc.toUpperCase(), r); gb.set(r.acc.toUpperCase().split('.')[0], r); }
+  }
+  const parts = [];
+  for (const it of items) {
+    if (it.kind === 'fasta') { parts.push(it.text); continue; }
+    if (it.kind === 'inat') {
+      const r = inat.get(it.id);
+      if (!r) { problems.push(`iNaturalist ${it.id}: no such observation, or it is not public`); continue; }
+      if (!r.sequence) { problems.push(`iNaturalist ${it.id} (${r.name}): no DNA Barcode ITS field with a sequence`); continue; }
+      parts.push(`>${r.label}\n${r.sequence}`);
+      notes.push(`iNaturalist ${it.id}: ${r.name}, ${r.sequence.length} bases from "${r.field}"${r.tech ? `, ${r.tech}` : ''}`);
+    } else {
+      const r = gb.get(it.acc) || gb.get(it.acc.split('.')[0]);
+      if (!r || !r.sequence) { problems.push(`GenBank ${it.acc}: not found`); continue; }
+      parts.push(`>${r.label}\n${r.sequence}`);
+      notes.push(`GenBank ${r.acc}: ${r.title.slice(0, 90)}, ${r.sequence.length} bases${r.looksIts ? '' : ' (the title does not mention ITS: check it is an ITS sequence)'}`);
+    }
+  }
+  return { fasta: parts.join('\n'), notes, problems, looked_up: inatIds.length + accs.length };
+}

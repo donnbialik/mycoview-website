@@ -1,6 +1,6 @@
 // Client code of the placement page (a data-free shell; jobs and results come only from the authenticated API).
 import { api, post, esc, $, whoami, showError } from './common.js';
-import { VERDICTS, parseQueries } from '../../../explorer/contract/placement.js';
+import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources } from '../../../explorer/contract/placement.js';
 
 const STATUS = { waiting: ['', 'Waiting for the analysis computer'], claimed: ['test', 'Collected by the analysis computer'], running: ['test', 'Running'],
   done: ['agree', 'Done'], failed: ['conflict', 'Failed'], cancelled: ['na', 'Cancelled'] };
@@ -65,16 +65,50 @@ async function showJob(id) {
 const route = () => showJob((location.hash.match(/^#job-(\d+)$/) || [])[1]).catch(showError);
 
 $('seqs').addEventListener('input', () => {
-  const t = $('seqs').value.trim(); if (!t) { $('smsg').textContent = ''; return; }
+  const t = $('seqs').value.trim(); if (!t) { $('smsg').textContent = ''; $('lookup-notes').innerHTML = ''; return; }
+  if (needsLookup(t)) {
+    const { items, errors } = parseSources(t);
+    const n = items.filter(i => i.kind !== 'fasta').length;
+    $('smsg').textContent = errors.length ? errors.slice(0, 3).join('; ')
+      : `${n} iNaturalist or GenBank record${n === 1 ? '' : 's'} to look up: press Look up to see the sequences, or Submit to look up and send`;
+    return;
+  }
   const { queries, errors } = parseQueries(t);
   $('smsg').textContent = errors.length ? errors.slice(0, 3).join('; ') : `${queries.length} sequence${queries.length === 1 ? '' : 's'} ready`;
+});
+
+// iNaturalist observation numbers and GenBank accessions are looked up here, in the browser, and replaced by their
+// sequences, so the person sees exactly what is submitted (and the job holds plain FASTA, as before).
+const getJson = async u => { const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error(`${new URL(u).host} answered HTTP ${r.status}`); return r.json(); };
+const getText = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${new URL(u).host} answered HTTP ${r.status}`); return r.text(); };
+async function lookUp() {
+  const t = $('seqs').value;
+  if (!needsLookup(t)) return true;
+  $('smsg').textContent = 'Looking up the records on iNaturalist and GenBank…';
+  const r = await resolveSources(t, { getJson, getText });
+  $('lookup-notes').innerHTML = (r.notes.length ? `<p class="small"><strong>Found:</strong></p><ul class="small">${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '')
+    + (r.problems.length ? `<p class="small"><strong>Not found or not usable:</strong></p><ul class="small">${r.problems.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '');
+  if (r.fasta) $('seqs').value = r.fasta;
+  if (!$('title').value.trim() && r.looked_up) {
+    const ids = parseSources(t).items.filter(i => i.kind !== 'fasta').map(i => i.kind === 'inat' ? `iNat ${i.id}` : i.acc);
+    $('title').value = (ids.slice(0, 4).join(', ') + (ids.length > 4 ? ` and ${ids.length - 4} more` : '')).slice(0, 200);
+  }
+  if (r.problems.length) { $('smsg').textContent = `${r.notes.length} found; ${r.problems.length} could not be used (listed below). Check, then submit.`; return false; }
+  $('smsg').textContent = `${r.notes.length} sequence${r.notes.length === 1 ? '' : 's'} looked up and shown above; check them, then submit`;
+  return true;
+}
+$('lookup').addEventListener('click', async () => {
+  $('lookup').disabled = true;
+  try { await lookUp(); } catch (e) { $('smsg').textContent = `The look-up failed: ${e.message}. Try again, or paste the sequences.`; }
+  finally { $('lookup').disabled = false; }
 });
 $('submit').addEventListener('click', async () => {
   $('submit').disabled = true;
   try {
+    if (needsLookup($('seqs').value) && !(await lookUp())) return;   // stop so the person can see what could not be used
     const r = await post('placement/jobs', { genus: $('genus').value.trim(), title: $('title').value.trim() || null, sequences_text: $('seqs').value,
       options: { count_boundary_substitutions: $('opt-boundary').checked, learn_mode: $('opt-learn').checked } });
-    $('smsg').textContent = `Submitted as job #${r.id}.`; $('seqs').value = '';
+    $('smsg').textContent = `Submitted as job #${r.id}.`; $('seqs').value = ''; $('lookup-notes').innerHTML = '';
     await loadJobs(); location.hash = 'job-' + r.id;
   } catch (e) { $('smsg').textContent = e.message + (Array.isArray(e.detail) ? ': ' + e.detail.join('; ') : ''); }
   finally { $('submit').disabled = false; }

@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { onRequest } from '../server/api.js';
 import { D1 } from './d1shim.mjs';
 import { makeKeys, AUD } from './keys.mjs';
-import { parseQueries, validateResult, validateJobRequest, jobGenus, inspectSource, RESULT_CONTRACT } from '../contract/placement.js';
+import { parseQueries, validateResult, validateJobRequest, jobGenus, parseSources, classifyToken, resolveSources, needsLookup, inspectSource, RESULT_CONTRACT } from '../contract/placement.js';
 
 const OWNER = 'owner@example.org', R1 = 'r1@example.org', R2 = 'r2@example.org', OBS = 'obs@example.org';
 const WORKER = 'worker-client-id.access';
@@ -65,6 +65,38 @@ test('genus is optional: empty or "auto" means the tool decides (stored as Auto)
   assert.deepEqual(validateJobRequest({ sequences_text: fasta(1) }), []);
   assert.deepEqual(validateJobRequest({ genus: 'Megacollybia', sequences_text: fasta(1) }), []);
   assert.ok(validateJobRequest({ genus: 'clitocybula', sequences_text: fasta(1) })[0].includes('leave it empty'));
+});
+
+test('sources: iNaturalist numbers and links, GenBank accessions and links, FASTA and a plain sequence, in any mix', () => {
+  assert.deepEqual(classifyToken('401480266'), { kind: 'inat', id: '401480266' });
+  assert.deepEqual(classifyToken('https://www.inaturalist.org/observations/254321161'), { kind: 'inat', id: '254321161' });
+  assert.deepEqual(classifyToken('inat:12345'), { kind: 'inat', id: '12345' });
+  assert.deepEqual(classifyToken('or238881.1'), { kind: 'genbank', acc: 'OR238881.1' });
+  assert.deepEqual(classifyToken('NR_119695'), { kind: 'genbank', acc: 'NR_119695' });
+  assert.deepEqual(classifyToken('https://www.ncbi.nlm.nih.gov/nuccore/MN906164.1'), { kind: 'genbank', acc: 'MN906164.1' });
+  assert.equal(classifyToken('hello'), null);
+  const p = parseSources('401480266, OR238881.1\n>mine\nACGTACGT\nACGT\nfoo');
+  assert.deepEqual(p.items.map(i => i.kind), ['inat', 'genbank', 'fasta']);
+  assert.match(p.errors[0], /"foo" is not/);
+  assert.equal(needsLookup(fasta(2)), false); assert.equal(needsLookup('401480266'), true);
+  assert.equal(needsLookup('ACGT'.repeat(40)), false);
+});
+
+test('sources: look-ups become labelled FASTA that the job accepts; missing records and fields are reported, not dropped silently', async () => {
+  const seq = 'ACGT'.repeat(40);
+  const getJson = async u => { assert.match(u, /api\.inaturalist\.org\/v1\/observations\/111111,222222/); return { results: [
+    { id: 111111, taxon: { name: 'Clitocybula oculus' }, user: { login: 'a' }, ofvs: [{ name: 'DNA Barcode ITS', value: seq.toLowerCase() }, { name: 'Sequencing technology', value: 'Nanopore (ONT)' }] },
+    { id: 222222, taxon: { name: 'Mycena' }, ofvs: [] }] }; };
+  const getText = async u => { assert.match(u, /efetch\.fcgi\?db=nuccore/); assert.match(u, /OR238881\.1/);
+    return `>OR238881.1 Clitocybula fuscostriata voucher X internal transcribed spacer 1\n${seq}\n`; };
+  const r = await resolveSources('111111\n222222\nhttps://www.ncbi.nlm.nih.gov/nuccore/OR238881.1\nAB999999', { getJson, getText });
+  const { queries, errors } = parseQueries(r.fasta);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(queries.map(q => q.label), ['iNat_111111_Clitocybula_oculus', 'OR238881.1_Clitocybula_fuscostriata']);
+  assert.equal(queries[0].sequence, seq);
+  assert.match(r.notes[0], /Nanopore/);
+  assert.equal(r.problems.length, 2);
+  assert.match(r.problems[0], /222222.*no DNA Barcode ITS field/); assert.match(r.problems[1], /AB999999: not found/);
 });
 
 test('jobs: reviewers submit, observers cannot, people see only their own jobs (owner sees all)', async () => {
