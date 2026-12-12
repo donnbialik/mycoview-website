@@ -279,11 +279,14 @@ td.ev-clear{font-weight:700} td.num{text-align:right;font-variant-numeric:tabula
   // ---- tabs ----
   document.querySelectorAll('.tab').forEach(function (b) {
     b.addEventListener('click', function () {
+      if (history.replaceState) history.replaceState(null, '', '#' + b.dataset.tab);
       document.querySelectorAll('.tab').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
       ['site', 'comp', 'hab', 'sea'].forEach(function (t) { $('tab-' + t).classList.toggle('hidden', b.dataset.tab !== t); });
       if (b.dataset.tab === 'site' && map) setTimeout(function () { map.invalidateSize(); }, 0);
     });
   });
+
+  (function openFromHash() { var t = location.hash.slice(1), b = document.querySelector('.tab[data-tab="' + t + '"]'); if (b) setTimeout(function () { b.click(); }, 0); })();
 
   // ---- shared rendering of the envelope ----
   function call(path, body) {

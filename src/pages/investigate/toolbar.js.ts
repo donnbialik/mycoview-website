@@ -8,7 +8,7 @@ import { researchPaths, tools } from '../../data/tools';
 export const GET: APIRoute = () => {
   const toolData = tools
     .filter((t) => t.lifecycle !== 'archived')
-    .map((t) => ({ id: t.id, name: t.name, href: t.href || '', access: t.access }));
+    .map((t) => ({ id: t.id, name: t.name, href: t.href || '', access: t.access, api: t.api || null }));
   const pathData = researchPaths.map((p) => ({
     id: p.id,
     audience: p.audience,
@@ -53,6 +53,8 @@ export const GET: APIRoute = () => {
     + '.mvtb-step a{text-decoration:underline;text-underline-offset:3px}'
     + '.mvtb-step b{color:#FFFFFF;font-weight:700}.mvtb-nav{display:flex;flex-wrap:wrap;gap:14px}.mvtb-planned{color:#B9AE9C}'
     + '.mvtb button{font:inherit;color:#FFFFFF;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}'
+    + '.mvtb .mvtb-api{font:700 11px/1 "Courier Prime",ui-monospace,monospace;letter-spacing:.06em;border:1px solid #B9AE9C;border-radius:4px;padding:3px 6px;color:#F3EDE2;white-space:nowrap}'
+    + '.mvtb .mvtb-api:hover{border-color:#FFFFFF;color:#FFFFFF;text-decoration:none}.mvtb-api i{font-style:normal;font-weight:400;color:#E6DDCD}'
     + '.has-mvtb .site-home{display:none!important}'
     + '@media(max-width:700px){.mvtb-path{margin-left:0;width:100%}.mvtb-nav{width:100%;justify-content:space-between}}';
   var style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
@@ -66,7 +68,9 @@ export const GET: APIRoute = () => {
   }
   function render() {
     var html = '<div class="mvtb-in"><nav class="mvtb-crumbs" aria-label="MycoView"><a class="mvtb-home" href="/" aria-label="MycoView home"><span class="mvtb-mark">MYCOVIEW</span></a>'
-      + '<span class="mvtb-sep" aria-hidden="true">/</span><a href="/investigate/#workbench">Research Workbench</a><span class="mvtb-sep" aria-hidden="true">·</span><a href="/search/">Search</a></nav>';
+      + '<span class="mvtb-sep" aria-hidden="true">/</span><a href="/investigate/#workbench">Research Workbench</a><span class="mvtb-sep" aria-hidden="true">·</span><a href="/search/">Search</a>'
+      + (tool.api ? '<a class="mvtb-api" href="/investigate/api-tester/#' + esc(tool.api.tab) + '" title="' + esc('Public API available: ' + tool.api.summary + '. Try it without code in the API Tester.') + '">API' + (tool.api.status === 'preview' ? ' <i>preview</i>' : '') + '</a>' : '')
+      + '</nav>';
     if (path) {
       // A tool can cover several consecutive steps (e.g. Habitat Profiler on the forager path).
       var i = -1; path.steps.some(function (s, k) { if (s.toolId === tool.id) { i = k; return true; } return false; });
