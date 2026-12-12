@@ -5,7 +5,7 @@
 // NOT mean.
 
 export const RESPONSE_SCHEMA = 'mycoview-response/1';
-export const API_VERSION = '1.0.0-pilot.1';
+export const API_VERSION = '1.0.0-pilot.2';
 export const SOURCE_REPO = 'https://github.com/donnbialik/mycoview-website';
 
 // What kind of claim a value is. A response labels every result field with one of these (evidence.fields),

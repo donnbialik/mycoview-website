@@ -22,10 +22,11 @@ validated, so "ready" below means *ready to expose with its experimental status 
 | Habitat Profiler: site layers | 1 | **Exposed** (same engine as Ecology Profile) |
 | Coverage Check: completeness estimators | 1 | **Exposed**: `/api/v1/ecology/completeness` |
 | Ecology Profile: elevation, weather, nearby plants, draft paragraph | 2 | Not exposed |
-| Habitat Profiler: finds-vs-background comparison, area scores | 3, then 2 | Not exposed |
+| Habitat Profiler: finds-vs-background comparison | 3 | **Preview** (11 Dec 2026): `/api/v1/preview/habitat-compare`, on caller data |
+| Habitat Profiler: area scores | 3, then 2 | Not exposed |
 | Coverage Check: "returns" rating bar | 3 | Not exposed |
 | Survey Report: Chao2, accumulation, checklists | 2 (duplicate Chao2) | Not exposed; use `/ecology/completeness` |
-| Seasonality Explorer | 3, then 2 | Not exposed |
+| Seasonality Explorer | 3 | **Preview** (11 Dec 2026): `/api/v1/preview/seasonality`, on caller data |
 | Spot Finder | 3 | Not exposed |
 | Plan a Visit | 2 | Not exposed |
 | Foray Report | 3, then 2 | Not exposed |
@@ -160,3 +161,21 @@ validated, so "ready" below means *ready to expose with its experimental status 
    `/api/v1/`) draw on one account-wide allowance. API traffic can starve the website. See the sustainability
    assessment.
 6. **Most analysis lives inside pages.** Extracting engines is the main architectural work ahead (ROADMAP.md).
+
+## Update, 11 Dec 2026: preview tier
+
+The owner opened unvalidated tools for outside testing, on two conditions: they compute only on data the caller
+sends, and no MycoView-generated data is served (BRE reference releases, Atlas assessments, the Rain Pockets
+outlook, and park ratings and survey outputs stay private). The ITS Bin Comparator waits for Atlas Gate 1 and would
+not fit the free hosting plan's 10 ms CPU limit in any case (about 5 ms per sequence pair). A preview tier was added
+([ADR 0007](adr/0007-preview-tier.md)):
+
+- `/api/v1/preview/habitat-compare`: the Habitat Profiler's statistics (`compareCat`, sign test), moved verbatim
+  into `public/investigate/shared/habitat-stats.js`.
+- `/api/v1/preview/seasonality`: the Seasonality Explorer's statistics, moved verbatim into
+  `public/investigate/shared/seasonality.js`.
+
+Outputs were recorded from the pages' own code before the move (`tests/fixtures/preview/`); the shared files
+reproduce them exactly, and both pages now load the shared files. Still not exposed: Foray Report (needs rainfall
+series, i.e. other platforms' data), Spot Finder (minutes of downloads per run), Coverage Check's returns rating
+and Survey Report outputs (owner: park ratings and surveys stay private), the comparator (Gate 1).

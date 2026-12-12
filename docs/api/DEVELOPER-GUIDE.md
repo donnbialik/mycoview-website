@@ -12,6 +12,7 @@ Read the interpretation sections before using results in research.
 - [Conventions](#conventions)
 - [Collection-site environment](#collection-site-environment): `GET /ecology/site`, `POST /ecology/sites`
 - [Inventory completeness](#inventory-completeness): `POST /ecology/completeness`
+- [Preview endpoints](#preview-endpoints): `POST /preview/habitat-compare`, `POST /preview/seasonality`
 - [Errors](#errors) · [Limits and etiquette](#limits-and-etiquette) · [Versioning and deprecation](#versioning-and-deprecation)
 - [Evidence kinds](#evidence-kinds) · [Examples](examples/) · [Giving feedback](#feedback)
 
@@ -146,6 +147,59 @@ than 10 units or 30 taxa, where Coverage Check hides these estimates), `all-sing
 Not offered in the pilot: bootstrap intervals for coverage and effort (they exceed the free hosting tier's compute
 limit). Chao2's own interval is given.
 
+## Preview endpoints
+
+**Open for testing, not validated.** These run MycoView tools whose methods have not been scientifically validated,
+so that others can try them and tell us where they fail. Every answer starts with a `preview-not-validated`
+warning and carries `tool.access: "preview"`. Preview endpoints may change without a new API version. Don't cite
+their results as findings. They compute only on the data you send; they serve no MycoView data.
+
+### `POST /preview/habitat-compare` (Habitat Profiler statistics)
+
+How categories differ between your finds and a background you supply. The same code as the Habitat Profiler page.
+
+```json
+{
+  "categorical": {
+    "physiognomy": { "finds": ["Hardwood", "Hardwood", "Conifer-Hardwood", null], "background": ["Hardwood", "Herbaceous", "Developed", "…"] },
+    "drainage":    { "finds": ["Well drained", "…"], "background": ["…"] }
+  },
+  "paired": {
+    "elevation_m": [ { "find": 291, "background": [270, 284, 266, 301] }, { "find": 305, "background": [288, 290, 279] } ]
+  }
+}
+```
+
+- Categorical: per category, finds and background counts and shares, a smoothed ratio, a two-sided Fisher exact
+  p, and MycoView's label (`Clear difference` p < 0.01 with ≥ 5 sites; `Some evidence` p < 0.05 with ≥ 3; `A hint
+  only` p < 0.2). `null` or `""` means missing and is dropped.
+- Paired: each find against the median of its own background (needs ≥ 3 background values); two-sided sign test.
+- Up to 12 categorical and 6 paired variables.
+
+Does **not** mean: that the species requires or prefers anything (a different background gives different answers),
+or any host or biological relationship. Nothing is corrected for multiple comparisons; the
+`multiple-comparisons` warning says how many chance "differences" to expect.
+
+### `POST /preview/seasonality` (Seasonality Explorer statistics)
+
+When observation dates cluster in the year. The same code as the Seasonality Explorer page.
+
+```json
+{ "resolution": "week", "dates": ["2023-08-14", "2023-08-20", "…"], "observers": ["a", "b", "…"] }
+```
+
+- `resolution`: `week` (ISO weeks) or `month`. `observers` (optional, one per date) feeds the few-observers check.
+- `metric: "share"` with `baseline_dates` (e.g. all fungi records in the same area and years) adjusts for observer
+  effort, as the page's "share" view does.
+- `observers_chosen: true` if you picked the observers on purpose (skips the few-observers check, as on the page).
+- Results: counts per period with 90% ranges, the season window(s) (middle 80% of observations in each flush), the
+  peak, how far the edges could move (400 resamples of whole years, fixed seed), and a confidence rating with the
+  reasons it was capped.
+
+Does **not** mean: when the species fruits (dates also follow when people search), that a second flush is a second
+fruiting, or this year's timing. The website counts its all-years profile with iNaturalist's `week_of_year`; the API
+uses ISO weeks from your dates, which can differ by a few days around the new year.
+
 ## Errors
 
 RFC 9457 problem details, `content-type: application/problem+json`:
@@ -159,7 +213,7 @@ RFC 9457 problem details, `content-type: application/problem+json`:
 
 | Status | Codes |
 |---|---|
-| 400 | `invalid-json`, `invalid-body`, `invalid-point`, `invalid-layers`, `invalid-dataset`, `invalid-options`, `empty-batch` |
+| 400 | `invalid-json`, `invalid-body`, `invalid-point`, `invalid-layers`, `invalid-dataset`, `invalid-options`, `invalid-data`, `empty-batch` |
 | 404 / 405 | `not-found`, `method-not-allowed` |
 | 413 | `body-too-large`, `batch-too-large` |
 | 415 | `content-type` |

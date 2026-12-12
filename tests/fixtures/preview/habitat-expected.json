@@ -1,0 +1,304 @@
+{
+ "strong": {
+  "compareCat": [
+   {
+    "cat": "Hardwood",
+    "a": 31,
+    "b": 58,
+    "nF": 40,
+    "nB": 300,
+    "ratio": 3.7942754919499104,
+    "p": 4.221212809143488e-13,
+    "ev": [
+     "clear",
+     "Clear difference"
+    ]
+   },
+   {
+    "cat": "Developed",
+    "a": 0,
+    "b": 79,
+    "nF": 40,
+    "nB": 300,
+    "ratio": 0.0443176831943835,
+    "p": 0.00001505366592786422,
+    "ev": [
+     "clear",
+     "Clear difference"
+    ]
+   },
+   {
+    "cat": "Herbaceous",
+    "a": 1,
+    "b": 60,
+    "nF": 40,
+    "nB": 300,
+    "ratio": 0.17470689986546223,
+    "p": 0.0037589235184338275,
+    "ev": [
+     "clear",
+     "Clear difference"
+    ]
+   },
+   {
+    "cat": "Shrubland",
+    "a": 0,
+    "b": 43,
+    "nF": 40,
+    "nB": 300,
+    "ratio": 0.0809943865276664,
+    "p": 0.004615256072797402,
+    "ev": [
+     "clear",
+     "Clear difference"
+    ]
+   },
+   {
+    "cat": "Conifer-Hardwood",
+    "a": 6,
+    "b": 32,
+    "nF": 40,
+    "nB": 300,
+    "ratio": 1.4093023255813955,
+    "p": 0.4226366850686915,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Conifer",
+    "a": 2,
+    "b": 28,
+    "nF": 40,
+    "nB": 300,
+    "ratio": 0.6181150550795593,
+    "p": 0.5539564356516907,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   }
+  ],
+  "lr": {
+   "Hardwood": 3.542733501622791,
+   "Conifer-Hardwood": 1.3855577047066407,
+   "Conifer": 0.6757153338224504,
+   "Herbaceous": 0.2141611440530171,
+   "Developed": 0.08164893617021277,
+   "Shrubland": 0.14845261121856865
+  },
+  "lrUnseen": 6.531914893617021
+ },
+ "none": {
+  "compareCat": [
+   {
+    "cat": "Herbaceous",
+    "a": 5,
+    "b": 50,
+    "nF": 25,
+    "nB": 200,
+    "ratio": 0.7896039603960395,
+    "p": 0.8052647864922601,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Developed",
+    "a": 4,
+    "b": 45,
+    "nF": 25,
+    "nB": 200,
+    "ratio": 0.717032967032967,
+    "p": 0.6099219772865716,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Hardwood",
+    "a": 8,
+    "b": 40,
+    "nF": 25,
+    "nB": 200,
+    "ratio": 1.5216049382716048,
+    "p": 0.19504328208525562,
+    "ev": [
+     "hint",
+     "A hint only"
+    ]
+   },
+   {
+    "cat": "Conifer-Hardwood",
+    "a": 6,
+    "b": 25,
+    "nF": 25,
+    "nB": 200,
+    "ratio": 1.8480392156862744,
+    "p": 0.12642582336657912,
+    "ev": [
+     "hint",
+     "A hint only"
+    ]
+   },
+   {
+    "cat": "Conifer",
+    "a": 1,
+    "b": 24,
+    "nF": 25,
+    "nB": 200,
+    "ratio": 0.4438775510204081,
+    "p": 0.32484751376491783,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Shrubland",
+    "a": 1,
+    "b": 16,
+    "nF": 25,
+    "nB": 200,
+    "ratio": 0.6590909090909091,
+    "p": 0.7011291117343347,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   }
+  ],
+  "lr": {
+   "Conifer-Hardwood": 1.7415865384615383,
+   "Herbaceous": 0.7610294117647058,
+   "Hardwood": 1.419969512195122,
+   "Developed": 0.703125,
+   "Shrubland": 0.7610294117647058,
+   "Conifer": 0.5175000000000001
+  },
+  "lrUnseen": 6.46875
+ },
+ "tiny": {
+  "compareCat": [
+   {
+    "cat": "Hardwood",
+    "a": 2,
+    "b": 1,
+    "nF": 3,
+    "nB": 5,
+    "ratio": 2.2727272727272725,
+    "p": 0.46428571428571425,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Herbaceous",
+    "a": 0,
+    "b": 2,
+    "nF": 3,
+    "nB": 5,
+    "ratio": 0.27272727272727276,
+    "p": 0.46428571428571425,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Conifer",
+    "a": 1,
+    "b": 0,
+    "nF": 3,
+    "nB": 5,
+    "ratio": 4.090909090909091,
+    "p": 0.375,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Shrubland",
+    "a": 0,
+    "b": 1,
+    "nF": 3,
+    "nB": 5,
+    "ratio": 0.45454545454545453,
+    "p": 1,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   },
+   {
+    "cat": "Developed",
+    "a": 0,
+    "b": 1,
+    "nF": 3,
+    "nB": 5,
+    "ratio": 0.45454545454545453,
+    "p": 1,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   }
+  ],
+  "lr": {
+   "Hardwood": 1.8333333333333333,
+   "Conifer": 2.444444444444444,
+   "Shrubland": 0.611111111111111,
+   "Herbaceous": 0.40740740740740744,
+   "Developed": 0.611111111111111
+  },
+  "lrUnseen": 1.222222222222222
+ },
+ "empty": {
+  "compareCat": [
+   {
+    "cat": "Hardwood",
+    "a": 0,
+    "b": 1,
+    "nF": 0,
+    "nB": 1,
+    "ratio": 1,
+    "p": 1,
+    "ev": [
+     "none",
+     "No clear difference"
+    ]
+   }
+  ],
+  "lr": {
+   "Hardwood": 0.75
+  },
+  "lrUnseen": 1.5
+ },
+ "signP": [
+  0.5034446716308587,
+  0.035156250000000056,
+  1,
+  0.015625000000000003,
+  0.03906250000000003
+ ],
+ "fisher": [
+  0.021839908559847052,
+  0.004807692307692299,
+  0.00001082508822446908,
+  1
+ ],
+ "median": [
+  2,
+  2.5,
+  null
+ ],
+ "quantile": [
+  1.8,
+  4.2
+ ]
+}

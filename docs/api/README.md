@@ -21,4 +21,9 @@ Endpoints in the pilot:
 - `GET /api/v1/ecology/site`, `POST /api/v1/ecology/sites`: mapped vegetation type and soil at collection sites
 - `POST /api/v1/ecology/completeness`: inventory completeness (sample coverage, Chao2, effort to target)
 
-Tests: `npm run test:api`.
+Preview endpoints (open for testing, not validated; caller data only):
+
+- `POST /api/v1/preview/habitat-compare`: Habitat Profiler statistics
+- `POST /api/v1/preview/seasonality`: Seasonality Explorer statistics
+
+Try them without code at https://mycoview.com/investigate/api-tester/. Tests: `npm run test:api`.

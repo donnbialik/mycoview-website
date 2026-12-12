@@ -3,7 +3,7 @@ export default {
   "openapi": "3.1.0",
   "info": {
     "title": "MycoView public research API",
-    "version": "1.0.0-pilot.1",
+    "version": "1.0.0-pilot.2",
     "summary": "Free, open access to MycoView's mycological analysis engines.",
     "description": "Pilot of MycoView's public API. Every analytical response is a `mycoview-response/1` envelope carrying the method and version, data sources and retrieval dates, parameters applied, sample sizes, uncertainty, the evidence kind of each result, limitations, interpretation guidance (what results mean and do not mean) and references. Endpoints are experimental, and each response reports its scientific validation status. See docs/api/DEVELOPER-GUIDE.md and docs/api/RESPONSE-STANDARD.md.",
     "license": {
@@ -24,6 +24,10 @@ export default {
     {
       "name": "ecology",
       "description": "Ecological analysis"
+    },
+    {
+      "name": "preview",
+      "description": "Tools open for testing before scientific validation. They compute only on submitted data, every answer starts with a preview-not-validated warning, and they may change without a new API version."
     },
     {
       "name": "meta",
@@ -469,6 +473,303 @@ export default {
           }
         }
       }
+    },
+    "/preview/habitat-compare": {
+      "post": {
+        "tags": [
+          "preview"
+        ],
+        "operationId": "postHabitatCompare",
+        "summary": "PREVIEW: how categories differ between finds and a background (Habitat Profiler statistics)",
+        "description": "Not validated; for testing. For each categorical variable (e.g. vegetation physiognomy, soil drainage, slope class), compares how often each category occurs at finds and in a background you supply: smoothed ratio, two-sided Fisher exact test, and MycoView's evidence label. For paired numeric variables (e.g. elevation), tests whether finds sit higher or lower than the median of their own surroundings (sign test). No correction for multiple comparisons; results depend on the background you choose.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "categorical": {
+                    "type": "object",
+                    "maxProperties": 12,
+                    "additionalProperties": {
+                      "type": "object",
+                      "required": [
+                        "finds",
+                        "background"
+                      ],
+                      "properties": {
+                        "finds": {
+                          "type": "array",
+                          "maxItems": 5000,
+                          "items": {
+                            "type": [
+                              "string",
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "background": {
+                          "type": "array",
+                          "maxItems": 5000,
+                          "items": {
+                            "type": [
+                              "string",
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "paired": {
+                    "type": "object",
+                    "maxProperties": 6,
+                    "additionalProperties": {
+                      "type": "array",
+                      "maxItems": 1000,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "find",
+                          "background"
+                        ],
+                        "properties": {
+                          "find": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "background": {
+                            "type": "array",
+                            "maxItems": 200,
+                            "items": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "categorical": {
+                  "physiognomy": {
+                    "finds": [
+                      "Hardwood",
+                      "Hardwood",
+                      "Conifer-Hardwood",
+                      "Hardwood",
+                      "Riparian"
+                    ],
+                    "background": [
+                      "Hardwood",
+                      "Herbaceous",
+                      "Developed",
+                      "Conifer",
+                      "Hardwood",
+                      "Herbaceous",
+                      "Shrubland",
+                      "Developed",
+                      "Hardwood",
+                      "Herbaceous"
+                    ]
+                  }
+                },
+                "paired": {
+                  "elevation_m": [
+                    {
+                      "find": 291,
+                      "background": [
+                        270,
+                        284,
+                        266,
+                        301
+                      ]
+                    },
+                    {
+                      "find": 305,
+                      "background": [
+                        288,
+                        290,
+                        279
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Envelope; results.categorical[variable].categories[] and results.paired[variable]",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "results": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/preview/seasonality": {
+      "post": {
+        "tags": [
+          "preview"
+        ],
+        "operationId": "postSeasonality",
+        "summary": "PREVIEW: when observations peak in the year (Seasonality Explorer statistics)",
+        "description": "Not validated; for testing. From one date per observation: counts per week or month, the season window(s) (middle 80% of observations in each flush), the peak, how far the season edges could move (400 resamples of whole years), and MycoView's confidence rating. Optionally pass observers (for the few-observers check) and baseline_dates with metric 'share' to adjust for observer effort. Observation timing reflects when people search as well as fruiting.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dates"
+                ],
+                "properties": {
+                  "dates": {
+                    "type": "array",
+                    "maxItems": 50000,
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "observers": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ]
+                    },
+                    "description": "One per date, same order"
+                  },
+                  "resolution": {
+                    "type": "string",
+                    "enum": [
+                      "week",
+                      "month"
+                    ],
+                    "default": "week"
+                  },
+                  "metric": {
+                    "type": "string",
+                    "enum": [
+                      "count",
+                      "share"
+                    ],
+                    "default": "count"
+                  },
+                  "baseline_dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "description": "Required for metric share: e.g. all fungi observations in the same area and years"
+                  },
+                  "observers_chosen": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "true if you picked these observers on purpose (the few-observers check is then skipped, as on the website)"
+                  }
+                }
+              },
+              "example": {
+                "resolution": "month",
+                "dates": [
+                  "2023-08-14",
+                  "2023-08-20",
+                  "2023-09-02",
+                  "2024-07-30",
+                  "2024-08-11",
+                  "2024-08-25",
+                  "2025-08-03",
+                  "2025-09-12"
+                ],
+                "observers": [
+                  "a",
+                  "b",
+                  "a",
+                  "c",
+                  "a",
+                  "d",
+                  "b",
+                  "c"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Envelope; results.per_period[], results.season, results.edge_uncertainty, results.confidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "results": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -506,6 +807,13 @@ export default {
           "validation_status"
         ],
         "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "preview"
+            ],
+            "description": "Present on preview endpoints: open for testing, not validated"
+          },
           "id": {
             "type": "string"
           },
@@ -619,7 +927,7 @@ export default {
           "api_version": {
             "type": "string",
             "examples": [
-              "1.0.0-pilot.1"
+              "1.0.0-pilot.2"
             ]
           },
           "request": {

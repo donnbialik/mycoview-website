@@ -3,6 +3,13 @@
 Format: API version, then method versions that changed. A method version change means answers can differ for the
 same input; see RESPONSE-STANDARD.md, "Method changes".
 
+## 1.0.0-pilot.2 (11 Dec 2026)
+- New preview tier (not validated, for testing): `POST /api/v1/preview/habitat-compare` (method `habitat-stats/1`)
+  and `POST /api/v1/preview/seasonality` (method `seasonality/1`). Both run the same shared engine files as
+  the Habitat Profiler and Seasonality Explorer pages, on caller-supplied data only.
+- Website: those two pages now load their statistics from `/investigate/shared/`; results unchanged (pinned by
+  tests). The API Tester page gains two preview tabs.
+
 ## Website method changes
 - 10 Dec 2026, Survey Report `survey-chao2/2`: Chao2 and sample coverage now from the shared engine; differs from
   `/1` only in edge cases (docs/methods/2026-12-survey-report-shared-chao2.md).

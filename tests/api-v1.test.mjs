@@ -87,7 +87,7 @@ test('site: statuses, provenance, retrieval dates, cache headers', async () => {
   assert.equal(r.body.warnings.length, 0, 'a precise coordinate with both layers gives no warnings');
   assert.match(r.headers['cache-control'], /max-age=86400/);
   assert.equal(r.headers['access-control-allow-origin'], '*');
-  assert.equal(r.headers['x-mycoview-api-version'], '1.0.0-pilot.1');
+  assert.equal(r.headers['x-mycoview-api-version'], '1.0.0-pilot.2');
   r = await api('/api/v1/ecology/site?lat=41.2&lon=-81.57&layers=soil');
   assert.equal(r.body.results[0].vegetation, undefined); assert.equal(r.body.results[0].soil.status, 'ok');
   assert.deepEqual(r.body.parameters.layers, ['soil']);
@@ -317,10 +317,10 @@ test('routing, CORS preflight, HEAD, index, spec, internal errors', async () => 
 
 test('OpenAPI spec documents every route and the envelope', () => {
   const paths = Object.keys(spec.paths).sort();
-  assert.deepEqual(paths, ['/', '/ecology/completeness', '/ecology/site', '/ecology/sites', '/openapi.json']);
+  assert.deepEqual(paths, ['/', '/ecology/completeness', '/ecology/site', '/ecology/sites', '/openapi.json', '/preview/habitat-compare', '/preview/seasonality']);
   assert.deepEqual(spec.components.schemas.Envelope.required.sort(), [...REQUIRED].sort());
   assert.deepEqual(spec.components.schemas.EvidenceKind.enum.sort(), Object.keys(EVIDENCE_KINDS).sort());
-  assert.equal(spec.info.version, '1.0.0-pilot.1');
+  assert.equal(spec.info.version, '1.0.0-pilot.2');
 });
 
 test('single-dataset warnings do not mention a datasets[] array', async () => {
@@ -332,8 +332,8 @@ test('single-dataset warnings do not mention a datasets[] array', async () => {
 
 test('API Tester page calls only endpoints the API has, and keeps coordinates out of URLs', () => {
   const page = fs.readFileSync(new URL('../public/investigate/api-tester/index.html', import.meta.url), 'utf8');
-  const used = [...new Set([...page.matchAll(/call\('(\/[a-z/]+)'/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(used, ['/ecology/completeness', '/ecology/sites']);
+  const used = [...new Set([...page.matchAll(/call\('(\/[a-z/-]+)'/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(used, ['/ecology/completeness', '/ecology/sites', '/preview/habitat-compare', '/preview/seasonality']);
   for (const p of used) assert.ok(spec.paths[p].post, `${p} is a POST endpoint in the spec`);
   assert.doesNotMatch(page, /ecology\/site\?/, 'the tester never puts a coordinate in a URL');
 });
