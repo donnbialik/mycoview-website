@@ -337,3 +337,12 @@ test('API Tester page calls only endpoints the API has, and keeps coordinates ou
   for (const p of used) assert.ok(spec.paths[p].post, `${p} is a POST endpoint in the spec`);
   assert.doesNotMatch(page, /ecology\/site\?/, 'the tester never puts a coordinate in a URL');
 });
+
+test('tools marked with an API in the registry link to a real API Tester tab', () => {
+  const reg = fs.readFileSync(new URL('../src/data/tools.ts', import.meta.url), 'utf8');
+  const page = fs.readFileSync(new URL('../public/investigate/api-tester/index.html', import.meta.url), 'utf8');
+  const marked = [...reg.matchAll(/\{id:'([a-z-]+)'.*?api:\{status:'(stable|preview)',tab:'([a-z]+)'/g)].map((m) => ({ id: m[1], status: m[2], tab: m[3] }));
+  assert.deepEqual(marked.map((m) => m.id).sort(), ['coverage-check', 'ecology-profile', 'habitat-profiler', 'seasonality-explorer', 'survey-report']);
+  for (const m of marked) assert.ok(page.includes(`data-tab="${m.tab}"`) && page.includes(`id="tab-${m.tab}"`), `${m.id} → #${m.tab}`);
+  assert.deepEqual(marked.filter((m) => m.status === 'preview').map((m) => m.id).sort(), ['habitat-profiler', 'seasonality-explorer'], 'preview tools are labelled preview');
+});
