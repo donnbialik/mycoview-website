@@ -5,6 +5,7 @@ import { API_VERSION, RESPONSE_SCHEMA, EVIDENCE_KINDS } from './envelope.js';
 import { ApiError, json, problem, preflight } from './http.js';
 import { getSite, postSites, MAX_BATCH_POINTS } from './endpoints/site.js';
 import { postCompleteness, LIMITS } from './endpoints/completeness.js';
+import { postHabitatCompare, postSeasonality } from './endpoints/preview.js';
 
 const PREFIX = '/api/v1';
 
@@ -12,6 +13,8 @@ const ROUTES = {
   '/ecology/site': { GET: getSite },
   '/ecology/sites': { POST: postSites },
   '/ecology/completeness': { POST: postCompleteness },
+  '/preview/habitat-compare': { POST: postHabitatCompare },
+  '/preview/seasonality': { POST: postSeasonality },
   '/openapi.json': { GET: () => json(spec, 200, { cacheSeconds: 300 }) },
   '/': { GET: index },
 };
@@ -29,6 +32,13 @@ function index() {
       { method: 'POST', path: `${PREFIX}/ecology/sites`, summary: `The same for up to ${MAX_BATCH_POINTS} coordinates.` },
       { method: 'POST', path: `${PREFIX}/ecology/completeness`, summary: `Inventory completeness from incidence data: sample coverage, Chao2, effort to a target coverage (up to ${LIMITS.datasets_per_request} datasets).` },
     ],
+    preview_endpoints: {
+      note: 'Tools open for testing before scientific validation. They compute only on the data you send; every answer starts with a preview-not-validated warning. They may change without a new API version.',
+      endpoints: [
+        { method: 'POST', path: `${PREFIX}/preview/habitat-compare`, summary: 'Habitat Profiler statistics: how categories (vegetation, soil, terrain classes) differ between finds and a background, plus paired finds-vs-surroundings tests.' },
+        { method: 'POST', path: `${PREFIX}/preview/seasonality`, summary: 'Seasonality Explorer statistics: when observation dates peak, one or two flushes, how far the season edges could move, and a confidence rating.' },
+      ],
+    },
     evidence_kinds: EVIDENCE_KINDS,
     feedback: 'https://github.com/donnbialik/mycoview-website/issues/new/choose',
     access: 'Free and anonymous. No key. Please keep to a few requests a second and cache what you fetch.',

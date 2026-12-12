@@ -118,6 +118,10 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px}
 pre{font:12px/1.45 var(--f-mono);background:var(--wb-surface-2);border:1px solid var(--wb-line);border-radius:6px;padding:10px;overflow:auto;max-height:420px;white-space:pre-wrap;word-break:break-word}
 .rawhead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
 .btn.mini{padding:3px 10px;font-size:12px}
+.pv{font:600 10.5px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:4px;background:var(--wb-warn);color:#111;vertical-align:middle;margin-left:4px}
+.bars rect.in{fill:var(--wb-accent)} .bars rect.out{fill:var(--wb-line)} .bars rect.win{fill:var(--wb-accent);opacity:.12}
+.bars svg{width:100%;height:auto;font:10.5px var(--f-body);fill:var(--wb-muted)}
+td.ev-clear{font-weight:700} td.num{text-align:right;font-variant-numeric:tabular-nums}
 .curve{margin:12px 0}
 .curve svg{width:100%;max-width:640px;height:auto;font:11px var(--f-body);fill:var(--wb-muted)}
 .curve .gl{stroke:var(--wb-line);stroke-width:1}
@@ -142,7 +146,7 @@ pre{font:12px/1.45 var(--f-mono);background:var(--wb-surface-2);border:1px solid
 </header>
 <nav class="wb-steps" aria-label="How to use this page">
   <ol>
-    <li><span class="stepn">1</span><span><strong>Pick a test</strong>: what a collection site looks like on national maps, or how complete a species list is</span></li>
+    <li><span class="stepn">1</span><span><strong>Pick a test</strong>: a collection site on national maps, how complete a species list is, or (preview) habitat differences and seasonality</span></li>
     <li><span class="stepn">2</span><span><strong>Give it data</strong>: click the map, or paste the species seen on each visit</span></li>
     <li><span class="stepn">3</span><span><strong>Read the whole answer</strong>: results, warnings, what they do not mean, and the raw response</span></li>
   </ol>
@@ -151,6 +155,8 @@ pre{font:12px/1.45 var(--f-mono);background:var(--wb-surface-2);border:1px solid
   <div class="tabs" role="tablist">
     <button class="tab on" role="tab" aria-selected="true" data-tab="site">Collection-site environment</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="comp">Inventory completeness</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="hab">Habitat comparison <span class="pv">preview</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="sea">Seasonality <span class="pv">preview</span></button>
   </div>
 
   <!-- ===================== SITE ===================== -->
@@ -215,6 +221,36 @@ pre{font:12px/1.45 var(--f-mono);background:var(--wb-surface-2);border:1px solid
     <div id="compOut"></div>
   </section>
 
+
+  <!-- ===================== HABITAT (preview) ===================== -->
+  <section id="tab-hab" class="hidden">
+    <h2>Habitat comparison <span class="pv">preview, not validated</span></h2>
+    <p class="muted small">The Habitat Profiler’s statistics on your own data: for one variable (vegetation type, soil drainage, slope class…), how often each category occurs at your finds versus a background, with a Fisher exact test and MycoView’s evidence label. Endpoint: <code>POST /api/v1/preview/habitat-compare</code> (the API also takes several variables and paired elevation-style comparisons). Your data are not stored.</p>
+    <p class="err small">Preview: this method has not been validated. Results depend heavily on the background you choose, and nothing is corrected for multiple comparisons. Use it to test the tool, not to report findings.</p>
+    <div class="row"><label class="f">Variable name<input id="hVar" type="text" value="Vegetation physiognomy" maxlength="60"></label></div>
+    <div class="grid2">
+      <label class="f full"><span>Finds: one category per line (the value at each find)</span><textarea id="hF" rows="10" spellcheck="false"></textarea></label>
+      <label class="f full"><span>Background: one category per line (e.g. other fungi records or random points nearby)</span><textarea id="hB" rows="10" spellcheck="false"></textarea></label>
+    </div>
+    <div class="row"><button class="btn" id="habGo" type="button">Compare</button><span id="habBusy" class="muted small"></span>
+      <span class="muted small">Examples: <a href="#" data-hex="strong">finds concentrated in hardwood</a> · <a href="#" data-hex="none">no real difference</a></span></div>
+    <div id="habOut"></div>
+  </section>
+
+  <!-- ===================== SEASONALITY (preview) ===================== -->
+  <section id="tab-sea" class="hidden">
+    <h2>Seasonality <span class="pv">preview, not validated</span></h2>
+    <p class="muted small">The Seasonality Explorer’s statistics on your own observation dates: when in the year they cluster, one flush or two, how far the season edges could move, and a confidence rating. Endpoint: <code>POST /api/v1/preview/seasonality</code>. Your data are not stored.</p>
+    <p class="err small">Preview: this method has not been validated. Observation dates show when people looked as well as when the fungus fruited.</p>
+    <label class="f full"><span>One observation per line: <code>YYYY-MM-DD</code>, optionally followed by a comma and the observer</span><textarea id="sDates" rows="10" spellcheck="false"></textarea></label>
+    <div class="row">
+      <label class="f">Resolution<select id="sRes"><option value="week">Weeks</option><option value="month">Months</option></select></label>
+      <button class="btn" id="seaGo" type="button">Analyse</button><span id="seaBusy" class="muted small"></span>
+      <span class="muted small">Examples: <a href="#" data-sex="one">a late-summer species</a> · <a href="#" data-sex="two">spring and autumn flushes</a> · <a href="#" data-sex="few">too few records</a></span>
+    </div>
+    <div id="seaOut"></div>
+  </section>
+
   <section class="small">
     <h2>Using the API yourself</h2>
     <p>Free, no key. <a href="https://github.com/donnbialik/mycoview-website/blob/main/docs/api/DEVELOPER-GUIDE.md" target="_blank" rel="noopener">Developer guide</a> (what results mean and do not mean, examples in Python and JavaScript) · <a href="/api/v1/openapi.json" target="_blank" rel="noopener">OpenAPI specification</a> · <a href="/api/v1/" target="_blank" rel="noopener">API index</a> · <a href="https://github.com/donnbialik/mycoview-website/discussions" target="_blank" rel="noopener">Questions and ideas</a> · <a href="https://github.com/donnbialik/mycoview-website/issues/new/choose" target="_blank" rel="noopener">Requests and concerns</a></p>
@@ -244,8 +280,7 @@ pre{font:12px/1.45 var(--f-mono);background:var(--wb-surface-2);border:1px solid
   document.querySelectorAll('.tab').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('.tab').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
-      $('tab-site').classList.toggle('hidden', b.dataset.tab !== 'site');
-      $('tab-comp').classList.toggle('hidden', b.dataset.tab !== 'comp');
+      ['site', 'comp', 'hab', 'sea'].forEach(function (t) { $('tab-' + t).classList.toggle('hidden', b.dataset.tab !== t); });
       if (b.dataset.tab === 'site' && map) setTimeout(function () { map.invalidateSize(); }, 0);
     });
   });
@@ -420,6 +455,67 @@ pre{font:12px/1.45 var(--f-mono);background:var(--wb-surface-2);border:1px solid
       .then(function () { $('compGo').disabled = false; $('compBusy').textContent = ''; });
   }
   $('compGo').addEventListener('click', runComp);
+
+  // ---- habitat comparison (preview) ----
+  (function () {
+    var r = function (seed) { return function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; };
+    var cats = ['Hardwood', 'Conifer', 'Conifer-Hardwood', 'Shrubland', 'Herbaceous', 'Developed'];
+    function draw(n, w, seed) { var g = r(seed), out = []; for (var i = 0; i < n; i++) { var x = g() * w.reduce(function (a, b) { return a + b; }, 0); for (var k = 0; k < w.length; k++) { x -= w[k]; if (x <= 0) { out.push(cats[k]); break; } } } return out.join('\n'); }
+    var HEX = { strong: [draw(40, [6, 1, 2, .3, .3, .2], 3), draw(300, [2, 1, 1, 1, 2, 2], 5)], none: [draw(25, [2, 1, 1, 1, 2, 2], 7), draw(200, [2, 1, 1, 1, 2, 2], 9)] };
+    $('hF').value = HEX.strong[0]; $('hB').value = HEX.strong[1];
+    document.querySelectorAll('[data-hex]').forEach(function (a) { a.addEventListener('click', function (ev) { ev.preventDefault(); $('hF').value = HEX[a.dataset.hex][0]; $('hB').value = HEX[a.dataset.hex][1]; runHab(); }); });
+    var lines = function (t) { return t.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
+    function table(v, x) {
+      var rows = x.categories.map(function (c) { return '<tr><td>' + esc(c.category) + '</td><td class="num">' + c.finds + '</td><td class="num">' + c.background + '</td><td class="num">' + (c.share_finds == null ? '—' : Math.round(c.share_finds * 100) + '%') + '</td><td class="num">' + (c.share_background == null ? '—' : Math.round(c.share_background * 100) + '%') + '</td><td class="num">' + num(c.ratio, 2) + '</td><td class="num">' + (c.p < 0.001 ? '&lt;0.001' : num(c.p, 3)) + '</td><td class="ev-' + esc(c.evidence.level) + '">' + esc(c.evidence.label) + '</td></tr>'; }).join('');
+      return '<h3>' + esc(v) + ' <span class="muted small">(' + x.n_finds + ' finds, ' + x.n_background + ' background)</span></h3><div class="tscroll"><table class="small"><thead><tr><th>Category</th><th>Finds</th><th>Background</th><th>Share of finds</th><th>Share of background</th><th>Ratio</th><th>p</th><th>Evidence label</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    function runHab() {
+      var v = $('hVar').value.trim() || 'variable', body = { categorical: {} };
+      body.categorical[v] = { finds: lines($('hF').value), background: lines($('hB').value) };
+      $('habGo').disabled = true; $('habBusy').textContent = 'Comparing…'; $('habOut').innerHTML = '';
+      call('/preview/habitat-compare', body).then(function (res) {
+        $('habOut').innerHTML = res.ok && res.json ? table(v, res.json.results.categorical[v]) + envelopeHtml(res.json) + rawHtml(res, '/preview/habitat-compare', body) : problemHtml(res) + rawHtml(res, '/preview/habitat-compare', body);
+      }, function () { $('habOut').innerHTML = '<div class="err">The API could not be reached.</div>'; }).then(function () { $('habGo').disabled = false; $('habBusy').textContent = ''; });
+    }
+    $('habGo').addEventListener('click', runHab);
+  })();
+
+  // ---- seasonality (preview) ----
+  (function () {
+    function gen(years, peaks, seed, obs) {
+      var s = seed, g = function () { s = (s * 16807) % 2147483647; return s / 2147483647; }, out = [];
+      years.forEach(function (n, yi) { var y = 2016 + yi; peaks.forEach(function (pk) { var k = Math.round(n * pk[2]); for (var i = 0; i < k; i++) { var z = Math.sqrt(-2 * Math.log(g() + 1e-12)) * Math.cos(2 * Math.PI * g()); var doy = Math.max(1, Math.min(364, Math.round(pk[0] + pk[1] * z))); var d = new Date(Date.UTC(y, 0, doy)); out.push(d.toISOString().slice(0, 10) + ', observer' + (1 + Math.floor(g() * obs))); } }); });
+      return out.sort().join('\n');
+    }
+    var SEX = { one: gen([40, 55, 30, 60, 45, 50], [[245, 18, 1]], 3, 25), two: gen([60, 70, 55, 80, 65], [[140, 10, .45], [265, 14, .55]], 5, 30), few: gen([8, 9], [[250, 15, 1]], 7, 3) };
+    $('sDates').value = SEX.one;
+    document.querySelectorAll('[data-sex]').forEach(function (a) { a.addEventListener('click', function (ev) { ev.preventDefault(); $('sDates').value = SEX[a.dataset.sex]; runSea(); }); });
+    function bars(g) {
+      var P = g.per_period, n = P.length, W = 640, H = 200, L = 34, B = 26, T = 8, max = Math.max.apply(null, P.map(function (p) { return p.observations; })) || 1, bw = (W - L - 6) / n;
+      var inWin = function (i) { return g.season && g.season.windows.some(function (w) { return w.start <= w.end ? (i >= w.start && i <= w.end) : (i >= w.start || i <= w.end); }); };
+      var y = function (v) { return H - B - (H - B - T) * v / max; };
+      var out = P.map(function (p, i) { return '<rect class="' + (inWin(i) ? 'in' : 'out') + '" x="' + (L + i * bw + 1).toFixed(1) + '" y="' + y(p.observations).toFixed(1) + '" width="' + Math.max(1, bw - 2).toFixed(1) + '" height="' + (H - B - y(p.observations)).toFixed(1) + '"><title>' + esc(p.label) + ': ' + p.observations + '</title></rect>'; }).join('');
+      var lab = g.resolution === 'month' ? P.map(function (p, i) { return '<text x="' + (L + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(p.label) + '</text>'; }).join('') : [0, 9, 18, 26, 35, 44].map(function (i) { return '<text x="' + (L + i * bw).toFixed(1) + '" y="' + (H - 8) + '">wk ' + (i + 1) + '</text>'; }).join('');
+      return '<figure class="bars"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Observations per period; the season window is highlighted"><text x="' + (L - 6) + '" y="' + (y(max) + 4) + '" text-anchor="end">' + max + '</text><text x="' + (L - 6) + '" y="' + (H - B + 4) + '" text-anchor="end">0</text>' + out + lab + '</svg><figcaption class="small muted">Observations per ' + (g.resolution === 'month' ? 'month' : 'ISO week') + '; dark bars fall inside the season window(s).</figcaption></figure>';
+    }
+    function cards(g) {
+      var h = '<div class="cards"><div class="card"><span class="k">Observations</span><span class="v">' + g.observations + '</span><span class="d">' + g.years_with_data + ' years' + (g.observers != null ? ' · ' + g.observers + ' observers' : '') + '</span></div>';
+      if (g.season) g.season.windows.forEach(function (w, i) { h += '<div class="card"><span class="k">' + (g.season.flushes > 1 ? 'Flush ' + (i + 1) : 'Season') + '</span><span class="v sm">' + esc(w.start_label) + ' – ' + esc(w.end_label) + '</span><span class="d">middle 80% of ' + w.observations + ' observations · peak ' + esc(w.peak_label) + '</span></div>'; });
+      h += '<div class="card ' + (g.edge_uncertainty ? '' : 'na') + '"><span class="k">Edges could move by</span><span class="v">' + (g.edge_uncertainty ? '±' + num(g.edge_uncertainty.half_width_periods, 1) : '—') + '</span><span class="d">' + (g.resolution === 'month' ? 'months' : 'weeks') + ', from resampling the years</span></div>';
+      h += '<div class="card ' + (g.confidence ? '' : 'na') + '"><span class="k">Confidence</span><span class="v sm">' + esc(g.confidence ? g.confidence.label : '—') + '</span><span class="d">rule-of-thumb rating</span></div>';
+      return h + '</div>';
+    }
+    function runSea() {
+      var dates = [], observers = [], anyObs = false;
+      $('sDates').value.split(/\r?\n/).forEach(function (l) { l = l.trim(); if (!l) return; var p = l.split(','); dates.push(p[0].trim()); var o = (p[1] || '').trim(); observers.push(o || '(unknown)'); if (o) anyObs = true; });
+      var body = { resolution: $('sRes').value, dates: dates }; if (anyObs) body.observers = observers;
+      $('seaGo').disabled = true; $('seaBusy').textContent = 'Analysing…'; $('seaOut').innerHTML = '';
+      call('/preview/seasonality', body).then(function (res) {
+        $('seaOut').innerHTML = res.ok && res.json ? cards(res.json.results) + bars(res.json.results) + envelopeHtml(res.json) + rawHtml(res, '/preview/seasonality', body) : problemHtml(res) + rawHtml(res, '/preview/seasonality', body);
+      }, function () { $('seaOut').innerHTML = '<div class="err">The API could not be reached.</div>'; }).then(function () { $('seaGo').disabled = false; $('seaBusy').textContent = ''; });
+    }
+    $('seaGo').addEventListener('click', runSea);
+  })();
 })();
 </script>
 </body>

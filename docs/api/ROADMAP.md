@@ -23,6 +23,10 @@ scientific readiness first, value to outside researchers second, effort third.
 - Speed up the engine's effort-to-target search (fewer bisection steps or a closed form for rarefaction) as a
   documented, test-guarded change, so it fits larger inventories
 
+## Stage 1b: preview tier (done 11 Dec 2026)
+- [x] Habitat comparison and Seasonality open for testing on caller data (`/api/v1/preview/`), with tabs in the API Tester
+- [ ] Promote a preview endpoint to the stable list only after a methods review of that tool
+
 ## Stage 2: more ecology, extracted from pages
 Order chosen so that each step is mostly extraction, not new science.
 1. **Elevation and terrain at a point** (USGS EPQS; AWS Terrain Tiles slope/aspect): extract from Ecology Profile and

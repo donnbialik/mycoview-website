@@ -11,7 +11,12 @@
 import { parsePoint, vegetationAt, soilAt, landfireRegion } from '../../env/server/env-api.js';
 import '../../tools/shared-engine/src/core.js';
 import '../../tools/shared-engine/src/coverage.js';
+// Page engines for the preview endpoints (browser scripts that attach MVHabitatStats and MVSeasonality).
+import '../../public/investigate/shared/habitat-stats.js';
+import '../../public/investigate/shared/seasonality.js';
 
 export const env = { parsePoint, vegetationAt, soilAt, landfireRegion };
 export const coverage = globalThis.FHX.coverage;
 export const FHX_VERSION = globalThis.FHX.VERSION;
+export const habitat = globalThis.MVHabitatStats;
+export const seasonality = globalThis.MVSeasonality;
