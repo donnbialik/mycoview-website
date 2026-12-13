@@ -24,6 +24,14 @@ export const suggestHref = `mailto:${suggestEmail}?subject=${encodeURIComponent(
   'Is anyone already working on it? \n' +
   'Anything else: \n')}`;
 
+/** "Adopt a code" opens an email so the adoption can be listed on the case page by hand. Open to anyone, not only NEO Myco members. */
+export const adoptHref = `mailto:${suggestEmail}?subject=${encodeURIComponent('Adopting a code: [code]')}&body=${encodeURIComponent(
+  'Code (exactly as on iNaturalist): \n' +
+  'Your iNaturalist username: \n' +
+  'What you plan to work on (for example collecting what the case page says is missing, or the tree step): \n' +
+  'For how long (for example this season): \n' +
+  'Working alone or with a group? \n')}`;
+
 /** Each factor scores 0 (easier), 1 or 2 (harder). Rate by the code's section or clade, not its genus. */
 export const rubric: [string, string, string, string][] = [
   ['Described species in the section (regional)', 'Few (under about 10)', 'Some', 'Many (over about 30)'],
