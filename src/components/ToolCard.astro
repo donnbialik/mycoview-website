@@ -1,8 +1,10 @@
 ---
 import type {ResearchTool} from '../data/tools';
 import {stepsFor} from '../data/tools';
+import {projectsUsing} from '../data/projects';
 const {tool}=Astro.props as {tool:ResearchTool};
 const steps=stepsFor(tool.id);
+const usedIn=projectsUsing(tool.id);
 const available=Boolean(tool.href);
 const invitation=available&&tool.access==='invitation';
 const state=invitation?'invitation':available?'available':'planned';
@@ -25,6 +27,7 @@ const validation:Record<ResearchTool['validation'],string>={
   {available&&<span class="mv-tool-state is-neutral">{maturity[tool.lifecycle]}</span>}
  </div>
  {tool.builtFor&&<p class="mv-tool-science"><strong>Built for:</strong> {tool.builtFor}</p>}
+ {usedIn.length>0&&<p class="mv-tool-science"><strong>Used in:</strong> {usedIn.map((p,i)=><>{i>0&&', '}<a href={`/investigate/projects/#${p.id}`}>{p.title}</a></>)}</p>}
  <p class="mv-tool-science"><strong>Scientific status:</strong> {validation[tool.validation]}.</p>
  {tool.limitations.length>0&&<details class="mv-tool-limits"><summary>What this tool cannot establish</summary><ul>{tool.limitations.map(limit=><li>{limit}</li>)}</ul></details>}
  {invitation?<a class="text-link mv-tool-open" href={tool.href}>About the {tool.name}</a>:available?<a class="text-link mv-tool-open" href={tool.href}>Open the {tool.name}</a>:tool.lifecycle==='archived'?<p class="mv-tool-unavailable">Archived: kept here for transparency and no longer available.</p>:<p class="mv-tool-unavailable">This tool is on the development roadmap. No working application is linked yet.</p>}
