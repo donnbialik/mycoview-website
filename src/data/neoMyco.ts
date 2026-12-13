@@ -23,4 +23,5 @@ export const basics: [label: string, value: string][] = [
   ['Cost', 'To be announced.'],
   ['NAMA', 'We plan to affiliate with the North American Mycological Association (NAMA).'],
   ['Collecting', 'Only where collecting is permitted, following each site’s rules.'],
+  ['Shared resources', 'Planned: field documentation, specimen preservation, microscopy and DNA sequencing, as capacity and permissions allow. What membership supports and how resources are allocated: to be announced.'],
 ];
