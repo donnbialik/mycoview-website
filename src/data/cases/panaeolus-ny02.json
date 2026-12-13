@@ -1,0 +1,138 @@
+{
+ "name": "Panaeolus sp. 'NY02'",
+ "slug": "panaeolus-ny02",
+ "pulledAt": "2026-12-13",
+ "searchUrl": "https://www.inaturalist.org/observations?field%3AProvisional+Species+Name=Panaeolus+sp.+%27NY02%27",
+ "observations": 6,
+ "sequenced": 6,
+ "observers": 6,
+ "observerList": [
+  [
+   "mycogeekyohio",
+   1
+  ],
+  [
+   "florallyfixated",
+   1
+  ],
+  [
+   "logan_spader",
+   1
+  ],
+  [
+   "torlivdo",
+   1
+  ],
+  [
+   "grillmasterben",
+   1
+  ],
+  [
+   "schmengy",
+   1
+  ]
+ ],
+ "collectorDateSite": 6,
+ "sharedCollectorDateSite": 0,
+ "ric": {
+  "n": 6,
+  "min": 71,
+  "median": 144,
+  "max": 453,
+  "under30": 0
+ },
+ "voucherRecorded": 2,
+ "herbarium": [
+  [
+   "TREEfool: Personal Fungarium",
+   1
+  ],
+  [
+   "MYCO",
+   1
+  ]
+ ],
+ "genbank": [
+  "PZ011424",
+  "PX404191",
+  "OR987324",
+  "PP808684"
+ ],
+ "months": {
+  "7": 2,
+  "8": 1,
+  "9": 3
+ },
+ "years": {
+  "2014": 1,
+  "2023": 1,
+  "2024": 1,
+  "2025": 2,
+  "2026": 1
+ },
+ "regions": [
+  [
+   "California",
+   2
+  ],
+  [
+   "New York",
+   2
+  ],
+  [
+   "Ohio",
+   1
+  ],
+  [
+   "Minnesota",
+   1
+  ]
+ ],
+ "notesWritten": 4,
+ "characters": {
+  "sporePrint": 0,
+  "odor": 0,
+  "taste": 0,
+  "chemicalTests": 0,
+  "trees": 0,
+  "substrate": 0
+ },
+ "photos": [
+  {
+   "id": 402441161,
+   "date": "2026-09-22",
+   "region": "Ohio",
+   "user": "mycogeekyohio",
+   "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/738793987/medium.jpg",
+   "attribution": "(c) mycoGeeky, some rights reserved (CC BY-NC)",
+   "license": "cc-by-nc"
+  },
+  {
+   "id": 299969155,
+   "date": "2025-07-17",
+   "region": "Minnesota",
+   "user": "logan_spader",
+   "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/540450484/medium.jpg",
+   "attribution": "(c) Logan Spader, some rights reserved (CC BY-NC)",
+   "license": "cc-by-nc"
+  },
+  {
+   "id": 170758482,
+   "date": "2023-07-03",
+   "region": "New York",
+   "user": "grillmasterben",
+   "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/296216436/medium.jpeg",
+   "attribution": "(c) Ben, some rights reserved (CC BY-NC)",
+   "license": "cc-by-nc"
+  },
+  {
+   "id": 190438995,
+   "date": "2014-09-18",
+   "region": "New York",
+   "user": "schmengy",
+   "url": "https://inaturalist-open-data.s3.amazonaws.com/photos/333840243/medium.jpeg",
+   "attribution": "(c) schmengy, some rights reserved (CC BY-SA)",
+   "license": "cc-by-sa"
+  }
+ ]
+}
