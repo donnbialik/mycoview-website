@@ -233,6 +233,13 @@ test('a tree excerpt is checked and becomes an iNaturalist comment', async () =>
   assert.match(text, /not independently documented/);
   assert.match(text, /^\*\*\[MycoView Placement Check\]\(https:\/\/mycoview\.com\/m\): /);   // bold verdict line with a link
   assert.match(text, /\*\*Closest references\*\*/);
+  // a documented record outside the judged group is not called undocumented (job 10, 12 Dec 2026)
+  const typed = inatComment({ ...q, nearest: [{ name: 'Neometulocladosporiella seifertii', accession: 'MW175352.1',
+    provenance: 'type_material', counts_as_support: false, role: 'neighbour_not_onthefly', identity: 0.939,
+    source_url: 'https://www.ncbi.nlm.nih.gov/nuccore/MW175352.1' }] }, { engine: {} }, 'https://mycoview.com/m');
+  assert.match(typed, /seifertii\* \[type\] · 93\.9%/);
+  assert.match(typed, /neighbouring genus on this tree; not counted for this verdict/);
+  assert.doesNotMatch(typed, /not independently documented/);
   assert.match(text, /\[how this reading was made\]\(https:\/\/mycoview\.com\/m\)/);
   const bad = { ...q, tree_excerpt: { text: 'x' } };
   const errs = validateResult({ queries: [bad] }, null).filter(e => e.includes('tree_excerpt'));

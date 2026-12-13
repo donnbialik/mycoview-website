@@ -280,6 +280,16 @@ export async function resolveSources(text, { getJson, getText }) {
 }
 
 // ---------------------------------------------------------------- iNaturalist comment
+// Why a reference's name doesn't count as support, in the comment's words. Two different reasons: the name has
+// no independent evidence, or the record is documented (a type, say) but sits outside the group being judged
+// (a neighbouring genus or the outgroup on this tree), so it is left out of the count for this verdict only.
+function supportNote(n) {
+  if (n.counts_as_support) return '';
+  if (n.provenance === 'sequence_derived' || n.provenance === 'unknown') return ' (name not independently documented)';
+  if (n.role === 'outgroup') return ' (outgroup; not counted for this verdict)';
+  if (/^neighbour/.test(n.role || '')) return ' (neighbouring genus on this tree; not counted for this verdict)';
+  return ' (not counted for this verdict)';
+}
 // The reading of one sequence as a Markdown comment for its iNaturalist observation: the verdict, the closest
 // references, the tree excerpt and its caption, and a link to how it was made (same layout idea as Synnemata's).
 export function inatComment(q, r, methodsUrl = 'https://mycoview.com/investigate/placement-check/') {
@@ -296,7 +306,7 @@ export function inatComment(q, r, methodsUrl = 'https://mycoview.com/investigate
   const near = (q.nearest || []).slice(0, 5);
   if (near.length) {
     lines.push('**Closest references**', '');
-    for (const n of near) lines.push(`* ${link(n)} · *${n.name}* · ${pct(n.identity)}${typeof n.query_covered === 'number' ? ' · ' + pct(n.query_covered).replace('.0%', '%') + ' cov.' : ''}${n.counts_as_support ? '' : ' (name not independently documented)'}`);
+    for (const n of near) lines.push(`* ${link(n)} · *${n.name}*${n.provenance === 'type_material' ? ' [type]' : ''} · ${pct(n.identity)}${typeof n.query_covered === 'number' ? ' · ' + pct(n.query_covered).replace('.0%', '%') + ' cov.' : ''}${supportNote(n)}`);
     lines.push('');
   }
   if (q.tree_excerpt?.text) lines.push('**Where it sits on the tree**', '', '```', q.tree_excerpt.text, '```', '', q.tree_excerpt.caption, '');
