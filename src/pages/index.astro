@@ -20,10 +20,12 @@ const { data: sheet } = await loadFeaturedSheet();
     <div class="hp-hero-copy">
       <a class="hp-link" href="#return-actions">Returning? Pick your next action</a>
       <h1 id="hp-title">See fungi differently.</h1>
-      <p class="hp-sub">Look closely. Document what you find. Follow the evidence.</p>
+      <p class="hp-sub">Look closely. Follow the evidence. Contribute to what we know.</p>
+      <p class="hp-lede"><strong>You don’t have to become a mycologist before you can contribute to mycology. Contributing to mycology is one of the ways you become a mycologist.</strong></p>
+      <p>MycoView is an independent mycology field station where curiosity becomes contribution. Learn through real investigations, help connect existing knowledge, and share what you discover.</p>
       <p class="hp-lede" id="hp-lede" set:html={renderLede(sheet)} />
       <div class="hp-actions">
-        <a class="hp-btn" href="/learn/#play">Try a mushroom observation activity</a>
+        <a class="hp-btn" href="/connect/">Find a way to contribute</a>
         <a class="hp-link" href="/investigate/#workbench">Open the Research Workbench</a>
       </div>
       <p class="hp-aside">No credentials required. Just curiosity.</p>
@@ -41,7 +43,7 @@ const { data: sheet } = await loadFeaturedSheet();
   </nav>
 
   <aside class="hp-inat" aria-label="Built on iNaturalist">
-    <p><strong>Built on iNaturalist.</strong> Everything on MycoView starts with community observations on <a href="https://www.inaturalist.org/">iNaturalist</a>, and helps turn them into evidence: specimens, DNA sequences, new names and reports a land manager can act on. <a href="https://help.inaturalist.org/en/support/home">New to iNaturalist? Start here</a>.</p>
+    <p><strong>Built on iNaturalist.</strong> Many investigations begin with community observations on <a href="https://www.inaturalist.org/">iNaturalist</a>, and helps turn them into evidence: specimens, DNA sequences, better-supported identifications and reports a land manager can use. Literature and historical collections help us connect that evidence. <a href="https://help.inaturalist.org/en/support/home">New to iNaturalist? Start here</a>.</p>
   </aside>
 
   <section class="hp-wrap" aria-labelledby="hp-journey-title">
@@ -99,7 +101,7 @@ const { data: sheet } = await loadFeaturedSheet();
   <section class="hp-lab" data-tier="lab" data-theme="day" aria-labelledby="hp-lab-title">
     <div class="hp-wrap">
       <h2 id="hp-lab-title">Real questions deserve real tools</h2>
-      <p class="hp-lab-intro">Evaluate a claim, trace an original source, or add to a growing body of field records. You can learn the methods before you ever open a tool.</p>
+      <p class="hp-lab-intro">Evaluate a claim, trace an original source, or add to a growing body of field records. Learn the methods as you investigate real questions, and leave evidence that others can build on.</p>
       <div class="hp-lab-grid">
         <a class="hp-panel hp-panel-main" href="/investigate/research-navigator/">
           <h3>Research Navigator</h3>
