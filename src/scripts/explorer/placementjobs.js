@@ -63,7 +63,7 @@ async function showJob(id) {
   box.querySelectorAll('.xp-copy-inat').forEach(b => b.addEventListener('click', async () => {
     const text = inatComment(j.result.queries[+b.dataset.q], j.result, location.origin + '/investigate/placement-check/');
     const say = b.nextElementSibling;
-    try { await navigator.clipboard.writeText(text); say.textContent = 'Copied. Paste it as a comment on the observation.'; }
+    try { await navigator.clipboard.writeText(text); say.textContent = 'Copied. Paste it as a comment on the observation: the ** and [ ](link) marks turn into bold and blue links once it is posted (or in the comment box\'s Preview tab).'; }
     catch { say.textContent = 'Your browser blocked copying; select the text below instead.'; b.insertAdjacentHTML('afterend', `<textarea rows="12" style="width:100%">${esc(text)}</textarea>`); }
   }));
   clearTimeout(detailTimer);
