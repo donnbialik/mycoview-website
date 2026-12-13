@@ -6,6 +6,7 @@ import ToolCard from '../../components/ToolCard.astro';
 import SupportBlock from '../../components/SupportBlock.astro';
 import SurveyDashboard from '../../components/SurveyDashboard';
 import {activeTools,tools} from '../../data/tools';
+import {projects} from '../../data/projects';
 const retiredTools=tools.filter(t=>t.lifecycle==='archived');
 import PathSwitch from '../../components/PathSwitch.astro';
 ---
@@ -15,6 +16,7 @@ import PathSwitch from '../../components/PathSwitch.astro';
     <div class="station-hero-copy"><h1>Follow the evidence. <br/><em>Question everything.</em></h1><p class="lead">An observation becomes a question. A question becomes an investigation. Learn by investigating real questions. The work gets better when we share our evidence, methods, sources—and what we still don't know.</p><div class="station-actions"><a class="station-button" href="/investigate/learn/">Explore the research</a><a class="station-text-link" href="#workbench">Open the Research Workbench</a></div></div>
     <Photo src="learning-man-1.jpg" alt="A naturalist closely documenting fungi with field equipment" loading="eager" decoding="async" />
   </section>
+  <section class="station-content mv-open-projects" aria-labelledby="open-projects-title"><div class="station-section-head"><h2 id="open-projects-title">Open projects</h2></div><p>Real questions, broken into tasks you can finish, from a first identification to sequence work.</p><ul>{projects.map(p=><li><a href={`/investigate/projects/#${p.id}`}><strong>{p.title}</strong></a> <span>{p.kind} · {p.status}</span></li>)}</ul><a class="station-button" href="/investigate/projects/">See every project and task</a></section>
   <section class="station-content" aria-labelledby="station-questions"><div class="station-section-head"><h2 id="station-questions">Start with a question</h2></div><div class="station-editorial-grid">
     <a class="station-editorial-card" href="/investigate/learn/"><Photo src="mycogeeky-microscopy-research.jpeg" alt="MycoGeeky working at a microscope and laptop during fungal research" loading="lazy" decoding="async" class="mv-investigate-practice-photo" /><span class="station-card-body"><strong>What does fungal research actually look like?</strong><span>Explore six research disciplines and how ordinary observations become lasting evidence.</span><b>Explore the guide</b></span></a>
     <a class="station-editorial-card" href="/investigate/resources/"><Photo src="fungal-microscopy-reference-slides.jpeg" alt="Labeled fungal microscopy reference preparations organized in a slide case" loading="lazy" decoding="async" /><span class="station-card-body"><strong>Where do we find the original evidence?</strong><span>Sequence databases, herbarium records, literature, and tools to evaluate a claim.</span><b>Browse resources</b></span></a>
@@ -27,6 +29,8 @@ import PathSwitch from '../../components/PathSwitch.astro';
 </div>
 </Base>
 <style is:global>
+.mv-open-projects ul{list-style:none;padding:0;margin:12px 0 18px;display:grid;gap:8px}
+.mv-open-projects li span{display:block;font-size:15px;opacity:.85}
 /* More room for the portrait-format microscopy photograph without disrupting the three-card rhythm. */
 .station-page .station-editorial-grid .station-editorial-card > img {
   height: clamp(290px, 25vw, 370px);

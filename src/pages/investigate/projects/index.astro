@@ -1,0 +1,63 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { projects } from '../../../data/projects';
+import { activeTools } from '../../../data/tools';
+const toolName = (id: string) => activeTools.find((t) => t.id === id)?.name;
+const levels = ['Start here', 'Some experience', 'Experienced'] as const;
+---
+<Base kind="page" tier="lab" title="Open research projects" description="Real fungal research questions you can help answer: provisional codes and park surveys, each split into tasks by level, time and who can take part.">
+<div class="station-page">
+  <section class="station-hero station-hero-solo"><div class="station-hero-copy">
+    <h1>Open projects. <em>Real questions.</em></h1>
+    <p class="lead">Each project is a question nobody has answered yet, broken into tasks you can actually finish. Every task says why it matters, what it takes, where the result goes and how you are credited.</p>
+    <div class="station-actions">{projects.map((p) => <a class="station-text-link" href={`#${p.id}`}>{p.title}</a>)}</div>
+  </div></section>
+
+  <section class="station-content mv-proj-levels" aria-label="Task levels">
+    <p><strong>Start here</strong> tasks need no experience. <strong>Some experience</strong> tasks assume you have posted to iNaturalist or collected before. <strong>Experienced</strong> tasks need sequence work or a permit. Stopping after one task is fine.</p>
+  </section>
+
+  {projects.map((p) => (
+    <section class="station-content mv-proj" id={p.id} aria-labelledby={`${p.id}-title`}>
+      <p class="mv-proj-kind">{p.kind} · {p.status}</p>
+      <h2 id={`${p.id}-title`}>{p.title}</h2>
+      <p class="mv-proj-question">{p.question}</p>
+      <p>{p.context} <a class="station-text-link" href={p.home[1]}>{p.home[0]}</a></p>
+      <ol class="mv-proj-tasks">
+        {[...p.tasks].sort((a, b) => levels.indexOf(a.level) - levels.indexOf(b.level)).map((t) => (
+          <li class="mv-guide-card">
+            <p class="mv-proj-meta"><span class="mv-proj-level" data-level={t.level}>{t.level}</span> {t.time} · {t.openTo}</p>
+            <h3>{t.title}</h3>
+            <p>{t.why}</p>
+            <p>{t.how}</p>
+            <p class="mv-proj-links">{t.links.map(([label, href], i) => <>{i > 0 && ' · '}<a href={href}>{label}</a></>)}</p>
+            <dl class="mv-proj-out"><div><dt>Result goes to</dt><dd>{t.output}</dd></div><div><dt>Credit</dt><dd>{t.credit}</dd></div></dl>
+          </li>
+        ))}
+      </ol>
+      {p.tools.some(toolName) && <p class="mv-proj-tools">Tools this project uses: {p.tools.filter(toolName).map((id, i) => <>{i > 0 && ', '}<a href={`/investigate/#tool-${id}`}>{toolName(id)}</a></>)}</p>}
+    </section>
+  ))}
+
+  <section class="station-content">
+    <div class="station-section-head"><h2>Have a project that belongs here?</h2></div>
+    <p>A provisional code with at least three sequenced collections from more than one collector can get a case page. <a class="station-text-link" href="/investigate/provisional-taxonomist/cases/#suggest">Suggest a case</a>. For a survey or another kind of project, <a class="station-text-link" href="/connect/#research-contact">get in touch</a>.</p>
+  </section>
+</div>
+</Base>
+<style>
+.mv-proj-levels p { max-width: 70ch; }
+.mv-proj-kind { font-size: 14px; margin: 0 0 4px; opacity: .8; }
+.mv-proj h2 { margin-top: 0; }
+.mv-proj-question { font-size: 1.15em; font-weight: 600; max-width: 60ch; }
+.mv-proj-tasks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.mv-proj-tasks h3 { margin: 6px 0 8px; }
+.mv-proj-meta { font-size: 14px; margin: 0; }
+.mv-proj-level { display: inline-block; font-weight: 600; padding: 1px 8px; border-radius: 99px; border: 1px solid currentColor; margin-right: 6px; }
+.mv-proj-links { font-size: 15px; }
+.mv-proj-out { margin: 10px 0 0; font-size: 14px; display: grid; gap: 4px; }
+.mv-proj-out div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; }
+.mv-proj-out dt { font-weight: 600; }
+.mv-proj-out dd { margin: 0; }
+.mv-proj-tools { font-size: 15px; }
+</style>
