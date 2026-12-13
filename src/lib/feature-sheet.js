@@ -123,7 +123,7 @@ export function renderSheet(f, opts = {}) {
   const inat = `https://www.inaturalist.org/observations/${f.id}`;
   const its = f.its;
   const itsLine = readsLine(its);
-  const stamp = f.provisional ? '<p class="sheet-stamp" role="note"><b>PROVISIONAL</b><span>not yet formally described</span></p>' : '';
+  const stamp = f.provisional ? '<p class="sheet-stamp" role="note"><b>PROVISIONAL</b><span>taxonomic identity unresolved</span></p>' : '';
   const credit = f.photo && f.photo.credit ? `<figcaption class="sheet-credit">${esc(f.photo.credit)}</figcaption>` : '';
   const scale = opts.scaleHtml
     ? `<div class="sheet-scale">${opts.scaleHtml}</div>`
@@ -170,7 +170,7 @@ export function renderLede(f) {
   const town = townOf(f);
   const from = town ? ` from ${esc(town)}` : '';
   return f.provisional
-    ? `These mushrooms${from} have a provisional name. Their DNA barcode alone can’t settle which species they belong to.`
+    ? `These mushrooms${from} have a provisional name. The code keeps related evidence together while researchers investigate which species name, if any, applies.`
     : `This collection comes${from || ' from the field'}.`;
 }
 
@@ -180,7 +180,7 @@ export function renderJourney(f) {
   const seq = [its && its.plate && `Mycota Lab, plate ${its.plate}`, its && readsLine(its)].filter(Boolean);
   if (seq.length) rows.push(['Sequenced', seq.join(' · ')]);
   if (its) rows.push(['Read', `${its.length} letters of the ITS barcode region`]);
-  if (f.provisional) rows.push(['Named', `${splitName(f.name)[1].replace(/^sp\.\s*/, '')}, a provisional name until the species is formally described`]);
+  if (f.provisional) rows.push(['Named', `${splitName(f.name)[1].replace(/^sp\.\s*/, '')}, a working code while its taxonomic identity is investigated`]);
   return rows.map(([k, v]) => `<li><span class="hp-key">${esc(k)}</span><span>${esc(v)}</span></li>`).join('');
 }
 
