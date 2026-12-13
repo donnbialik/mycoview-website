@@ -4,6 +4,7 @@
 // Keep claims to what is documented. Counts that change (observations, species) are not copied here:
 // link to the live source instead.
 import { adoptHref, suggestEmail } from './provisionalTaxonomist';
+import ny02 from './cases/panaeolus-ny02.json';
 
 export type TaskLevel = 'Start here' | 'Some experience' | 'Experienced';
 export type ProjectTask = {
@@ -121,38 +122,46 @@ export const projects: Project[] = [
     ],
   },
   {
-    id: 'parasola-oh02',
-    title: 'Parasola sp. ‘OH02’',
+    id: 'panaeolus-ny02',
+    title: 'Panaeolus sp. ‘NY02’',
     kind: 'Provisional code',
-    status: 'One sequenced collection so far, from Northeast Ohio. Too few for a case page yet.',
-    question: 'Is ‘OH02’ a described Parasola species with no public sequence, a lineage not yet described, or the same as another code?',
-    context: 'A single collection cannot answer that. The first need is more collections: sequenced, vouchered and well documented, ideally by more than one person.',
-    home: ['The sequenced observation', 'https://www.inaturalist.org/observations/379057361'],
-    tools: ['its-comparison', 'collection-check'],
+    status: `${ny02.sequenced} sequenced collections from ${ny02.observers} collectors in ${ny02.regions.length} states or provinces, including one from Northeast Ohio (data pulled ${ny02.pulledAt}). No case page yet.`,
+    question: 'Is ‘NY02’ a described Panaeolus species with no public sequence, a lineage not yet described, or part of a known species?',
+    context: `The collections are spread across the country and ${ny02.genbank.length} of them have GenBank accessions, but in a keyword screen of their notes none mentions what the mushroom grew on, and only ${ny02.voucherRecorded} record a voucher.`,
+    home: ['All ‘NY02’ records on iNaturalist', ny02.searchUrl],
+    tools: ['provisional-finder', 'its-comparison', 'collection-check'],
     tasks: [
       {
-        title: 'Document the small Parasola you find',
+        title: 'Record what your Panaeolus grew on',
         level: 'Start here', time: 'A few minutes per find', openTo: 'Anyone',
-        why: 'Parasola are small and short-lived, so they are easy to miss. More well-documented records are the first step toward finding more ‘OH02’ collections.',
-        how: 'Photograph the cap from above and the side, note what it grew on and the date and time, and post it to iNaturalist as Parasola.',
+        why: 'A keyword screen finds no ‘NY02’ record whose notes say what it grew on, and Panaeolus species differ in whether they grow on dung, grass, mulch or wood chips. Any Panaeolus you record could later be sequenced as ‘NY02’.',
+        how: 'Photograph the cap, gills and stem where it grew, and write in the notes what it was growing on and in.',
         links: [['Photograph and document a mushroom', '/investigate/field/photography/#shots']],
-        output: 'iNaturalist observations of Parasola', credit: 'Your name on your observations',
+        output: 'Notes on your iNaturalist observations', credit: 'Your name on your observations',
       },
       {
-        title: 'Voucher and sequence Parasola collections',
+        title: 'Voucher and sequence Panaeolus collections',
         level: 'Some experience', time: 'Per collection, plus sequencing time', openTo: 'Collectors where collecting is permitted',
-        why: 'Only a sequence can show whether a collection belongs to ‘OH02’.',
-        how: 'Dry a numbered voucher, record it on the observation, and send tissue through a sequencing program. Check afterwards that nothing stalled between the woods and GenBank.',
+        why: 'Only a sequence shows whether a collection is ‘NY02’, and only a kept voucher lets anyone examine it later.',
+        how: 'Dry a numbered voucher, record it on the observation, and send tissue through a sequencing program. Then check that nothing stalled between the woods and GenBank.',
         links: [['From the woods to GenBank', '/investigate/field/start-to-finish/'], ['Collection Check', '/investigate/collection-check/']],
-        output: 'Sequenced, vouchered observations; once there are three or more from more than one collector, a case page', credit: 'Named on the future case page',
+        output: 'Sequenced, vouchered observations carrying the code', credit: 'Credited on the case page when one is written',
       },
       {
-        title: 'Compare the sequence with named Parasola',
+        title: 'Find the nearest named Panaeolus',
         level: 'Experienced', time: '1–2 hours', openTo: 'Anyone',
-        why: 'If ‘OH02’ sits inside a named species, the question may already be answered.',
-        how: 'Place the sequence on a tree with named Parasola species, preferring type sequences, and note the nearest named species and its distance. Send what you find.',
-        links: [['Dikarya Tree Builder', 'https://dikarya.us/tree'], ['ITS Bin Comparator', '/investigate/its-bin-comparator/']],
-        output: 'A dated note of the nearest named species and the evidence', credit: 'Named on the future case page',
+        why: 'If ‘NY02’ falls inside a named species, the question may already be answered; if not, the nearest named species are the ones whose descriptions need checking.',
+        how: 'Start from the tree already built for the Ohio collection, add other ‘NY02’ sequences and named Panaeolus, preferring type sequences, and note the nearest named species and its distance. Send what you find.',
+        links: [['Existing tree for the Ohio collection', 'https://dikarya.us/job/5hk4/view'], ['ITS Bin Comparator', '/investigate/its-bin-comparator/']],
+        output: 'A dated note of the nearest named species and the evidence', credit: 'Credited on the case page when one is written',
+      },
+      {
+        title: 'Adopt the code for a season',
+        level: 'Some experience', time: 'A season', openTo: 'Anyone, alone or with a group',
+        why: 'A code makes progress when someone keeps coming back to it.',
+        how: 'Tell us what you plan to work on, and we will list the adoption with the project.',
+        links: [['Adopt by email', adoptHref]],
+        output: 'An adoption listed with the project, and a report back at the end', credit: 'Listed with the project',
       },
     ],
   },
