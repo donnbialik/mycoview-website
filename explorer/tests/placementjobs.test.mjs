@@ -231,6 +231,9 @@ test('a tree excerpt is checked and becomes an iNaturalist comment', async () =>
   assert.match(text, /\[JX310409\.1\]\(https:\/\/www\.ncbi/);
   assert.match(text, /```\n ┌── a/);
   assert.match(text, /not independently documented/);
+  assert.match(text, /^\*\*\[MycoView Placement Check\]\(https:\/\/mycoview\.com\/m\): /);   // bold verdict line with a link
+  assert.match(text, /\*\*Closest references\*\*/);
+  assert.match(text, /\[how this reading was made\]\(https:\/\/mycoview\.com\/m\)/);
   const bad = { ...q, tree_excerpt: { text: 'x' } };
   const errs = validateResult({ queries: [bad] }, null).filter(e => e.includes('tree_excerpt'));
   assert.equal(errs.length, 1);

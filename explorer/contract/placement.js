@@ -289,15 +289,18 @@ export function inatComment(q, r, methodsUrl = 'https://mycoview.com/investigate
     return m ? `[iNat ${m[1]}](https://www.inaturalist.org/observations/${m[1]})`
       : (n.source_url && /^https:\/\//.test(n.source_url) ? `[${n.accession}](${n.source_url})` : n.accession);
   };
-  const lines = [`MycoView Placement Check: ${VERDICTS[q.verdict] || q.verdict}${q.tree ? ` (tree: ${q.tree})` : ''}. ${q.verdict_reason}`, ''];
+  // iNaturalist renders Markdown in comments once posted (its Preview tab shows it too): **bold** and [text](url)
+  // links. The comment box itself is plain text, so pasted rich text (blue links, bold) can't survive; Markdown does.
+  const lines = [`**[MycoView Placement Check](${methodsUrl}): ${VERDICTS[q.verdict] || q.verdict}**${q.tree ? ` (tree: *${q.tree}*)` : ''}`, '',
+    q.verdict_reason, ''];
   const near = (q.nearest || []).slice(0, 5);
   if (near.length) {
-    lines.push('Closest references:', '');
-    for (const n of near) lines.push(`* ${link(n)} · ${n.name} · ${pct(n.identity)}${typeof n.query_covered === 'number' ? ' · ' + pct(n.query_covered).replace('.0%', '%') + ' cov.' : ''}${n.counts_as_support ? '' : ' (name not independently documented)'}`);
+    lines.push('**Closest references**', '');
+    for (const n of near) lines.push(`* ${link(n)} · *${n.name}* · ${pct(n.identity)}${typeof n.query_covered === 'number' ? ' · ' + pct(n.query_covered).replace('.0%', '%') + ' cov.' : ''}${n.counts_as_support ? '' : ' (name not independently documented)'}`);
     lines.push('');
   }
-  if (q.tree_excerpt?.text) lines.push('```', q.tree_excerpt.text, '```', '', q.tree_excerpt.caption, '');
-  lines.push(`Engine ${r.engine?.name || ''} ${r.engine?.version || ''}; how this reading was made: ${methodsUrl}`,
-    'An exploratory reading, not a species delimitation or an identification.');
+  if (q.tree_excerpt?.text) lines.push('**Where it sits on the tree**', '', '```', q.tree_excerpt.text, '```', '', q.tree_excerpt.caption, '');
+  lines.push(`Engine ${r.engine?.name || ''} ${r.engine?.version || ''}; [how this reading was made](${methodsUrl}).`,
+    '*An exploratory reading, not a species delimitation or an identification.*');
   return lines.join('\n');
 }
