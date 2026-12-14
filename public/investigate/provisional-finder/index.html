@@ -182,6 +182,10 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .t-grey{background:var(--surface-2);color:var(--muted)}
 .dim{color:var(--faint)}
 .spark{display:block}
+.spark .ml{font:9.5px var(--sans);fill:var(--faint)}
+.spark .mt{stroke:var(--line);stroke-width:1}
+.mvgrid-fixed .nm{min-width:0}
+.mvgrid-fixed .nmtext,.mvgrid-fixed .nmsub{overflow:hidden;text-overflow:ellipsis}
 .tableFoot{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;color:var(--muted);font-size:12.5px}
 .tableFoot .btns{display:flex;gap:8px}
 .empty{padding:40px;text-align:center;color:var(--muted)}
@@ -295,6 +299,7 @@ textarea.fasta{width:100%;height:160px;font:11px var(--mono);margin-top:8px;bord
 </style>
 <link rel="stylesheet" href="/investigate/shared/lab-tool.css"><!-- Lab tier theme -->
 <script src="/investigate/shared/lab-theme.js"></script>
+<script src="/investigate/shared/data-grid.js"></script><!-- resizable table columns -->
 </head>
 <body>
 <header class="top">
@@ -413,7 +418,7 @@ textarea.fasta{width:100%;height:160px;font:11px var(--mono);margin-top:8px;bord
     <dt>Vouchered</dt><dd>Collections with a specimen record: a filled-in voucher, herbarium or fungarium field, or “Voucher Specimen Taken: Yes”. A new species needs a kept specimen for its holotype.</dd>
     <dt>Photos / obs</dt><dd>Average photos per sequenced observation of the name, as a rough measure of how well the macro features are documented.</dd>
     <dt>Regions</dt><dd>US states, Canadian provinces, or countries elsewhere, where it has been collected.</dd>
-    <dt>Season</dt><dd>Sequenced observations by month, January to December.</dd>
+    <dt>Season</dt><dd>Sequenced observations through the year, January to December. Widen the column for half-month, then weekly detail.</dd>
     <dt>Sequences</dt><dd>Sequences that may need a look: shorter than 350 bases or more than 2% ambiguous bases. Pasted FASTA headers are ignored. Orange when at least a quarter of a name’s sequences are tagged.</dd>
     <dt>Flags</dt><dd><b>Taxon differs</b>: some observations are filed under a different species-level taxon than the field says. <b>Likely described</b>: at least half are identified as a formally named species, so the code may already be described (fewer than half shows as “N IDed as named sp.”, usually misidentifications). <b>Taxon inactive</b>: iNat’s provisional taxon was retired or merged. <b>ID update</b>: at least 10% of observations have “ID Update Needed: Yes”.</dd>
     <dt>Research candidates</dt><dd>Preset: 2–10 sequenced collections, at least one vouchered, at least two collectors. Use the filters to set your own rules.</dd>
@@ -557,8 +562,14 @@ function thumbHtml(o, size, cls) {
 const thumbUrl = (u, size) => u ? u.replace(/\/(square|small|medium|thumb)\./, `/${size}.`) : '';
 
 /* ---------- name statistics ---------- */
+// Day of year 0–364 on a 365-day calendar (29 Feb counts as 28 Feb). Month-only dates go mid-month.
+const MONTH_START = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+function dayOfYear(date, month) {
+  const d = /^\d{4}-\d{2}-(\d{2})/.exec(date || '');
+  return Math.min(364, MONTH_START[month - 1] + (d ? Math.min(+d[1], month === 2 ? 28 : 31) - 1 : 14));
+}
 function summarize(key, all, total) {
-  const s = { seq: total, sampled: all.length < total, collectors: new Map(), vouch: 0, photos: 0, regions: new Map(), months: Array(12).fill(0),
+  const s = { seq: total, sampled: all.length < total, collectors: new Map(), vouch: 0, photos: 0, regions: new Map(), months: Array(12).fill(0), doys: [],
     seqFlag: 0, idUpdate: 0, micro: 0, mismatch: new Map(), described: new Map(), inactive: false, taxon: null, years: [Infinity, -Infinity], lens: [] };
   const taxa = new Map();
   for (const o of all) {
@@ -566,7 +577,7 @@ function summarize(key, all, total) {
     if (o.voucher) s.vouch++;
     s.photos += o.nPhotos;
     if (o.region) s.regions.set(o.region, (s.regions.get(o.region) || 0) + 1);
-    if (o.month) s.months[o.month - 1]++;
+    if (o.month) { s.months[o.month - 1]++; s.doys.push(dayOfYear(o.date, o.month)); }
     if (o.year) { s.years[0] = Math.min(s.years[0], o.year); s.years[1] = Math.max(s.years[1], o.year); }
     if (o.seqIssues.length) s.seqFlag++;
     if (o.len) s.lens.push(o.len);
@@ -940,7 +951,7 @@ const NCOLS = [
   { k: 'vouch', label: 'Vouchered', tip: 1, help: 'Sequenced collections with a specimen record: a voucher number, herbarium or fungarium ID, or “Voucher Specimen Taken: Yes”. Describing a new species needs a kept specimen for the holotype.', v: g => g.stats ? g.stats.vouch : null },
   { k: 'photos', label: 'Photos / obs', tip: 1, help: 'Average photos per sequenced observation, with the total in brackets. A rough measure of how well the fresh features are documented.', v: g => g.stats ? g.stats.avgPhotos : null },
   { k: 'regions', label: 'Regions', tip: 1, help: 'How many US states, Canadian provinces, or other countries it has been collected in, most frequent first.', v: g => g.stats ? g.stats.regions.size : null },
-  { k: 'season', label: 'Season', tip: 1, help: 'Sequenced observations by month, January to December. The rust bar is the peak month: the best time to look for fresh material. Sorting orders names by peak month.', v: g => g.stats ? peakMonth(g.stats.months) : null },
+  { k: 'season', label: 'Season', tip: 1, help: 'Sequenced observations through the year, January to December. The rust bar is the peak: the best time to look for fresh material. <b>Widen the column</b> (drag its right edge) for half-month, then weekly detail. Sorting orders names by peak month.', v: g => g.stats ? peakMonth(g.stats.months) : null },
   { k: 'seqq', label: 'Sequences', tip: 1, help: `Simple screens for sequences that may need a look: shorter than ${SEQ_MIN} bases or more than 2% ambiguous bases. Grey means a few; orange means at least a quarter of this name’s sequences.`, v: g => g.stats ? g.stats.seqFlag : null },
   { k: 'flags', label: 'Flags', tip: 1, help: '<b>Likely described</b>: half or more are IDed as a named species. <b>N IDed as named sp.</b>: a fifth or more are. <b>Taxon differs</b>: some are filed under a different provisional taxon. <b>Taxon inactive</b>: iNat retired or merged its taxon. <b>ID update</b>: 10%+ marked “ID Update Needed”. <b>Microscopy</b>: someone recorded microscopy.', v: g => g.stats ? g.stats.flags.length : null },
 ];
@@ -960,6 +971,44 @@ function headHtml(cols, sort) {
 function spark(m) {
   const mx = Math.max(1, ...m), w = 5, gap = 1.5, h = 20;
   return `<svg class="spark" width="${12 * (w + gap)}" height="${h}" aria-label="months">${m.map((v, i) => { const bh = v ? Math.max(2, h * v / mx) : 1.5; return `<rect x="${i * (w + gap)}" y="${h - bh}" width="${w}" height="${bh}" rx="1" style="fill:${v ? (v === mx ? 'var(--spore)' : 'var(--good)') : 'var(--line)'}"><title>${MONTHS_L[i]}: ${v}</title></rect>`; }).join('')}</svg>`;
+}
+// Season cell drawn to fit its column: months, then half-months, then weeks as the column widens.
+const SEASON_PAD = 24;                     // td left + right padding
+function seasonBins(st, mode) {
+  if (mode === 'month' || !st.doys) return st.months.slice();
+  const n = mode === 'half' ? 24 : 52, b = Array(n).fill(0);
+  for (const d of st.doys) {
+    if (mode === 'half') { const m = MONTH_START.findLastIndex(x => x <= d); b[m * 2 + (d - MONTH_START[m] >= 15 ? 1 : 0)]++; }
+    else b[Math.min(51, Math.floor(d / 7))]++;
+  }
+  return b;
+}
+function seasonBinLabel(mode, i) {
+  if (mode === 'month') return MONTHS_L[i];
+  if (mode === 'half') return `${MONTHS_L[i >> 1]} ${i % 2 ? '16–end' : '1–15'}`;
+  const md = d => { const m = MONTH_START.findLastIndex(x => x <= d); return `${MONTHS_L[m]} ${d - MONTH_START[m] + 1}`; };
+  return `${md(i * 7)}–${md(Math.min(364, i * 7 + 6))}`;
+}
+function seasonHtml(st, colW) {
+  if (!colW) return spark(st.months);       // untouched column: the original compact sparkline
+  const W = Math.max(40, colW - SEASON_PAD);
+  const mode = W < 150 ? 'month' : W < 320 ? 'half' : 'week';
+  const bins = seasonBins(st, mode), n = bins.length, mx = Math.max(1, ...bins);
+  const pitch = W / n, bw = Math.max(1.5, pitch * (mode === 'week' ? 0.72 : 0.78)), h = 20;
+  const labels = W >= 110, lh = labels ? 12 : 0;
+  const x = d => d / 365 * W;               // day of year -> px, for month ticks and labels
+  let out = '';
+  if (mode !== 'month') for (let m = 1; m < 12; m++) out += `<line class="mt" x1="${x(MONTH_START[m]).toFixed(1)}" x2="${x(MONTH_START[m]).toFixed(1)}" y1="${h - 7}" y2="${h}"/>`;
+  out += bins.map((v, i) => {
+    const bh = v ? Math.max(2, h * v / mx) : 1.5;
+    return `<rect x="${(i * pitch + (pitch - bw) / 2).toFixed(1)}" y="${(h - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1" style="fill:${v ? (v === mx ? 'var(--spore)' : 'var(--good)') : 'var(--line)'}"><title>${seasonBinLabel(mode, i)}: ${v}</title></rect>`;
+  }).join('');
+  if (labels) {
+    const names = W >= 230 ? MONTHS_L : MONTHS;
+    out += names.map((t, m) => `<text class="ml" x="${x(MONTH_START[m] + (m === 11 ? 31 : m < 11 ? MONTH_START[m + 1] - MONTH_START[m] : 0) / 2).toFixed(1)}" y="${h + lh - 2}" text-anchor="middle">${t}</text>`).join('');
+  }
+  const res = { month: 'by month', half: 'by half-month', week: 'by week' }[mode];
+  return `<svg class="spark" width="${W.toFixed(0)}" height="${h + lh}" role="img" aria-label="Sequenced observations ${res}">${out}</svg>`;
 }
 function meter(n, total) {
   const k = Math.min(5, total); if (!k) return '';
@@ -988,7 +1037,7 @@ function nameRow(g) {
     <td class="num">${s.vouch} <span class="dim">of ${s.n}</span>${meter(s.vouch, s.n)}</td>
     <td class="num">${s.avgPhotos.toFixed(1)} <span class="dim">(${fmt(s.photos)})</span></td>
     <td>${regTxt}</td>
-    <td>${spark(s.months)}</td>
+    <td class="seasonCell">${seasonHtml(s, namesGrid && namesGrid.width('season'))}</td>
     <td>${seqq}</td>
     <td>${flags || '<span class="dim">—</span>'}</td></tr>`;
 }
@@ -996,6 +1045,13 @@ function filteredNames() {
   const f = F();
   $('#filterCount').textContent = activeFilterCount(f) ? `${activeFilterCount(f)} active` : '';
   return [...state.names.values()].filter(PRESETS[state.preset].test).filter(g => passFilters(g, f));
+}
+let namesGrid = null, obsGrid = null;
+function refreshSeasonCells() {
+  const w = namesGrid && namesGrid.width('season');
+  $('#namesTable tbody').querySelectorAll('tr[data-k] > td.seasonCell').forEach(td => {
+    const g = state.names.get(td.parentNode.dataset.k); if (g && g.stats) td.innerHTML = seasonHtml(g.stats, w);
+  });
 }
 function renderNames() {
   const thead = $('#namesTable thead'), tbody = $('#namesTable tbody');
@@ -1008,6 +1064,10 @@ function renderNames() {
   const rows = sortRows(filteredNames(), NCOLS, state.sort);
   tbody.innerHTML = rows.length ? rows.map(nameRow).join('') : `<tr><td colspan="10" class="empty">${state.names.size ? 'No names match these filters.' : 'Results will appear here.'}</td></tr>`;
   tbody.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => openName(tr.dataset.k));
+  if (!namesGrid && window.MVGrid) namesGrid = MVGrid.attach($('#namesTable'), { id: 'provfinder.names', resetHost: $('#csvNames').parentNode,
+    min: { name: 140, season: 70 }, fit: { season: 360 }, onResize: k => { if (k === 'season') refreshSeasonCells(); } });
+  else if (namesGrid) namesGrid.apply();
+  if (namesGrid && namesGrid.width('season')) refreshSeasonCells();
   $('#shownCount').textContent = state.names.size ? `Showing ${fmt(rows.length)} of ${fmt(all.length)} names` + (state.analyzed < all.length ? ` · ${fmt(all.length - state.analyzed)} still loading` : '') : '';
 }
 
@@ -1045,6 +1105,8 @@ function renderObs() {
       <td style="white-space:nowrap"><a href="https://www.inaturalist.org/observations/${o.id}" target="_blank" rel="noopener" onclick="event.stopPropagation()">iNat</a></td></tr>`;
   }).join('') : `<tr><td colspan="10" class="empty">Results will appear here.</td></tr>`;
   tbody.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => openName(tr.dataset.k));
+  if (!obsGrid && window.MVGrid) obsGrid = MVGrid.attach($('#obsTable'), { id: 'provfinder.obs', resetHost: $('#csvObs').parentNode, min: { name: 120 } });
+  else if (obsGrid) obsGrid.apply();
   $('#obsCount').textContent = state.mine.length ? `${pl(state.mine.length, 'collection')}${state.mine.length > 2000 ? ' (first 2,000 shown; CSV has all)' : ''}` : '';
 }
 
@@ -1253,10 +1315,10 @@ const TOUR = [
   { el: () => $('#summary'), title: 'The overview', body: '<p>How many sequenced collections were found, across how many names, and how many of those names are singletons (only one sequenced collection anywhere) or research candidates.</p>', before: () => { switchTab('names'); scrollTo({ top: $('#summary').getBoundingClientRect().top + scrollY - 180, behavior: 'instant' }); } },
   { el: () => $('#presets'), title: 'Quick views', body: '<ul><li><b>Research candidates</b>: 2–10 sequenced collections, at least one vouchered, at least two collectors. A good place to start.</li><li><b>Singletons</b>: only one sequenced collection anywhere. Look for a second.</li><li><b>Needs attention</b>: something to clean up first, like an ID that disagrees with the field.</li></ul>' },
   { el: () => $('#filters summary'), title: 'Filters', body: '<p>Open this to set your own rules, such as “found in OH”, “at least 3 photos per observation” or “vouchered only”. Filters combine with the quick views.</p>' },
-  col(['name', 'seq'], 'Name and rarity', '<p><b>Sequenced</b> is the key number: how many observations on <i>all</i> of iNat have this exact name and an ITS sequence. Lower means fewer posted sequenced observations; it does not establish rarity in nature.</p><p>Click any column heading to sort by it.</p>'),
+  col(['name', 'seq'], 'Name and rarity', '<p><b>Sequenced</b> is the key number: how many observations on <i>all</i> of iNat have this exact name and an ITS sequence. Lower means fewer posted sequenced observations; it does not establish rarity in nature.</p><p>Click any column heading to sort by it. Drag a heading’s right edge to resize the column, like a spreadsheet; double-click the edge to fit it.</p>'),
   col(['mine', 'coll'], 'Yours and collectors', '<p><b>Yours</b>: how many came from the usernames you searched.</p><p><b>Collectors</b>: how many different people have sequenced it. Several collectors usually means more material to compare and people you can contact.</p>'),
   col(['vouch', 'photos'], 'Specimens and photos', '<p><b>Vouchered</b>: collections with a specimen record. Describing a species needs a kept specimen for the holotype, so this matters.</p><p><b>Photos / obs</b>: a rough measure of how well each collection is documented.</p>'),
-  col(['regions', 'season'], 'Where and when', '<p><b>Regions</b>: states, provinces or countries it has turned up in.</p><p><b>Season</b>: observations by month, January to December. The rust bar is the peak, when to go looking for fresh material.</p>'),
+  col(['regions', 'season'], 'Where and when', '<p><b>Regions</b>: states, provinces or countries it has turned up in.</p><p><b>Season</b>: observations by month, January to December. The rust bar is the peak, when to go looking for fresh material. Drag the column’s right edge wider for half-month, then weekly detail.</p>'),
   col(['seqq', 'flags'], 'Things to check', '<p><b>Sequences</b>: sequences that are short or have many ambiguous bases.</p><p><b>Flags</b>: problems with the name itself. For example, most observations are IDed as a named species, so the code may already be described.</p><p>Hover over any heading for the full definition.</p>'),
   { el: () => document.querySelector(`#namesTable tbody tr[data-k="${CSS.escape(state.tourKey || '')}"]`) || document.querySelector('#namesTable tbody tr[data-k]'), title: 'Click a name for its profile', body: '<p>Every row opens a full profile of that name. Let’s open this one.</p>',
     before: () => { closeDrawer(); switchTab('names'); state.tourKey = pickTourName(); const tr = document.querySelector(`#namesTable tbody tr[data-k="${CSS.escape(state.tourKey || '')}"]`); if (tr) { const wrap = document.querySelector('#namesView .tableWrap'); wrap.scrollLeft = 0; wrap.scrollTop = Math.max(0, tr.offsetTop - 60); scrollTo({ top: wrap.getBoundingClientRect().top + scrollY - 150, behavior: 'instant' }); } } },
