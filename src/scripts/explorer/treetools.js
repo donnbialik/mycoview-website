@@ -102,9 +102,12 @@ export function supportHtml(viewer, d, { tips, review, bundle, acc }) {
   const red = leaves.filter(id => review[id]);
   const list = ids => ids.slice(0, 8).map(id => `<a href="#" data-goto="${esc(id)}">${esc(acc(id))}</a>`).join(', ') + (ids.length > 8 ? ` and ${ids.length - 8} more` : '');
   const strong = !weakSupport(s);
+  const multi = Array.isArray(bundle.loci) && bundle.loci.length > 1;
+  const conc = concordanceOf(d, tips, bundle);
   const tips_ = [];
   if (!strong) {
-    if (changes < 1) tips_.push(`<li><strong>Add a second gene.</strong> This branch is ${L.toFixed(4)} substitutions per site long: less than one base change across a ${bpMed}-base ITS. No amount of ITS will support it. A protein-coding gene that the genus's papers already sequence (for example <em>TEF1</em> or <em>RPB2</em>) for a few collections on each side of this split would.</li>`);
+    if (multi) tips_.push(`<li><strong>More loci for the specimens here.</strong> Many specimens on this tree have only ITS and LSU. ${esc(bundle.loci.slice(2).join(', '))} sequenced for a few collections on each side of this split would test it.</li>`);
+    else if (changes < 1) tips_.push(`<li><strong>Add a second gene.</strong> This branch is ${L.toFixed(4)} substitutions per site long: less than one base change across a ${bpMed}-base ITS. No amount of ITS will support it. A protein-coding gene that the genus's papers already sequence (for example <em>TEF1</em> or <em>RPB2</em>) for a few collections on each side of this split would.</li>`);
     else if (changes < 3) tips_.push(`<li><strong>Few changes hold it up.</strong> The branch is about ${changes.toFixed(1)} base changes long in a ${bpMed}-base ITS, so one odd base in one sequence can flip it. A second gene would help (see above), and so would full-length sequences.</li>`);
     else tips_.push(`<li><strong>Conflicting signal.</strong> The branch is long enough (about ${changes.toFixed(1)} base changes) but the sequences disagree about it. That usually means one or more sequences pull it apart${short.length || amb.length || longTips.length ? ': look at the ones listed below first, and try the tree without them' : ', or the group sits between two others and the data cannot tell which it belongs with'}.</li>`);
     if (short.length) tips_.push(`<li><strong>Short sequences (${short.length}):</strong> ${list(short)}. Under three quarters of the clade's usual length (${bpMed} bases), so they carry less information and can sit anywhere. Re-sequence or leave them out of the tree build.</li>`);
@@ -115,9 +118,25 @@ export function supportHtml(viewer, d, { tips, review, bundle, acc }) {
   }
   return `<h2>Branch support ${fmtSup(s)}</h2>
     <p class="small"><strong>${strong ? 'Well supported.' : 'Weak support.'}</strong> SH-aLRT ${fmtSup1(s.alrt)} and UFBoot ${fmtSup1(s.ufboot)}, both from ${esc(sup.program || 'IQ-TREE')}. ${esc(sup.thresholds || 'A branch is well supported at SH-aLRT ≥ 80 and UFBoot ≥ 95.')} <a href="${esc(sup.url || 'https://iqtree.github.io/doc/Frequently-Asked-Questions')}" target="_blank" rel="noopener noreferrer">What these numbers mean ↗</a></p>
-    <p class="small">The branch leads to ${n.toLocaleString('en-US')} tip${n === 1 ? '' : 's'} and is ${L.toFixed(4)} substitutions per site long (about ${changes < 0.1 ? 'no' : changes.toFixed(1)} base change${changes >= 0.95 && changes < 1.05 ? '' : 's'} in a ${bpMed}-base ITS).</p>
+    ${conc ? concordanceHtml(conc, bundle) : ''}
+    <p class="small">The branch leads to ${n.toLocaleString('en-US')} tip${n === 1 ? '' : 's'} and is ${L.toFixed(4)} substitutions per site long (about ${changes < 0.1 ? 'no' : changes.toFixed(1)} base change${changes >= 0.95 && changes < 1.05 ? '' : 's'} ${multi ? `across a specimen's ${bpMed.toLocaleString('en-US')} aligned bases of ${esc(bundle.loci.join(', '))}` : `in a ${bpMed}-base ITS`}).</p>
     ${strong ? '' : `<h3>Ways to improve it</h3><ul class="small tv-advice">${tips_.join('')}</ul>
     <p class="small muted">Worked out from this file only: support values, branch length, sequence lengths and ambiguous bases. A rebuild in the placement pipeline is needed to see whether a change helps.</p>`}`;
+}
+// Gene and site concordance (multi-locus trees): the bundle keys each branch by the tips on its smaller side.
+export function concordanceOf(d, tips, bundle) {
+  const br = bundle.concordance && bundle.concordance.branches; if (!br) return null;
+  const side = new Set(leavesOf(d).map(idOf)), all = Object.keys(tips);
+  const other = all.filter(id => !side.has(id));
+  const a = [...side].sort().join('|'), b = other.sort().join('|');
+  const key = side.size !== other.length ? (side.size < other.length ? a : b) : (a < b ? a : b);
+  return br[key] || null;
+}
+function concordanceHtml(c, bundle) {
+  const v = x => (x === undefined || x === null) ? 'not computed' : `${fmtSup1(x)}%`;
+  const split = (c.gCF !== undefined && c.gCF < 34) || (c.sCF !== undefined && c.sCF < 34);
+  const url = (bundle.concordance && bundle.concordance.url) || 'https://iqtree.github.io/doc/Concordance-Factor';
+  return `<p class="small"><strong>Concordance:</strong> gCF ${v(c.gCF)} of the single-locus trees (${esc((bundle.loci || []).join(', '))}) contain this branch; sCF ${v(c.sCF)} of the informative sites agree with it. ${split ? '<strong>The loci or sites are split about this branch</strong>, so treat it with care even if SH-aLRT and UFBoot are high.' : 'Values well above 33% mean most loci or sites agree.'} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">What gCF and sCF mean ↗</a></p>`;
 }
 let tipCut = null;
 function longTipCut() {
