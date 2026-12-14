@@ -24,6 +24,8 @@ code, kbd, samp { font-family: var(--ds-font-mono); }
 .ds-header-inner { width: min(var(--mv-page-width, 1560px), calc(100% - 48px)); margin: 0 auto; min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .ds-brand { display: flex; align-items: center; gap: 12px; padding: 8px 0; text-decoration: none; color: inherit; }
 .ds-wordmark { display: block; width: 278px; height: auto; }
+/* The wordmark file is drawn in black: on the lab night header (navy ground) show it white, as the footer does. */
+html[data-tier="lab"][data-theme="night"] .ds-header .ds-wordmark { filter: invert(1); }
 @media (min-width: 1051px) and (max-width: 1500px) {
   .ds-header .ds-brand { flex-direction: column; align-items: flex-start; gap: 4px; }
   .ds-header .ds-brand-sub { font-size: 12px; white-space: nowrap; }
