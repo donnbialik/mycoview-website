@@ -8,6 +8,39 @@ import { validateTreeBundle } from '../../../explorer/contract/treereview.js';
 const say = (id, cls, html) => { $(id).className = 'xp-msg ' + cls; $(id).innerHTML = html; };
 const list = xs => '<ul>' + xs.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
 let files = null;
+
+// ---- Cloudflare Access sign-in list (explorer/server/accesssync.js)
+const names = xs => xs.map(esc).join(', ');
+function accessNote(a, email) {
+  if (!a) return '';
+  if (!a.configured) return `<br><strong>Cloudflare Access was NOT updated</strong>: automatic sync is not switched on. Until it is, add ${email ? esc(email) : 'their e-mail'} to the Explorer's Access policy by hand, or they will get no sign-in code.`;
+  if (!a.ok) return `<br><strong>Cloudflare Access may not let them in:</strong> ${esc(a.error || 'the sync did not finish')}`;
+  const bits = [];
+  if (a.added.length) bits.push(`${names(a.added)} can now get a sign-in code`);
+  if (a.removed.length) bits.push(`${names(a.removed)} can no longer get a sign-in code`);
+  return `<br>Cloudflare Access updated${bits.length ? ': ' + bits.join('; ') : ' (no change was needed)'}.`;
+}
+const accessCls = a => (!a || a.ok) ? 'ok' : 'bad';
+async function accessStatus() {
+  try {
+    const a = await api('access-sync');
+    let h;
+    if (!a.configured) h = `<p class="xp-msg bad"><strong>Automatic sync is off.</strong> New people are NOT added to Cloudflare Access; add their e-mail to the Explorer's Access policy by hand until it is switched on.</p>`;
+    else {
+      const diff = (a.added.length ? `<p>Missing from Cloudflare Access: <strong>${names(a.added)}</strong></p>` : '') + (a.removed.length ? `<p>In Cloudflare Access but no longer active here: <strong>${names(a.removed)}</strong></p>` : '');
+      const pol = a.policies === null ? '<p class="muted">Could not check which Access policy uses the group (the token may not read policies).</p>'
+        : a.policies.length ? `<p class="muted">Used by Access polic${a.policies.length === 1 ? 'y' : 'ies'}: ${names(a.policies)}.</p>` : '';
+      h = `<p class="xp-msg ${a.ok ? 'ok' : 'bad'}">${a.ok ? `<strong>In step.</strong> ${a.emails.length} e-mail${a.emails.length === 1 ? '' : 's'} can get a sign-in code.` : `<strong>Not in step.</strong> ${a.error ? esc(a.error) : 'Press Sync now.'}`}</p>${diff}${pol}`;
+    }
+    $('accessStatus').innerHTML = h;
+  } catch (e) { $('accessStatus').innerHTML = `<p class="xp-msg bad">${esc(e.message)}</p>`; }
+}
+$('accessCheck').addEventListener('click', accessStatus);
+$('accessSync').addEventListener('click', async () => {
+  try { $('accessSync').disabled = true; const a = await post('access-sync', {}); say('amsg', accessCls(a), (a.ok ? 'Done.' : 'Not done.') + accessNote(a)); await accessStatus(); await loadAll(); }
+  catch (e) { say('amsg', 'bad', esc(e.message)); }
+  finally { $('accessSync').disabled = false; }
+});
 async function status() {
   const s = await api('admin/status');
   $('mig').innerHTML = s.migrations.map(m => `<p>${esc(m.id)}: <strong>${m.applied ? (m.changed_since_applied ? 'CHANGED AFTER BEING APPLIED' : 'applied') : 'not applied'}</strong></p>`).join('')
@@ -27,6 +60,7 @@ async function loadAll() {
     <td>${r.role === 'owner' ? 'yes' : `<input type="checkbox" data-id="${r.id}" data-k="active" ${r.active ? 'checked' : ''} aria-label="Account active for ${esc(r.display_name)}" />`}</td>
     <td>${r.role === 'owner' ? 'all' : `<input type="text" data-genera="${r.id}" value="${esc((r.genera || []).join(', '))}" placeholder="all genera" aria-label="Genera ${esc(r.display_name)} may answer for" />`}</td></tr>`).join('');
   await loadMembers();
+  await accessStatus();
   const { sets } = await api('question-sets?withdrawn=1');
   $('ledgers').innerHTML = sets.length ? '<ul>' + sets.map(x => `<li>${esc(x.genus)} · ${esc(x.id)} · ${x.withdrawn ? `<strong>withdrawn</strong>${x.withdrawn.replaced_by ? ' (replaced by ' + esc(x.withdrawn.replaced_by) + ')' : ''}` : Object.entries(x.status_counts).map(([k, n]) => `${n} ${esc(k)}`).join(', ')}
     <button class="secondary" type="button" data-ledger="${esc(x.id)}">Download the ledger</button>${x.withdrawn ? '' : ` <button class="secondary" type="button" data-withdraw="${esc(x.id)}">Withdraw</button>`}</li>`).join('') + '</ul>' : 'No question sets yet.';
@@ -77,7 +111,7 @@ $('simport').addEventListener('click', async () => {
 });
 $('r-add').addEventListener('click', async () => {
   try { const email = $('r-email').value.trim(), name = $('r-name').value.trim(), role = $('r-role').value;
-    await post('reviewers', { email, display_name: name, role }); say('rmsg', 'ok', 'Added.'); await loadAll();
+    const r = await post('reviewers', { email, display_name: name, role }); say('rmsg', accessCls(r.access), 'Added.' + accessNote(r.access, email)); await loadAll();
     $('inviteText').value = `Hello ${name},\n\nI have added you as a ${role} on the Barcode Reliability Explorer, where genus review reports raise questions about GenBank ITS records: which sequence fixes what a name means, which names ITS cannot tell apart, and which names are misapplied.\n\nOpen ${location.origin}/explorer/decisions/ and sign in with this e-mail address (${email}); you will receive a one-time code. Your answers are saved as test answers until I enable formal answers for you, and you see other reviewers' answers only after giving your own.\n\nA short guide to reviewing (about 10 minutes): ${location.origin}/investigate/explorer/reviewing/\n\nThank you!`;
     $('invite').hidden = false; }
   catch (e) { say('rmsg', 'bad', esc(e.message)); }
@@ -92,7 +126,7 @@ $('revs').addEventListener('change', async ev => {
     return;
   }
   if (!t.dataset.id) return;
-  try { await post(`reviewers/${t.dataset.id}/${t.dataset.k}`, { enabled: t.checked }); await loadAll(); } catch (e) { say('rmsg', 'bad', esc(e.message)); t.checked = !t.checked; }
+  try { const r = await post(`reviewers/${t.dataset.id}/${t.dataset.k}`, { enabled: t.checked }); if (r.access) say('rmsg', accessCls(r.access), (t.checked ? 'Account active.' : 'Account deactivated.') + accessNote(r.access)); await loadAll(); } catch (e) { say('rmsg', 'bad', esc(e.message)); t.checked = !t.checked; }
 });
 let qtext = null;
 $('qcheck').addEventListener('click', async () => {
@@ -220,7 +254,7 @@ async function loadMembers() {
 }
 $('m-add').addEventListener('click', async () => {
   try { const email = $('m-email').value.trim(), name = $('m-name').value.trim(), kind = $('m-kind').value;
-    await post('members', { email, display_name: name, kind }); say('mmsg', 'ok', 'Added.'); await loadMembers();
+    const r = await post('members', { email, display_name: name, kind }); say('mmsg', accessCls(r.access), 'Added.' + accessNote(r.access, email)); await loadMembers(); await accessStatus();
     $('minviteText').value = `Hello ${name},\n\nI have given you access to the ITS Bin Comparator on MycoView. It compares groups of fungal ITS sequences and shows their within- and between-group differences.\n\nOpen ${location.origin}/explorer/comparator/ and sign in with this e-mail address (${email}); you will receive a one-time code, so there is no password.\n\nHow it works: ${location.origin}/investigate/its-bin-comparator/methods/\n\nThank you!`;
     $('minvite').hidden = false; }
   catch (e) { say('mmsg', 'bad', esc(e.message)); }
@@ -228,6 +262,6 @@ $('m-add').addEventListener('click', async () => {
 $('minviteCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('minviteText').value); say('mmsg', 'ok', 'Invitation copied.'); } catch { $('minviteText').select(); } });
 $('mems').addEventListener('change', async ev => {
   const t = ev.target; if (!t.dataset.mid) return;
-  try { await post(`members/${t.dataset.mid}/active`, { enabled: t.checked }); say('mmsg', 'ok', t.checked ? 'Access restored.' : 'Access removed.'); await loadMembers(); }
+  try { const r = await post(`members/${t.dataset.mid}/active`, { enabled: t.checked }); say('mmsg', accessCls(r.access), (t.checked ? 'Access restored.' : 'Access removed.') + accessNote(r.access)); await loadMembers(); await accessStatus(); }
   catch (e) { say('mmsg', 'bad', esc(e.message)); t.checked = !t.checked; }
 });

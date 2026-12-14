@@ -43,6 +43,10 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <button id="selftest" class="secondary">Run the checks</button><div id="stmsg"></div></section>
     </div>
     <div>
+      <section class="xp-panel"><h2>Who can sign in (Cloudflare Access)</h2>
+        <p class="muted small">Cloudflare Access only sends a one-time code to e-mails it admits. When automatic sync is on, every change below (adding someone, or unchecking or checking Active) also updates the Access group <strong>MycoView Explorer people</strong> to you plus every active reviewer, observer and comparator member. Set-up: <code>explorer/README.md</code>, "Automatic sign-in list".</p>
+        <div id="accessStatus" class="small">Checking…</div>
+        <button id="accessCheck" class="secondary" type="button">Check again</button> <button id="accessSync" class="secondary" type="button">Sync now</button><div id="amsg"></div></section>
       <section class="xp-panel"><h2>Reviewers</h2>
         <p class="muted small">Every review and answer is a test until you enable formal reviews for that person, including yourself. Genera: leave empty to let a reviewer answer genus questions for every genus, or list the genera they may answer for (for example: Galerina, Pholiota).</p>
         <div class="xp-scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Formal</th><th>Active</th><th>Genera</th></tr></thead><tbody id="revs"></tbody></table></div>
@@ -50,7 +54,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <label for="r-name">Display name</label><input type="text" id="r-name" />
         <label for="r-role">Role</label><select id="r-role"><option>reviewer</option><option>observer</option></select>
         <button id="r-add" class="secondary">Add reviewer</button><div id="rmsg"></div>
-        <div id="invite" hidden><p class="muted small">Send this to the person (copy it into an e-mail). Before they can sign in, their e-mail must also be allowed by the Cloudflare Access policy of the Explorer, unless the policy already admits any e-mail with a one-time PIN.</p>
+        <div id="invite" hidden><p class="muted small">Send this to the person (copy it into an e-mail). Send it only once the message above says Cloudflare Access was updated; otherwise they will get no sign-in code.</p>
           <textarea id="inviteText" rows="9" readonly></textarea><button id="inviteCopy" class="secondary" type="button">Copy the invitation</button></div></section>
       <section class="xp-panel"><h2>Comparator members</h2>
         <p class="muted small">People who may use the <a href="/explorer/comparator/">ITS Bin Comparator</a> without being Explorer reviewers. Members see none of the Explorer's evidence, reviews or questions. Active reviewers and observers can use the comparator already and do not need to be added here. Uncheck Active to remove someone's access; members are never deleted, so the record stays.</p>
@@ -59,7 +63,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <label for="m-name">Display name</label><input type="text" id="m-name" />
         <label for="m-kind">Kind</label><select id="m-kind"><option value="collaborator">collaborator</option><option value="neo-myco">NEO Myco member</option></select>
         <button id="m-add" class="secondary">Add member</button><div id="mmsg"></div>
-        <div id="minvite" hidden><p class="muted small">Send this to the person. Before they can sign in, their e-mail must also be allowed by the Cloudflare Access policy, unless the policy already admits any e-mail with a one-time PIN.</p>
+        <div id="minvite" hidden><p class="muted small">Send this to the person. Send it only once the message above says Cloudflare Access was updated; otherwise they will get no sign-in code.</p>
           <textarea id="minviteText" rows="7" readonly></textarea><button id="minviteCopy" class="secondary" type="button">Copy the invitation</button></div></section>
       <section class="xp-panel"><h2>Audit log</h2><div class="xp-scroll"><table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Object</th></tr></thead><tbody id="audit"></tbody></table></div></section>
     </div>
