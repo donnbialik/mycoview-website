@@ -8,6 +8,8 @@
 //
 // Paper files: a file taken from a published study (a tree, an alignment, a specimen table), stored with its citation.
 
+import { validateTreePosition } from './treeposition.js';
+
 export const JOB_CONTRACT = 'mv-placement-job/1';
 export const RESULT_CONTRACT = 'mv-placement-result/1';
 
@@ -70,6 +72,10 @@ export function validateJobRequest(b) {
   if (b.title != null && !str(b.title, 200)) e.push('the title is too long');
   const { errors } = parseQueries(b.sequences_text);
   e.push(...errors);
+  // Sequences added from the reviewer tree viewer name the tree they should be drawn on (the server fills in its
+  // fingerprint and genus from the uploaded tree).
+  if (b.review_tree != null && (typeof b.review_tree !== 'object' || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(String(b.review_tree.id || ''))))
+    e.push('review_tree must name a reviewer tree by its id');
   const o = b.options || {};
   for (const k of ['count_boundary_substitutions', 'learn_mode']) if (o[k] != null && typeof o[k] !== 'boolean') e.push(`option ${k} must be true or false`);
   const extra = Object.keys(o).filter(k => !['count_boundary_substitutions', 'learn_mode'].includes(k));
@@ -101,6 +107,8 @@ export function validateResult(r, job) {
     });
     if (q.tree_excerpt != null && (typeof q.tree_excerpt !== 'object' || !str(q.tree_excerpt.text, 12000) || !str(q.tree_excerpt.caption, 2000)))
       e.push(`${at}.tree_excerpt needs its text and caption`);
+    // Optional: where on the reference tree the sequence was placed, so the tree viewer can draw it (treeposition.js).
+    if (q.tree_position != null) e.push(...validateTreePosition(q.tree_position, `${at}.tree_position`));
     if (!Array.isArray(q.nearest)) e.push(`${at}: nearest must be a list (it may be empty)`);
     else q.nearest.forEach((n, j) => {
       if (!str(n.name, 300) || !str(n.accession, 100)) e.push(`${at}.nearest[${j}] needs a name and an accession`);

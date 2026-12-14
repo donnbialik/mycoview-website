@@ -7,12 +7,16 @@ import { D1 } from './d1shim.mjs';
 import { makeKeys, AUD } from './keys.mjs';
 import { validateTreeBundle, TREE_CONTRACT } from '../contract/treereview.js';
 import { tipOutcome } from '../server/treereview.js';
+import { graftPlacements, parseNewick, writeNewick, validateTreePosition } from '../contract/treeposition.js';
+import { validateResult } from '../contract/placement.js';
+import zlib from 'node:zlib';
 
 const OWNER = 'owner@example.org', R1 = 'r1@example.org', R2 = 'r2@example.org', OBS = 'obs@example.org';
 class FakeR2 {
-  constructor() { this.m = new Map(); }
-  async put(k, v) { this.m.set(k, new Uint8Array(v)); }
-  async get(k) { const v = this.m.get(k); return v ? { body: v } : null; }
+  constructor() { this.m = new Map(); this.meta = new Map(); }
+  async put(k, v, o = {}) { this.m.set(k, new Uint8Array(v)); this.meta.set(k, o.customMetadata || {}); }
+  async get(k) { const v = this.m.get(k); return v ? { body: v, customMetadata: this.meta.get(k) } : null; }
+  async head(k) { const v = this.m.get(k); return v ? { size: v.byteLength, customMetadata: this.meta.get(k) } : null; }
 }
 const keys = await makeKeys();
 const env = { DB: new D1(), FILES: new FakeR2(), ACCESS_AUD: AUD, ALLOW_TEST_KEYS: '1', ACCESS_TEST_JWKS: keys.jwks, OWNER_EMAIL: OWNER };
@@ -130,6 +134,97 @@ test('independence: others see that someone answered, not what, until they answe
   assert.equal(after.body.tips['XX000002.1'].answers.length, 2);
   const owner = await as(OWNER, 'GET', `trees/${bundle.id}/answers`);
   assert.equal(owner.body.tips['XX000004.1'].answers.length, 1);
+});
+
+test('changing your mind: the history keeps every answer; taking an answer back opens the tip again', async () => {
+  const h = await as(R1, 'GET', `trees/${bundle.id}/history?tip=XX000002.1`);
+  assert.equal(h.status, 200, h.text);
+  assert.deepEqual(h.body.events.map(e => e.choice), ['use', 'exclude'], 'both of R1\'s answers, oldest first');
+  assert.ok(h.body.events.every(e => e.reviewer === 'r1'), 'a reviewer sees only their own history');
+  assert.equal((await as(OWNER, 'GET', `trees/${bundle.id}/history?tip=XX000002.1`)).body.events.length, 3, 'the owner sees everyone\'s');
+  const counts = await as(R1, 'GET', `trees/${bundle.id}/answers`);
+  assert.equal(counts.body.history['XX000002.1'], 2);
+  assert.equal((await as(R1, 'POST', `trees/${bundle.id}/answers/retract`, { tips: ['XX000003.1'] })).status, 400, 'nothing to take back');
+  assert.equal((await as(OBS, 'POST', `trees/${bundle.id}/answers/retract`, { tips: ['XX000002.1'] })).status, 403);
+  const r = await as(R1, 'POST', `trees/${bundle.id}/answers/retract`, { tips: ['XX000002.1'], note: 'need to check the voucher' });
+  assert.equal(r.status, 200, r.text);
+  const after = await as(R1, 'GET', `trees/${bundle.id}/answers`);
+  assert.equal(after.body.mine['XX000002.1'], undefined, 'the tip is open again for R1');
+  assert.equal(after.body.tips['XX000002.1'].people, 1, 'only R2\'s answer is current');
+  assert.equal((await as(R1, 'POST', `trees/${bundle.id}/answers/retract`, { tips: ['XX000002.1'] })).status, 400, 'already taken back');
+  const h2 = await as(R1, 'GET', `trees/${bundle.id}/history?tip=XX000002.1`);
+  assert.deepEqual(h2.body.events.map(e => e.kind), ['answer', 'answer', 'retraction']);
+  assert.throws(() => env.DB.db.prepare('DELETE FROM tree_answer_retractions').run(), /append-only/);
+  // answering again after taking it back works and counts
+  assert.equal((await as(R1, 'POST', `trees/${bundle.id}/answers`, { tree_sha256: sha, tips: ['XX000002.1'], choice: 'unsure' })).status, 201);
+  assert.equal((await as(R1, 'GET', `trees/${bundle.id}/answers`)).body.mine['XX000002.1'].choice, 'unsure');
+});
+
+const fasta = bundle.tips.map(t => `>${t[0]}\nACGT-ACGTA\n`).join('');
+const gz = zlib.gzipSync(Buffer.from(fasta));
+const gzSha = crypto.createHash('sha256').update(gz).digest('hex');
+const putAln = (email, m) => req('PUT', `trees/${bundle.id}/alignment`, { token: keys.sign(email), raw: gz, contentType: 'application/octet-stream',
+  headers: { 'X-Alignment-Meta': Buffer.from(JSON.stringify(m)).toString('base64') } });
+
+test('alignment: the owner adds it once beside the tree; every reviewer can download it', async () => {
+  assert.equal((await as(R1, 'GET', `trees/${bundle.id}/alignment`)).status, 404);
+  assert.equal((await as(R1, 'GET', `trees/${bundle.id}`)).body.tree.alignment, null);
+  const m = { sha256: gzSha, sequences: 5, columns: 10, filename: 'testgenus.alignment.fasta.gz' };
+  assert.equal((await putAln(R1, m)).status, 403);
+  assert.equal((await putAln(OWNER, { ...m, sha256: 'd'.repeat(64) })).status, 400);
+  const ok = await putAln(OWNER, m);
+  assert.equal(ok.status, 201, ok.text);
+  assert.equal((await putAln(OWNER, m)).status, 409, 'never replaced');
+  const info = (await as(R1, 'GET', `trees/${bundle.id}`)).body.tree.alignment;
+  assert.equal(info.sha256, gzSha); assert.equal(info.sequences, 5);
+  const r = await onRequest({ request: new Request(`${ORIGIN}/api/explorer/trees/${bundle.id}/alignment`, { headers: { 'Cf-Access-Jwt-Assertion': keys.sign(OBS) } }), env });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('x-sha256'), gzSha);
+  assert.equal(zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString(), fasta);
+});
+
+const position = { side_tips: ['XX000003.1', 'XX000004.1'], edge_length: 0.04, side_distance: 0.01, pendant_length: 0.003, lwr: 0.92,
+  tree_sha256: 'a'.repeat(64), alignment_sha256: 'e'.repeat(64), aligned_sequence: 'ACGT-ACGTT' };
+test('tree position: checked in the result; drawn on the right branch whichever side it is named from', () => {
+  assert.deepEqual(validateTreePosition(position), []);
+  assert.ok(validateTreePosition({ ...position, side_distance: 0.5 }).some(e => e.includes('longer than the branch')));
+  assert.ok(validateTreePosition({ ...position, lwr: 2 }).some(e => e.includes('lwr')));
+  assert.ok(validateTreePosition({ ...position, side_tips: ['bad tip!'] }).some(e => e.includes('side_tips')));
+  const g = graftPlacements(bundle.newick, [{ id: 'Q_one', position }]);
+  assert.deepEqual(g.drawn, ['Q_one']);
+  // The branch above (XX3,XX4) has length 0.05 here; the sequence joins it 1/4 of the way up from the XX3/XX4 end.
+  assert.match(g.newick, /\(\(XX000003\.1:0\.01,XX000004\.1:0\.01\)90\/95:0\.0125,Q_one:0\.003\):0\.0375/);
+  // Named from the other side (the complement), the same spot comes out.
+  const other = { ...position, side_tips: ['OUT0001', 'XX000001.1', 'XX000002.1'], side_distance: 0.03 };
+  assert.equal(graftPlacements(bundle.newick, [{ id: 'Q_one', position: other }]).newick, g.newick);
+  // A reference left out for the query (absent) is ignored when matching; tips added earlier too.
+  const two = graftPlacements(bundle.newick, [{ id: 'Q_one', position }, { id: 'Q_two', position: { ...position, side_tips: ['XX000001.1'], absent_tips: ['XX000002.1'], side_distance: 0 } }]);
+  assert.deepEqual(two.drawn, ['Q_one', 'Q_two']);
+  const miss = graftPlacements(bundle.newick, [{ id: 'Q_x', position: { ...position, side_tips: ['XX000001.1', 'XX000003.1'] } }]);
+  assert.equal(miss.drawn.length, 0); assert.match(miss.missed[0].why, /not in this tree/);
+  assert.equal(writeNewick(parseNewick(bundle.newick)), bundle.newick, 'the tree round-trips unchanged');
+});
+
+test('adding sequences: a job names the tree, takes its genus, and comes back for the viewer to draw', async () => {
+  const seq = 'ACGT'.repeat(40);
+  const bad = await as(R1, 'POST', 'placement/jobs', { genus: '', sequences_text: `>Q_one\n${seq}`, review_tree: { id: 'no-such-tree' } });
+  assert.equal(bad.status, 400);
+  const j = await as(R1, 'POST', 'placement/jobs', { genus: '', sequences_text: `>Q_one\n${seq}`, review_tree: { id: bundle.id } });
+  assert.equal(j.status, 201, j.text);
+  const job = (await as(R1, 'GET', `placement/jobs/${j.body.id}`)).body.job;
+  assert.equal(job.genus, 'Testgenus');
+  assert.equal(job.review_tree.tree_sha256, bundle.tree_sha256);
+  const list = await as(R1, 'GET', `trees/${bundle.id}/added`);
+  assert.equal(list.status, 200, list.text);
+  assert.equal(list.body.jobs.length, 1); assert.equal(list.body.jobs[0].status, 'waiting'); assert.deepEqual(list.body.jobs[0].labels, ['Q_one']);
+  assert.equal((await as(R2, 'GET', `trees/${bundle.id}/added`)).body.jobs.length, 0, 'other reviewers do not see your jobs');
+  assert.equal((await as(OWNER, 'GET', `trees/${bundle.id}/added`)).body.jobs.length, 1, 'the owner sees every job');
+  // a result with a tree position passes the result contract; a broken one is refused
+  const result = { contract: 'mv-placement-result/1', engine: { name: 'e', version: '1' }, reference_set: { genus: 'Testgenus', version: 'v' },
+    methods: [{ name: 'EPA-ng', version: '0.3.8', citation: 'Barbera et al. 2019' }],
+    queries: [{ label: 'Q_one', verdict: 'unresolved', verdict_reason: 'test', evidence: [{ method: 'm', result: 'r' }], nearest: [], tree_position: position }] };
+  assert.deepEqual(validateResult(result, job), []);
+  assert.ok(validateResult({ ...result, queries: [{ ...result.queries[0], tree_position: { ...position, lwr: -1 } }] }, job).length);
 });
 
 test('formal answers decide; the ledger lists current answers; withdrawal stops answers', async () => {

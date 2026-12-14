@@ -7,6 +7,9 @@
 
 export const TREE_CONTRACT = 'mv-tree-review/1';
 export const MAX_TREE_BYTES = 20 * 1024 * 1024;
+// The tree's alignment travels as a separate file beside the tree file (gzip-compressed aligned FASTA): the viewer only
+// downloads it when someone opens the alignment view.
+export const MAX_ALIGNMENT_BYTES = 25 * 1024 * 1024;
 // A reviewer's answer about one tip. 'rename' needs the right name in detail.
 export const TREE_CHOICES = {
   use: 'Use it: the name is right',
@@ -74,6 +77,12 @@ export function validateTreeBundle(b) {
       if (!ids.has(k)) { e.push(`papers ${k.slice(0, 30)}: not a tip of the tree`); if (e.length > 30) return e; continue; }
       if (p && p.url !== undefined && !/^https:\/\//.test(String(p.url))) e.push(`papers ${k}: url must start with https://`);
     }
+  }
+  // Optional: the alignment file made with the tree (exporter writes <id>.alignment.fasta.gz beside the tree file).
+  if (b.alignment !== undefined) {
+    const a = b.alignment || {};
+    if (typeof a.file !== 'string' || !a.file || !/^[0-9a-f]{64}$/.test(a.sha256 || '') || !Number.isInteger(a.sequences) || !Number.isInteger(a.columns))
+      e.push('alignment needs file, sha256 (of the file as uploaded), sequences and columns');
   }
   if (b.sections !== undefined && (!Array.isArray(b.sections) || b.sections.some(s => !s || typeof s.name !== 'string' || !Array.isArray(s.indicators)))) e.push('sections must be a list of {name, indicators}');
   if (b.clock !== undefined) {
