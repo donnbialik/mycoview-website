@@ -15,7 +15,9 @@ let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, 
 
 const fmtN = n => Number(n).toLocaleString('en-US');
 // Tree distance in plain words (IQ-TREE floors identical sequences at about 0.00001).
-const dist = d => Number(d) < 0.00005 ? 'with no difference on the tree (identical or nearly)' : `${Number(d).toFixed(4)} substitutions per site away (about ${Math.max(1, Math.round(Number(d) * 600))} differences in a 600-base ITS)`;
+const dist = d => Number(d) < 0.00005 ? 'with no difference on the tree (identical or nearly)' : (bundle && Array.isArray(bundle.loci) && bundle.loci.length > 1)
+  ? `${Number(d).toFixed(4)} substitutions per site away on the ${bundle.loci.length}-locus tree`
+  : `${Number(d).toFixed(4)} substitutions per site away (about ${Math.max(1, Math.round(Number(d) * 600))} differences in a 600-base ITS)`;
 // Escape, then turn plain https links (from the exporter's notes) into links.
 const linkify = text => esc(text).replace(/https:\/\/[^\s()<>"]+[^\s()<>".,;]/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const acc = id => (tips[id] && tips[id].source === 'genbank') ? id : id.replace(/^inat_/, 'iNat ');

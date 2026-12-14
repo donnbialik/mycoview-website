@@ -148,3 +148,15 @@ test('formal answers decide; the ledger lists current answers; withdrawal stops 
   assert.equal((await as(R1, 'GET', 'trees')).body.trees.length, 0);
   assert.equal((await as(OWNER, 'POST', `trees/${bundle.id}/answers`, { tree_sha256: sha, tips: ['XX000004.1'], choice: 'use' })).status, 410, 'answers are closed on a withdrawn tree');
 });
+
+test('six-locus tree: a branch finds its gene and site concordance whichever side it is drawn from', async () => {
+  const { concordanceOf } = await import('../../src/scripts/explorer/treetools.js');
+  const leaf = name => ({ data: { name } });
+  const ab = { data: { name: '90/99' }, children: [leaf('A'), leaf('B')] };
+  const cde = { data: { name: '80/95' }, children: [leaf('C'), leaf('D'), leaf('E')] };
+  const tips = { A: {}, B: {}, C: {}, D: {}, E: {} };
+  const bundle = { loci: ['ITS', 'LSU'], concordance: { branches: { 'A|B': { gCF: 50, sCF: 41.2 } } } };
+  assert.deepEqual(concordanceOf(ab, tips, bundle), { gCF: 50, sCF: 41.2 });
+  assert.deepEqual(concordanceOf(cde, tips, bundle), { gCF: 50, sCF: 41.2 });   // same branch, larger side
+  assert.equal(concordanceOf(ab, tips, {}), null);                                  // ITS trees carry none
+});
