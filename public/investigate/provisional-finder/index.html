@@ -1047,6 +1047,7 @@ function filteredNames() {
   return [...state.names.values()].filter(PRESETS[state.preset].test).filter(g => passFilters(g, f));
 }
 let namesGrid = null, obsGrid = null;
+if (window.MVGrid) MVGrid.widthToggle({ host: $('.sources.hbtns'), before: $('#themeBtn'), id: 'provfinder', target: 'main' });
 function refreshSeasonCells() {
   const w = namesGrid && namesGrid.width('season');
   $('#namesTable tbody').querySelectorAll('tr[data-k] > td.seasonCell').forEach(td => {

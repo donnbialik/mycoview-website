@@ -35,6 +35,8 @@ body.mvgrid-dragging,body.mvgrid-dragging *{cursor:col-resize!important;user-sel
 .mvgrid-measure{position:absolute;left:-99999px;top:0;visibility:hidden;width:max-content;white-space:nowrap}
 .mvgrid-measure *{min-width:0!important}
 @media (pointer:coarse){.mvgrid-h{width:16px}}
+.mvgrid-wide-on{max-width:none!important}
+@media (max-width:900px){.mvgrid-wide{display:none!important}}
 @media print{.mvgrid-h,.mvgrid-reset{display:none!important}}`;
 
   function addCss() {
@@ -179,5 +181,30 @@ body.mvgrid-dragging,body.mvgrid-dragging *{cursor:col-resize!important;user-sel
   }
 
   const CSS_ESC = s => (window.CSS && window.CSS.escape) ? window.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&');
-  window.MVGrid = { attach };
+  /* Full-width page toggle. Tools have a max page width; on a wide monitor the person can let the page fill the window.
+   * MVGrid.widthToggle({ host: el, id: 'provfinder', target: 'main', className: 'ghost sm' }) adds a button to host.
+   * The choice is remembered per tool in this browser. */
+  function widthToggle(opts = {}) {
+    addCss();
+    const target = typeof opts.target === 'string' ? document.querySelector(opts.target) : (opts.target || document.querySelector('main'));
+    if (!target || !opts.host) return null;
+    const key = 'mvgrid.wide.' + (opts.id || 'page');
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = (opts.className || 'ghost sm') + ' mvgrid-wide';
+    btn.dataset.help = 'Let the page fill your whole window, for wide monitors. Click again to go back to the normal width.';
+    const set = on => {
+      target.classList.toggle('mvgrid-wide-on', on);
+      btn.textContent = on ? 'Normal width' : 'Full width';
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      try { on ? localStorage.setItem(key, '1') : localStorage.removeItem(key); } catch (e) {}
+      window.dispatchEvent(new Event('resize'));
+    };
+    let on = false; try { on = localStorage.getItem(key) === '1'; } catch (e) {}
+    btn.onclick = () => set(!target.classList.contains('mvgrid-wide-on'));
+    opts.host.insertBefore(btn, opts.before || null);
+    set(on);
+    return { set, isOn: () => target.classList.contains('mvgrid-wide-on') };
+  }
+
+  window.MVGrid = { attach, widthToggle };
 })();
