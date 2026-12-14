@@ -70,8 +70,13 @@ export function suite(test, ctx) {
     const l = await as(OWNER, 'GET', 'releases'); assert.equal(l.body.releases[0].manifest.human_review.status, 'none');
   });
   test('owner adds reviewers and an observer; formal reviews start disabled', async () => {
-    for (const [e, n, role] of [[R1, 'Reviewer One', 'reviewer'], [R2, 'Reviewer Two', 'reviewer'], [OBS, 'Observer', 'observer']])
-      assert.equal((await as(OWNER, 'POST', 'reviewers', { email: e, display_name: n, role })).status, 201);
+    for (const [e, n, role] of [[R1, 'Reviewer One', 'reviewer'], [R2, 'Reviewer Two', 'reviewer'], [OBS, 'Observer', 'observer']]) {
+      const a = await as(OWNER, 'POST', 'reviewers', { email: e, display_name: n, role });
+      assert.equal(a.status, 201);
+      assert.equal(a.body.access.configured, false, 'without CF_API_TOKEN the answer says Cloudflare Access was not updated');
+    }
+    const st = await as(OWNER, 'GET', 'access-sync'); assert.equal(st.status, 200); assert.equal(st.body.configured, false);
+    assert.equal((await as(R1, 'GET', 'access-sync')).status, 403, 'only the owner sees the sign-in list status');
     assert.equal((await as(R1, 'POST', 'reviewers', { email: 'x@example.org', display_name: 'X', role: 'reviewer' })).status, 403);
     assert.equal((await as(OWNER, 'POST', 'reviewers', { email: 'y@example.org', display_name: 'Y', role: 'owner' })).status, 400, 'nobody can be made owner');
     const me = await as(R1, 'GET', 'me'); assert.equal(me.status, 200); assert.equal(me.body.formal_reviews_enabled, false);

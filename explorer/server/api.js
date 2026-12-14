@@ -20,6 +20,7 @@ import * as WS from './workingset.js';
 import * as PJ from './placementjobs.js';
 import * as TR from './treereview.js';
 import * as MB from './members.js';
+import * as AS from './accesssync.js';
 
 const DECISIONS = ['accept name', 'other name', 'reject as reference', 'unresolved'];
 const VOUCHER = ['yes', 'no', 'unknown'];
@@ -91,6 +92,14 @@ async function identify(request, env) {
     if (reviewer && !reviewer.active) reviewer = null;
   }
   return { email, owner, reviewer };
+}
+
+// After any change to who may sign in: bring the Cloudflare Access group in step (accesssync.js) and record it.
+async function syncAccessAfter(env, me) {
+  const r = await AS.syncAccess(env, { write: true });
+  if (r.configured) await audit(env, me.email, r.ok ? 'sync Cloudflare Access group' : 'Cloudflare Access sync problem', r.group_id || AS.GROUP_NAME,
+    { added: r.added, removed: r.removed, created: r.created, error: r.error || null });
+  return r;
 }
 
 async function audit(env, actor, action, object, payload) {
@@ -409,7 +418,11 @@ export async function onRequest(context) {
       await audit(env, me.email, 'accept outcome into a future release', c.id, { acceptance_id: res.id, target_release: b.target_release, basis: formal.map(r => r.id) });
       return json({ accepted: true, acceptance_id: res.id, target_release: b.target_release, note: 'recorded for a future release; the current release is unchanged' }, 201);
     }
-    if (parts[0] === 'members') return MB.ownerRequest(request, env, me, parts, { ...H, audit });
+    if (parts[0] === 'members') return MB.ownerRequest(request, env, me, parts, { ...H, audit, afterChange: () => syncAccessAfter(env, me) });
+    if (parts[0] === 'access-sync' && parts.length === 1) {
+      if (M === 'GET') return json(await AS.syncAccess(env, { write: false }));
+      if (M === 'POST') return json(await syncAccessAfter(env, me));
+    }
     if (M === 'GET' && parts[0] === 'reviewers') {
       const rs = (await env.DB.prepare('SELECT id, email, display_name, role, formal_reviews_enabled, active, created_at FROM reviewers ORDER BY id').all()).results;
       const gs = (await env.DB.prepare('SELECT reviewer_id, genus FROM reviewer_genera ORDER BY genus').all()).results;
@@ -422,7 +435,7 @@ export async function onRequest(context) {
       if (await env.DB.prepare('SELECT id FROM reviewers WHERE email = ?').bind(lower(b.email)).first()) return err(409, 'that reviewer already exists');
       await env.DB.prepare('INSERT INTO reviewers (email, display_name, role, created_at) VALUES (?,?,?,?)').bind(lower(b.email), String(b.display_name).trim(), b.role, now()).run();
       await audit(env, me.email, 'add reviewer', lower(b.email), { role: b.role });
-      return json({ added: true }, 201);
+      return json({ added: true, access: await syncAccessAfter(env, me) }, 201);
     }
     if (M === 'POST' && parts[0] === 'reviewers' && parts.length === 3 && ['formal', 'active'].includes(parts[2])) {
       const b = await request.json(); const id = Number(parts[1]);
@@ -431,7 +444,7 @@ export async function onRequest(context) {
       if (r.role === 'owner' && parts[2] === 'active') return err(400, 'the owner account cannot be deactivated here');
       await env.DB.prepare(`UPDATE reviewers SET ${parts[2] === 'formal' ? 'formal_reviews_enabled' : 'active'} = ? WHERE id = ?`).bind(b.enabled ? 1 : 0, id).run();
       await audit(env, me.email, `${b.enabled ? 'enable' : 'disable'} ${parts[2] === 'formal' ? 'formal reviews' : 'account'}`, r.email, { enabled: !!b.enabled });
-      return json({ updated: true });
+      return json(parts[2] === 'active' ? { updated: true, access: await syncAccessAfter(env, me) } : { updated: true });
     }
     if (M === 'GET' && parts[0] === 'audit') return json({ events: (await env.DB.prepare('SELECT * FROM audit_events ORDER BY id DESC LIMIT 500').all()).results });
     return err(404, 'no such endpoint');

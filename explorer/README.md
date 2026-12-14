@@ -24,7 +24,7 @@ working set's records (see below); nothing is sent to the server and no name is 
 | Explorer page shells (HTML/JS/CSS without data) | static site | everyone in principle; behind Access in practice |
 | Evidence releases: records, review cases, sequences as compiled, flags, review priorities, provenance as compiled | **D1 only** (`releases`, `release_files`, `review_cases`) | signed-in, active reviewers |
 | Reviews, reviewer names and e-mails, acceptances, audit log | **D1 only** | reviewers (own reviews; others after their own review); owner (all) |
-| Owner e-mail, Access audience and team domain | Cloudflare environment variables | Cloudflare account only |
+| Owner e-mail, Access audience and team domain; the Access-group API token (secret) | Cloudflare environment variables | Cloudflare account only |
 
 Evidence is restricted even though it derives from public GenBank records: it is unreviewed computational
 curation, and publishing it could present it as validated. **No evidence file is ever placed in `public/` or
@@ -103,10 +103,47 @@ short type sequences (D7), herbarium types under another name (D8) and type sequ
 * The owner downloads a report's decision ledger (contract `bre-ledger/1`); the engine reads it on its next run
   (`harness/genus/ledger.py`).
 
-Inviting someone: add them on the set-up page (the page then shows an invitation to copy into an e-mail). Their
-e-mail must also be admitted by the Cloudflare Access policy of the Explorer, unless that policy admits any e-mail with
-a one-time PIN and leaves the decision to the database (every API call is refused unless the e-mail is an active
-reviewer in D1).
+Inviting someone: add them on the set-up page (the page then shows an invitation to copy into an e-mail). With the
+automatic sign-in list switched on (below), adding them also admits their e-mail in Cloudflare Access, and the page
+says whether that worked. Without it, their e-mail must be added to the Explorer's Access policy by hand.
+
+## Automatic sign-in list (Cloudflare Access group)
+
+Cloudflare Access only sends a one-time code to e-mails its policy admits, and that list is separate from the
+reviewers and members in D1. In December 2026 a reviewer was added on the set-up page and got no code, because their
+e-mail was not yet in the Access policy. `explorer/server/accesssync.js` closes that gap:
+
+* The site owns one Access group, **MycoView Explorer people**. After every add, deactivate or reactivate of a
+  reviewer, observer or comparator member, it rewrites the group's e-mail rules to exactly: the owner, every active
+  reviewer and observer, and every active member. Other rule kinds in the group (for example an e-mail domain) are
+  kept. The answer to the change carries `access`, and the set-up page shows it in green or red.
+* `GET /api/explorer/access-sync` compares without writing; `POST` brings the group in step ("Sync now"; this is also
+  the one-time sync for people added before this existed). Owner only; each sync is in the audit log.
+* The site never edits an Access policy or application. The owner adds the group to the Explorer's policy once. The
+  owner's own e-mail stays in the policy directly, so a failed sync can never lock the owner out, and the Mac
+  worker's Service Auth policy is untouched.
+* Removal: a deactivated person is refused by the API at once (D1); taking them out of the group also stops new
+  sign-in codes. A session they already have lasts until the application's session duration ends.
+* Free plan: Zero Trust Free counts up to 50 users.
+
+Switching it on (owner, once):
+
+1. **API token.** dash.cloudflare.com → My Profile → API Tokens → Create Token → Create Custom Token. Name
+   `mycoview-access-sync`. Permissions: Account · **Access: Groups** · Edit, and (optional, lets the page confirm the
+   policy uses the group) Account · **Access: Apps and Policies** · Read. Account resources: include your account.
+   Create, then copy the token (shown once). If the list has no "Access: Groups", use "Access: Organizations,
+   Identity Providers, and Groups" · Edit.
+2. **Account ID.** Any zone's Overview page, right column, "Account ID" (or the URL after `dash.cloudflare.com/`).
+3. **Secrets.** Workers & Pages → `mycogeeky-website` → Settings → Variables and Secrets → Add (Production):
+   `CF_API_TOKEN` as type **Secret**, `CF_ACCOUNT_ID` as text. Then Deployments → latest → Retry deployment.
+4. **First sync.** Open `/explorer/admin/` → "Who can sign in" → **Sync now**. This creates the group with
+   everyone who should be in it.
+5. **Use the group.** Zero Trust → Access controls → Policies → the Explorer's policy ("Explorer owner only") →
+   Edit → Include → Add → Selector **Access groups** → value **MycoView Explorer people** → Save. Keep your own
+   e-mail there. Then remove the other individual e-mails from that policy (they are in the group now; left there,
+   removing someone on the set-up page would not stop their sign-in). "Check again" should then say **In step**.
+
+Optional: `ACCESS_GROUP_ID` (text variable) makes the site use an existing group by id instead of the named one.
 
 ## ITS Bin Comparator (restricted tool, members)
 
@@ -119,8 +156,8 @@ public page saying what the tool is and how to get access; its methods page stay
 * **Members** (migration `0009_tool_members`) are people the owner adds for tool access only: they are refused by every
   `/api/explorer/` endpoint, so they see no evidence, reviews or genus questions. Kind is `collaborator` or `neo-myco`.
   Add, deactivate or reactivate them on the set-up page; members are never deleted, so the record stays.
-* Before a member can sign in, the Access policy must admit their e-mail, unless it admits any e-mail with a one-time
-  PIN and leaves the decision to the database (as for reviewers).
+* Before a member can sign in, Access must admit their e-mail: the automatic sign-in list (above) does this when it is
+  switched on; otherwise add the e-mail to the Access policy by hand.
 * Limits: Cloudflare Zero Trust Free counts up to 50 users. If NEO Myco members get the comparator, check the seat
   count first; past 50, sign-in needs either paid seats or a different sign-in method, while the members table and
   the middleware stay as they are.
@@ -174,7 +211,7 @@ No secret is ever needed in this repository or in chat.
    Emails → your e-mail address; login method one-time PIN. Copy the application's **Audience (AUD) tag**, and note
    your team domain (`<team>.cloudflareaccess.com`).
 4. **Variables** (Pages → Settings → Variables, Preview environment): `ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`,
-   `OWNER_EMAIL`. Then retry the latest preview deployment.
+   `OWNER_EMAIL` (and, for the automatic sign-in list, `CF_API_TOKEN` and `CF_ACCOUNT_ID`, see above). Then retry the latest preview deployment.
 5. Open `https://<preview>/explorer/admin/`, sign in, **Apply the database schema**, **import** `laetiporus-v1`
    (`release.json`, `records.json`, `cases.json` from the engine repository), then **Run the checks**.
 

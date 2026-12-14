@@ -9,7 +9,8 @@
 // database, no Access configuration, no token or an unknown e-mail means no page.
 //
 // Owner endpoints (routed from api.js, owner only): GET /api/explorer/members, POST /api/explorer/members,
-// POST /api/explorer/members/<id>/active {enabled}.
+// POST /api/explorer/members/<id>/active {enabled}. Each change then updates the Cloudflare Access group
+// (accesssync.js), and the answer's `access` says whether that worked.
 import { verifyAccessJwt } from './api.js';
 
 const lower = s => String(s || '').trim().toLowerCase();
@@ -71,7 +72,7 @@ export async function ownerRequest(request, env, me, parts, H) {
     if (await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first()) return H.err(409, 'that person is already a member; reactivate them instead');
     await env.DB.prepare('INSERT INTO members (email, display_name, kind, created_at) VALUES (?,?,?,?)').bind(email, name, kind, now()).run();
     await H.audit(env, me.email, 'add member', email, { kind });
-    return H.json({ added: true }, 201);
+    return H.json({ added: true, access: H.afterChange ? await H.afterChange() : undefined }, 201);
   }
   if (M === 'POST' && parts.length === 3 && parts[2] === 'active') {
     const b = await request.json(); const id = Number(parts[1]);
@@ -79,7 +80,7 @@ export async function ownerRequest(request, env, me, parts, H) {
     if (!m) return H.err(404, 'no such member');
     await env.DB.prepare('UPDATE members SET active = ? WHERE id = ?').bind(b.enabled ? 1 : 0, id).run();
     await H.audit(env, me.email, `${b.enabled ? 'enable' : 'disable'} member`, m.email, { enabled: !!b.enabled });
-    return H.json({ updated: true });
+    return H.json({ updated: true, access: H.afterChange ? await H.afterChange() : undefined });
   }
   return H.err(404, 'no such endpoint');
 }
