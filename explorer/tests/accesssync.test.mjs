@@ -104,3 +104,11 @@ test('ACCESS_GROUP_ID picks the group by id instead of by name', async () => {
   assert.equal(r.ok, true); assert.equal(r.group_name, 'Some other name');
   assert.deepEqual(emailsOf(cf.groups[0]).length, 4);
 });
+
+test('check-only before the group exists: says so, with the same fields as every other answer', async () => {
+  const cf = fakeCloudflare();
+  const r = await syncAccess(env(await makeDb()), { write: false, fetchImpl: cf.f });
+  assert.equal(r.ok, false); assert.match(r.error, /does not exist yet; Sync now creates it/);
+  assert.equal(r.group_id, null); assert.equal(r.policies, null, 'policies is always present (null = unknown)');
+  assert.deepEqual(r.removed, []); assert.equal(r.added.length, 4);
+});
