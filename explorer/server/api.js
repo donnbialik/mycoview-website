@@ -221,7 +221,8 @@ export async function onRequest(context) {
   if (M !== 'GET') {
     const origin = request.headers.get('Origin');
     if (!origin || origin !== url.origin) return err(403, 'cross-origin requests are refused');
-    const upload = M === 'PUT' && (parts[0] === 'sources' || parts[0] === 'trees') && parts.length === 1;     // the raw-file uploads (owner)
+    const upload = M === 'PUT' && ((parts[0] === 'sources' || parts[0] === 'trees') && parts.length === 1
+      || parts[0] === 'trees' && parts.length === 3 && parts[2] === 'alignment');     // the raw-file uploads (owner)
     if (!(request.headers.get('content-type') || '').startsWith(upload ? 'application/octet-stream' : 'application/json'))
       return err(415, upload ? 'uploads must be sent as application/octet-stream' : 'requests must be JSON');
   }
@@ -372,9 +373,11 @@ export async function onRequest(context) {
     if (!trReady && parts[0] === 'trees') return err(503, 'the database needs the tree-review update; the owner applies it on the set-up page');
     if (parts[0] === 'trees') {
       if (M === 'PUT' && parts.length === 1) return me.role === 'owner' ? await TR.upload(request, env, me, H) : err(403, 'only the owner can upload trees');
-      if ((M === 'POST' && parts[2] === 'withdraw') || (M === 'GET' && parts[2] === 'ledger'))
-        return me.role === 'owner' ? await TR.ownerRequest(request, env, me, parts, H) : err(403, 'only the owner can do this');
-      return await TR.reviewerRequest(request, env, me, parts, url, H);
+      // Retractions (taking an answer back) need the 0011 update; everything else works without it.
+      const TH = { ...H, retractReady: applied.some(m => m.id === '0011_tree_answer_retractions'), jobsForTree: PJ.jobsForTree };
+      if ((M === 'POST' && parts[2] === 'withdraw') || (M === 'GET' && parts[2] === 'ledger') || (M === 'PUT' && parts[2] === 'alignment'))
+        return me.role === 'owner' ? await TR.ownerRequest(request, env, me, parts, TH) : err(403, 'only the owner can do this');
+      return await TR.reviewerRequest(request, env, me, parts, url, TH);
     }
 
     // ---- owner only

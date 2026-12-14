@@ -85,6 +85,22 @@ links straight to one tip, so a link can be sent to a specialist.
   They are test answers until the owner enables formal reviews for that person; others' answers about a tip stay hidden
   until you answer it. The owner downloads all current answers (contract `mv-tree-answers/1`) for the engine.
 * A tree file is immutable: a rebuilt tree is a new upload, and the old one is withdrawn.
+* **Changing your mind** (migration `0011_tree_answer_retractions`): a new answer replaces the old one, and a reviewer can
+  also *take an answer back* (a retraction row naming the answer), so the tip is open again for them. Nothing is deleted:
+  `GET trees/<id>/history?tip=<tip>` lists your answers and retractions (the owner sees everyone's), and the tip panel
+  shows them. Until 0011 is applied, answering works as before and "take it back" says the update is needed.
+* **Alignment** (R2 key `trees/<id>/alignment`): the exporter writes `<id>.alignment.fasta.gz` beside the tree file (the
+  MAFFT alignment before trimAl) and names its SHA-256 in the tree file (`alignment`). The owner adds it on the set-up
+  page (*add alignment*); it is checked against the tree and stored once. Older tree files without the field can still
+  get one: the set-up page then checks that every tip has an aligned sequence. Select tips (drag a box) and press
+  *Alignment* or `A`, or right-click a tip or branching point, *Show alignment*: the Dikarya Alignment Viewer
+  (Alan Rockefeller, MIT, `public/vendor/dikarya/alignment_viewer.js`, one marked change) opens on those rows.
+* **Adding sequences** (`+ Add sequences`): FASTA, iNaturalist or GenBank numbers become an ordinary placement job that
+  names the tree (`review_tree` in the job; the server fills in its genus and fingerprint). When the result comes back
+  with a `tree_position` (engine 0.13+; `explorer/contract/treeposition.js`), the viewer grafts the sequence onto the
+  branch EPA-ng chose (matched by the tips on one side, so the rooting does not matter) and draws it as a magenta ★ tip;
+  its row joins the alignment view. `GET trees/<id>/added` lists your jobs for the tree (the owner sees all). The
+  reference tree itself never changes.
 
 ## Genus decisions (question sets and the decision ledger)
 

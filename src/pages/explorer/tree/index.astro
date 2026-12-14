@@ -2,9 +2,12 @@
 import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
 // Reviewer tree viewer. A data-free shell: the tree and the review notes come only from the authenticated API.
 // Tree drawing: Dikarya tree viewer by Alan Rockefeller (MIT), on phylotree.js (MIT) and D3 (ISC); see /vendor/dikarya/README.md.
+// Alignment view: Dikarya Alignment Viewer by Alan Rockefeller (MIT); its modal markup below is adapted from
+// app/templates/partials/alignment_viewer_modal.html (Tailwind classes replaced by the av-* rules at the end).
 ---
 <ExplorerLayout title="Tree review" active="trees">
   <link rel="stylesheet" href="/vendor/dikarya/phylotree.css" />
+  <link rel="stylesheet" href="/vendor/dikarya/alignment_viewer.css" />
   <section id="pick" hidden>
     <p class="ds-label">Reference trees · expert review</p>
     <h1>Review a reference tree</h1>
@@ -37,10 +40,13 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <button type="button" class="secondary" id="fit" title="Back to the width that fits the screen, scrolled to the root">Reset width</button>
       <button type="button" class="secondary" id="overview" title="The whole tree on one screen; click a place to go there (O)">Fit whole tree in window</button>
       <button type="button" class="secondary" id="share" title="Copy a link to this tree (and the open tip)">Copy link</button>
+      <button type="button" id="addSeqs" title="Paste sequences (or iNaturalist / GenBank numbers) and see where they land on this tree">+ Add sequences</button>
+      <button type="button" class="secondary" id="alnBtn" title="Show the alignment of the selected tips (A). Select by dragging a box on an empty part of the tree, or right-click a clade">Alignment</button>
       <label class="tv-check"><input type="checkbox" id="labelsProv" checked /> show what each name rests on</label>
     </div>
     <div class="tv-tools tv-tools2">
       <label class="tv-check" title="Fold every clade whose tips all carry the same name into one triangle; untick to unfold them all"><input type="checkbox" id="group" /> group same-name tips into triangles <span id="groupN" class="muted"></span></label>
+      <label class="tv-check" title="Draw the sequences you added (magenta ★); untick to see the reference tree alone"><input type="checkbox" id="showAdded" checked /> show added sequences</label>
       <label class="tv-check" id="agesBox" hidden title="Approximate ages from an ITS rate; click a branching point for how"><input type="checkbox" id="ages" /> show approximate ages (Mya)</label>
       <button type="button" class="secondary" id="autoZones" title="Shade the genus's sections (or its major well-supported clades) in colour">Colour sections</button>
       <button type="button" class="secondary" id="clearZones" title="Remove every colour zone">Clear colours</button>
@@ -53,6 +59,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <span><i class="tv-dot grey"></i> you: don't use</span>
         <span><i class="tv-dot blue"></i> type or published</span>
         <span><i class="tv-dot black"></i> not up for review</span>
+        <span><i class="tv-dot added"></i> added sequence</span>
       </span>
     </div>
     <div class="tv-main">
@@ -66,8 +73,47 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <div class="tv-ovl-head"><strong>Whole tree</strong> <span class="small muted" id="ovlNote"></span><button type="button" class="secondary" id="ovlClose" aria-label="Close">Close ×</button></div>
       <canvas id="ovlCanvas"></canvas>
     </div>
-    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Keys: <kbd>N</kbd> next, <kbd>O</kbd> whole tree, <kbd>+</kbd>/<kbd>−</kbd> wider/narrower, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
+    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Alignment view: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya Alignment Viewer</a> by Alan Rockefeller (MIT). Added sequences are placed by the MycoView placement engine (MAFFT, EPA-ng, gappa; credits with each result). Keys: <kbd>A</kbd> alignment of the selected tips, <kbd>N</kbd> next, <kbd>O</kbd> whole tree, <kbd>+</kbd>/<kbd>−</kbd> wider/narrower, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
   </section>
+
+  <!-- Alignment view (Dikarya Alignment Viewer, Alan Rockefeller, MIT). The ids are the ones alignment_viewer.js expects. -->
+  <div id="modal-alignment-viewer" class="av-modal hidden" aria-labelledby="alignment-viewer-title" role="dialog" aria-modal="true">
+    <div class="av-backdrop" id="alignment-viewer-backdrop"></div>
+    <div class="av-sheet">
+      <div class="av-head">
+        <h3 id="alignment-viewer-title">Alignment</h3>
+        <span id="alignment-viewer-stats" class="av-stats"></span>
+        <div class="av-grow"></div>
+        <label id="alignment-include-pruned-wrap" class="hidden av-check"><input type="checkbox" id="alignment-include-pruned" /> <span id="alignment-include-pruned-label">Include pruned sequences</span></label>
+        <select id="alignment-sort-mode" aria-label="Sort sequences">
+          <option value="tree">Tree order</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option>
+          <option value="similar">Similarity to reference</option><option value="different">Most different from reference</option>
+          <option value="length">Length</option><option value="leading_gaps">Leading gaps</option>
+        </select>
+        <select id="alignment-reference" aria-label="Reference sequence" title="The sequence every row is compared with. Pick a type (or any sequence) to see how the rest differ from it; Consensus uses the most frequent base in each column. You can also click a sequence name."></select>
+        <input type="text" id="alignment-filter" placeholder="Filter sequences…" aria-label="Filter sequences" />
+        <select id="alignment-color-scheme" aria-label="Colour scheme" title="Colour scheme (dark mode only)" hidden>
+          <option value="moss">Moss &amp; stone</option><option value="arctic" selected>Arctic dusk</option><option value="forest">Forest</option><option value="solarized">Solarized</option>
+        </select>
+        <button type="button" class="secondary" id="alignment-copy-fasta" title="Copy the rows and columns shown as FASTA. With 'Variable columns only' on, constant columns are left out.">Copy</button>
+        <button type="button" class="secondary" id="alignment-download-fasta" title="Download the rows and columns shown as FASTA. With 'Variable columns only' on, constant columns are left out.">FASTA</button>
+        <button type="button" class="secondary" id="alignment-viewer-close" title="Close (A or Esc)" aria-label="Close the alignment">×</button>
+        <div class="av-break"></div>
+        <label class="av-check" title="Mark every base that differs from the reference (the consensus unless you pick a sequence)"><input type="checkbox" id="alignment-highlight-diffs" checked /> Highlight differences</label>
+        <label class="av-check" title="Show only the columns that vary"><input type="checkbox" id="alignment-variable-only" checked /> Variable columns only</label>
+        <label class="av-check" title="Hide columns where every sequence shown has a gap; positions still refer to the whole alignment"><input type="checkbox" id="alignment-compact-gaps" checked /> Compact gap-only columns</label>
+        <label class="av-check"><input type="checkbox" id="alignment-uppercase" /> Uppercase</label>
+        <span class="av-credit">The alignment the tree was built from (MAFFT, before trimming). Viewer: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya Alignment Viewer</a>, Alan Rockefeller (MIT).</span>
+      </div>
+      <div id="alignment-warnings" class="hidden av-warn"></div>
+      <div class="av-bodywrap">
+        <div id="alignment-viewer-body" class="alignment-viewer" style="height:100%">
+          <div class="alignment-viewer-empty hidden" style="padding:24px"></div>
+          <div class="alignment-viewer-grid" style="height:100%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </ExplorerLayout>
 <script is:inline src="/vendor/dikarya/d3.v7.min.js"></script>
 <script is:inline>window.d3v7 = window.d3;</script>
@@ -76,13 +122,14 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
 <script is:inline src="/vendor/dikarya/underscore-1.13.6-min.js"></script>
 <script is:inline src="/vendor/dikarya/phylotree.js"></script>
 <script is:inline src="/vendor/dikarya/tree_viewer_phylotree_v2.js"></script>
+<script is:inline src="/vendor/dikarya/alignment_viewer.js"></script>
 <script>
 import '../../../scripts/explorer/tree.js';
 </script>
 <style is:global>
   /* The tree and its side panel are a white sheet in both themes (the vendored viewer draws dark text on white).
      Inside it, use the lab day colours, so night mode's pale ink is not put on a white panel. */
-  html[data-tier] .xp :is(.tv-main, .tv-ovl) {
+  html[data-tier] .xp :is(.tv-main, .tv-ovl, .av-sheet) {
     --ds-ground: #FFFFFF; --ds-panel: #F6F7F9; --ds-line-subtle: #DADDE3; --ds-line-strong: #7C8390;
     --ds-ink: #111418; --ds-ink-muted: #4A505A; --ds-action: #111418; --ds-action-ink: #FFFFFF; --ds-focus: #1F48C4;
     --ds-data-match: #1F48C4; --ds-data-far: #C02A22; --ds-row-highlight: #FFF4D6;
@@ -129,7 +176,34 @@ import '../../../scripts/explorer/tree.js';
   .tv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
   .tv-dot.red { background: #d62728; } .tv-dot.green { background: #2e7d32; } .tv-dot.orange { background: #e67e22; }
   .tv-dot.grey { background: #8c8c8c; } .tv-dot.blue { background: #1f5fa8; }
-  .tv-dot.pale { background: #6fa53a; } .tv-dot.black { background: #222; }
+  .tv-dot.pale { background: #6fa53a; } .tv-dot.black { background: #222; } .tv-dot.added { background: #c2185b; }
+  html[data-tier] .xp .tv-inline, html[data-tier] .tv-inline { margin: 0; padding: 2px 8px; font-size: .8rem; }
+  .tv-added li { margin-bottom: 6px; }
+  /* phylotree's right-click menu (styled by Bootstrap on dikarya.us; this site has no Bootstrap). */
+  #tree-container .phylotree-context-menu { background: #fff; border: 1px solid #c9ccd2; border-radius: 7px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px 0; z-index: 20; min-width: 230px; font-size: .84rem; }
+  #tree-container .phylotree-context-menu a { display: block; padding: 6px 14px; cursor: pointer; color: #111418; text-decoration: none; white-space: nowrap; }
+  #tree-container .phylotree-context-menu a:hover { background: #eef1f6; }
+  #tree-container .phylotree-context-menu a:first-child { font-weight: 600; }
+  #tree-container .phylotree-context-menu h6 { margin: 4px 14px; font-size: .72rem; color: #4a505a; text-transform: uppercase; letter-spacing: .05em; }
+  #tree-container .phylotree-context-menu .dropdown-divider { border-top: 1px solid #e5e5e5; margin: 4px 0; }
+  /* Alignment view (adapted from the Dikarya modal; a white sheet in both lab themes, like the tree). */
+  .av-modal { position: fixed; inset: 0; z-index: 60; }
+  .av-modal.hidden, .av-modal .hidden { display: none !important; }
+  .av-modal .inline-flex { display: inline-flex !important; }
+  body.overflow-hidden { overflow: hidden; }
+  .av-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); }
+  .av-sheet { position: fixed; inset: 14px; z-index: 1; display: flex; flex-direction: column; background: #fff; color: #111418; color-scheme: light; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.3); overflow: hidden; }
+  .av-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border-bottom: 1px solid #e5e5e5; font-size: .8rem; }
+  .av-head h3 { margin: 0 6px 0 0; font-size: 1.05rem; }
+  .av-stats { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .75rem; color: #4a505a; }
+  .av-grow { flex: 1; } .av-break { flex-basis: 100%; height: 0; }
+  .av-check { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; cursor: pointer; }
+  html[data-tier] .xp .av-check, html[data-tier] .av-check { color: #111418 !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 500; }
+  html[data-tier] .xp .av-head select, html[data-tier] .xp .av-head input[type=text], .av-head select, .av-head input[type=text] { width: auto; margin: 0; padding: 4px 6px; font-size: .78rem; background: #fff; color: #111; }
+  html[data-tier] .xp .av-head button, html[data-tier] .av-head button { margin: 0; padding: 4px 10px; font-size: .8rem; }
+  .av-credit { margin-left: auto; color: #4a505a; font-size: .72rem; }
+  .av-warn { padding: 6px 14px; font-size: .78rem; background: #fff3d9; color: #7a4e00; border-bottom: 1px solid #e8c98a; }
+  .av-bodywrap { flex: 1; min-height: 0; overflow: hidden; }
   .tv-main { display: flex; gap: 0; border: 1px solid var(--line, #ddd); border-radius: 9px; background: #fff; height: calc(100vh - 120px); min-height: 560px; overflow: hidden; }
   .tv-tree { flex: 1; overflow: auto; position: relative; }
   .tv-panel { width: min(440px, 45vw); border-left: 1px solid var(--line, #ddd); overflow-y: auto; padding: 16px 18px 24px; background: #fbfaf7; position: relative; animation: tvIn .18s ease-out; }

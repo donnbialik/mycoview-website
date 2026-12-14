@@ -413,4 +413,25 @@ export const MIGRATIONS = [
       `CREATE INDEX profile_identities_profile ON profile_identities(profile_id)`,
     ],
   },
+  {
+    // Taking back a tree answer (treereview.js). Answers stay append-only; a RETRACTION is a new row that names the
+    // answer it takes back. A reviewer's current answer about a tip is their newest answer, unless that answer has been
+    // retracted, in which case the tip is open again for them. The history keeps every answer and every retraction.
+    id: '0011_tree_answer_retractions',
+    statements: [
+      `CREATE TABLE tree_answer_retractions (
+         id INTEGER PRIMARY KEY,
+         answer_id INTEGER NOT NULL UNIQUE REFERENCES tree_answers(id),
+         tree_id TEXT NOT NULL REFERENCES review_trees(id),
+         tip TEXT NOT NULL,
+         reviewer_id INTEGER NOT NULL REFERENCES reviewers(id),
+         note TEXT,
+         created_at TEXT NOT NULL)`,
+      `CREATE INDEX tree_answer_retractions_tree ON tree_answer_retractions(tree_id, answer_id)`,
+      ...noChange('tree_answer_retractions', 'retractions are append-only; give a new answer instead'),
+      `CREATE TRIGGER tree_answer_retractions_not_on_withdrawn BEFORE INSERT ON tree_answer_retractions
+         WHEN EXISTS (SELECT 1 FROM review_tree_withdrawals WHERE tree_id = NEW.tree_id)
+         BEGIN SELECT RAISE(ABORT, 'this tree has been withdrawn'); END`,
+    ],
+  },
 ];

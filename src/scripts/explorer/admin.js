@@ -5,6 +5,7 @@ import { validateSupplement } from '../../../explorer/contract/supplement.js';
 import { validateQuestionSet } from '../../../explorer/contract/questions.js';
 import { validateWorkingSet } from '../../../explorer/contract/workingset.js';
 import { validateTreeBundle } from '../../../explorer/contract/treereview.js';
+import { parseFasta } from '../../../explorer/contract/treeposition.js';
 const say = (id, cls, html) => { $(id).className = 'xp-msg ' + cls; $(id).innerHTML = html; };
 const list = xs => '<ul>' + xs.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
 let files = null;
@@ -124,7 +125,7 @@ $('ledgers').addEventListener('click', async ev => {
 let tbytes = null, tmeta = null;
 async function loadTrees() {
   try { const { trees } = await api('trees?withdrawn=1');
-    $('treeList').innerHTML = trees.length ? '<ul>' + trees.map(t => `<li><a href="/explorer/tree/?id=${encodeURIComponent(t.id)}">${esc(t.title)}</a> · ${t.needs_review} need review · ${t.tips_answered} answered${t.withdrawn ? ` · <strong>withdrawn</strong> (${esc(t.withdrawn.reason)})` : ` · <button type="button" class="secondary" data-tledger="${esc(t.id)}" style="margin:0;padding:3px 8px">answers (JSON)</button> <button type="button" class="secondary" data-twithdraw="${esc(t.id)}" style="margin:0;padding:3px 8px">withdraw</button>`}</li>`).join('') + '</ul>' : '';
+    $('treeList').innerHTML = trees.length ? '<ul>' + trees.map(t => `<li><a href="/explorer/tree/?id=${encodeURIComponent(t.id)}">${esc(t.title)}</a> · ${t.needs_review} need review · ${t.tips_answered} answered${t.withdrawn ? ` · <strong>withdrawn</strong> (${esc(t.withdrawn.reason)})` : ` · <button type="button" class="secondary" data-tledger="${esc(t.id)}" style="margin:0;padding:3px 8px">answers (JSON)</button> <button type="button" class="secondary" data-taln="${esc(t.id)}" style="margin:0;padding:3px 8px">add alignment</button> <button type="button" class="secondary" data-twithdraw="${esc(t.id)}" style="margin:0;padding:3px 8px">withdraw</button>`}</li>`).join('') + '</ul>' : '';
   } catch (e) { $('treeList').textContent = e.status === 503 ? 'Apply the database schema to use reviewer trees.' : e.message; }
 }
 $('tcheck').addEventListener('click', async () => {
@@ -151,12 +152,38 @@ $('tupload').addEventListener('click', async () => {
   } catch (e) { say('tmsg', 'bad', `<strong>${esc(e.message)}</strong>` + (Array.isArray(e.detail) ? list(e.detail) : '')); }
 });
 $('treeList').addEventListener('click', async ev => {
-  const w = ev.target.dataset && ev.target.dataset.twithdraw, l = ev.target.dataset && ev.target.dataset.tledger;
+  const w = ev.target.dataset && ev.target.dataset.twithdraw, l = ev.target.dataset && ev.target.dataset.tledger, al = ev.target.dataset && ev.target.dataset.taln;
   try {
+    if (al) { alnFor = al; $('f-aln').value = ''; $('f-aln').click(); return; }
     if (w) { const reason = prompt(`Why withdraw ${w}? Reviewers will no longer see it.`); if (!reason) return; await post(`trees/${encodeURIComponent(w)}/withdraw`, { reason }); await loadTrees(); }
     if (l) { const j = await api(`trees/${encodeURIComponent(l)}/ledger`);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })); a.download = `${l}-answers.json`; a.click(); URL.revokeObjectURL(a.href); }
   } catch (e) { say('tmsg', 'bad', esc(e.message)); }
+});
+// A tree's alignment file: checked against the tree (the fingerprint the tree file declares, or, for a tree file made
+// before alignments travelled with it, that every tip has an aligned sequence), then uploaded once.
+let alnFor = null;
+const hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+$('f-aln').addEventListener('change', async () => {
+  const f = $('f-aln').files[0]; if (!f || !alnFor) return;
+  try {
+    say('tmsg', 'info', `Checking ${esc(f.name)} against ${esc(alnFor)}…`);
+    const buf = await f.arrayBuffer(), bytes = new Uint8Array(buf), digest = await hex(buf);
+    const b = JSON.parse(await apiText(`trees/${encodeURIComponent(alnFor)}/file`));
+    if (b.alignment && b.alignment.sha256 && b.alignment.sha256 !== digest)
+      throw new Error(`this is not the alignment made with this tree: the tree file names ${b.alignment.file} (SHA-256 ${b.alignment.sha256.slice(0, 12)}…), this file is ${digest.slice(0, 12)}…`);
+    const text = bytes[0] === 0x1f && bytes[1] === 0x8b
+      ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(bytes);
+    const rows = parseFasta(text), lens = new Set([...rows.values()].map(x => x.length));
+    if (lens.size !== 1) throw new Error('the sequences have different lengths, so this is not an alignment');
+    const missing = b.tips.map(t => t[0]).filter(id => !rows.has(id));
+    if (missing.length) throw new Error(`${missing.length} tips of the tree have no sequence in this file, e.g. ${missing.slice(0, 3).join(', ')}`);
+    const meta = { sha256: digest, sequences: rows.size, columns: [...lens][0], filename: f.name };
+    const r = await fetch(`/api/explorer/trees/${encodeURIComponent(alnFor)}/alignment`, { method: 'PUT', credentials: 'same-origin', body: bytes,
+      headers: { 'content-type': 'application/octet-stream', 'X-Alignment-Meta': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(meta)))) } });
+    const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error), { detail: j.detail });
+    say('tmsg', 'ok', `Added the alignment to <strong>${esc(alnFor)}</strong>: ${rows.size} sequences, ${meta.columns} columns${b.alignment ? ', the file the tree names' : ' (this tree file predates alignments, so it was checked tip by tip)'}.`);
+  } catch (e) { say('tmsg', 'bad', `<strong>${esc(e.message)}</strong>` + (Array.isArray(e.detail) ? list(e.detail) : '')); }
 });
 loadTrees();
 

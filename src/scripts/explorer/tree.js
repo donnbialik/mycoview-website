@@ -5,13 +5,19 @@
 import { api, apiText, post, esc, $, whoami, showError } from './common.js';
 import { TREE_CHOICES, ASSESSMENTS, needsName } from '../../../explorer/contract/treereview.js';
 import * as T from './treetools.js';
+import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources } from '../../../explorer/contract/placement.js';
+import { graftPlacements } from '../../../explorer/contract/treeposition.js';
+import { openAlignment } from './treealign.js';
 
 const P = new URLSearchParams(location.search);
 const treeId = P.get('id');
 const DOCUMENTED = new Set(['type', 'published', 'expert_vouchered', 'expert_unvouchered']);
-const PROV_SHORT = { type: 'type', published: 'published', expert_vouchered: 'expert + specimen', expert_unvouchered: 'expert', sequence_derived: 'named from DNA', pipeline_override: 'tool', unknown: 'unknown' };
-const COLORS = { agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8' };
+const PROV_SHORT = { type: 'type', published: 'published', expert_vouchered: 'expert + specimen', expert_unvouchered: 'expert', sequence_derived: 'named from DNA', pipeline_override: 'tool', unknown: 'unknown', added: 'added sequence' };
+const COLORS = { agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8', added: '#c2185b' };
+const DOCS = 'https://github.com/donnbialik/mycoview-placement/blob/main/docs/reading-a-result.md';
 let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, viewer, order = [], openTip = null, openClade = null, zones = [];
+let canRetract = false, addedJobs = [], drawnNewick = null, addedNote = '';
+const extraAln = new Map();       // added tip id -> { sequence, alignment_sha256 } for the alignment view
 
 const fmtN = n => Number(n).toLocaleString('en-US');
 // Tree distance in plain words (IQ-TREE floors identical sequences at about 0.00001).
@@ -39,11 +45,13 @@ async function showList() {
 // ------------------------------------------------------------------ viewer
 function label(id) {
   const t = tips[id]; if (!t) return id;
+  if (t.provenance === 'added') return `★ ${t.name} · added (job #${t.job})`;
   const prov = $('labelsProv').checked ? ` · ${PROV_SHORT[t.provenance] || t.provenance}` : '';
   const copies = t.copies ? ` (+${t.copies} identical)` : '';
   return `${t.name || '?'} ${acc(id)}${prov}${copies}`;
 }
 function stateOf(id) {
+  if (tips[id] && tips[id].provenance === 'added') return 'added';
   const mine = answers.mine[id];
   if (mine) return mine.choice;
   if (review[id]) return review[id].tree_agrees ? 'agrees' : 'review';
@@ -52,7 +60,7 @@ function stateOf(id) {
 }
 function paint() {
   const sets = { Default: [] }, colors = { Default: '#1f77b4' };
-  const names = { agrees: 'Tree agrees', review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published' };
+  const names = { agrees: 'Tree agrees', review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published', added: 'Added sequence' };
   for (const k of Object.keys(names)) { sets[names[k]] = []; colors[names[k]] = COLORS[k]; }
   for (const id of Object.keys(tips)) { const s = stateOf(id); if (s) sets[names[s]].push(id); }
   viewer.restoreSelectionSets({ sets, colors, active: 'Default' });
@@ -149,7 +157,8 @@ function revealTip(id) {
 }
 function openTipPanel(id, scroll = true) {
   if (viewer) revealTip(id);
-  openTip = id; openClade = null; setUrl();
+  if (tips[id] && tips[id].provenance === 'added') return openAddedPanel(id, scroll);
+  openTip = id; openClade = null; setUrl(); $('panel').dataset.view = 'tip';
   const t = tips[id] || {}, r = review[id], mine = answers.mine[id];
   const ctx = r && r.context;
   $('panel').hidden = false;
@@ -171,12 +180,40 @@ function openTipPanel(id, scroll = true) {
       ${paperHtml(id)}
       ${bundle.tip_notes && bundle.tip_notes[id] ? `<p class="small">${linkify(bundle.tip_notes[id])}</p>` : ''}
       ${t.source === 'genbank' ? `<div class="tv-links"><a href="https://www.ncbi.nlm.nih.gov/nuccore/${esc(id)}" target="_blank" rel="noopener noreferrer">GenBank record ↗</a></div>` : ''}`}
-    ${mine ? `<div class="xp-msg info small">Your answer: <strong>${esc(TREE_CHOICES[mine.choice])}</strong>${mine.detail ? ` <em>${esc(mine.detail)}</em>` : ''} (${esc(mine.mode)}, ${esc(mine.created_at.slice(0, 10))}). A new answer replaces it.</div>` : ''}
+    ${mine ? `<div class="xp-msg info small">Your answer: <strong>${esc(TREE_CHOICES[mine.choice])}</strong>${mine.detail ? ` <em>${esc(mine.detail)}</em>` : ''} (${esc(mine.mode)}, ${esc(mine.created_at.slice(0, 10))}). Changed your mind? Give a new answer below and it replaces this one${canRetract && me.role !== 'observer' ? ', or <button type="button" class="secondary tv-inline" id="retract">take it back</button> to leave the tip unanswered' : ''}. Earlier answers are kept in the history.</div>` : ''}
+    ${(answers.history || {})[id] ? `<details class="small" id="histBox"><summary>Your answer history on this tip (${answers.history[id]} answer${answers.history[id] > 1 ? 's' : ''})</summary><div id="hist" class="muted">Loading…</div></details>` : ''}
+    <p class="small"><button type="button" class="secondary tv-inline" id="alnNear" title="The bases of this sequence next to the tips around it">Show its alignment with its neighbours</button></p>
     ${othersHtml(id)}
     ${me.role === 'observer' ? '<p class="muted small">Observers can read but not answer.</p>' : answerForm(1, ctx && Object.keys(ctx.documented || {})[0] || '')}`;
   if (me.role !== 'observer') pick = wireForm([id]);
   $('panelBody').querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); openTipPanel(a.dataset.goto); }));
+  wireHistory(id);
+  $('alnNear').addEventListener('click', () => showAlignment(neighbourTips(id), id));
   if (scroll) scrollToTip(id);
+}
+// The tip's own history (answers and take-backs), loaded when opened; and "take it back".
+function wireHistory(id) {
+  const box = $('histBox');
+  if (box) box.addEventListener('toggle', async () => {
+    if (!box.open || box.dataset.loaded) return;
+    try {
+      const h = await api(`trees/${encodeURIComponent(treeId)}/history?tip=${encodeURIComponent(id)}`);
+      box.dataset.loaded = '1';
+      $('hist').innerHTML = `<ol>${h.events.map(e => e.kind === 'answer'
+        ? `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}: <strong>${esc(TREE_CHOICES[e.choice] || e.choice)}</strong>${e.detail ? ` <em>${esc(e.detail)}</em>` : ''} <span class="pill ${esc(e.mode)}">${esc(e.mode)}</span>${e.batch ? ' (clade answer)' : ''}${e.note ? `<div>${esc(e.note)}</div>` : ''}</li>`
+        : `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}: <strong>took the answer back</strong>${e.note ? ` (${esc(e.note)})` : ''}</li>`).join('')}</ol>
+        <p>Times are UTC. Only the newest answer counts; nothing is ever deleted.</p>`;
+    } catch (e) { $('hist').textContent = e.message; }
+  });
+  const rb = $('retract');
+  if (rb) rb.addEventListener('click', async () => {
+    const why = prompt('Take back your answer about this tip? It goes back to unanswered for you; the answer stays in the history.\n\nOptional: why?', '');
+    if (why === null) return;
+    try {
+      await post(`trees/${encodeURIComponent(treeId)}/answers/retract`, { tips: [id], note: why.trim() });
+      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`); paint(); openTipPanel(id, false);
+    } catch (e) { showError(e); }
+  });
 }
 function openCladePanel(leafIds, node) {
   openTip = null; setUrl();
@@ -185,10 +222,11 @@ function openCladePanel(leafIds, node) {
   const docs = {}; for (const id of leafIds) if (DOCUMENTED.has(tips[id] && tips[id].provenance)) docs[tips[id].name] = (docs[tips[id].name] || 0) + 1;
   const names = {}; for (const id of red) names[tips[id].name] = (names[tips[id].name] || 0) + 1;
   openClade = open;
-  $('panel').hidden = false;
+  $('panel').hidden = false; $('panel').dataset.view = 'clade';
   $('panelBody').innerHTML = `<h2>Clade of ${fmtN(leafIds.length)} tips</h2>
     <p class="small"><strong class="tv-red">${fmtN(red.length)}</strong> need review${pale ? ` (${fmtN(pale)} of them light green: the tree agrees)` : ''}, ${fmtN(open.length)} not yet answered by you.</p>
-    <p class="small" style="margin:0"><button type="button" class="secondary" id="stretchClade">Stretch this clade across the screen</button></p>
+    <p class="small" style="margin:0"><button type="button" class="secondary" id="stretchClade">Stretch this clade across the screen</button>
+      <button type="button" class="secondary" id="alnClade">Show the alignment of these ${fmtN(leafIds.length)} tips</button></p>
     ${node && node.collapsed ? '<p class="small"><button type="button" class="secondary" id="unfold">Unfold this triangle</button></p>' : ''}
     ${node && bundle.clock ? T.ageHtml(node, bundle.clock, ingroupNode()) : ''}
     ${zoneControls(leafIds)}
@@ -198,6 +236,7 @@ function openCladePanel(leafIds, node) {
     <p class="small muted">Tip: click a single tip to see its details. Click the clade again to deselect it.</p>`;
   if (open.length && me.role !== 'observer') pick = wireForm(open);
   $('stretchClade').addEventListener('click', () => { if (node) viewer.stretchCladeToWidth(node); });
+  $('alnClade').addEventListener('click', () => showAlignment(leafIds));
   if ($('unfold')) $('unfold').addEventListener('click', () => { viewer._setCladesCollapsed([node], false, 'unfold'); T.drawGroupLabels(tips, review); $('unfold').remove(); });
   wireZoneControls(leafIds);
 }
@@ -226,9 +265,20 @@ async function showViewer() {
   $('sub').innerHTML = `${esc(bundle.genus)} · ${fmtN(bundle.tips.length)} tips · <span class="tv-red">${fmtN(Object.keys(review).length)} need review</span> (${Object.entries(by).map(([k, n]) => `${fmtN(n)} ${esc((ASSESSMENTS[k] || k).toLowerCase())}`).join(', ')}) · model ${esc(bundle.model || '')} · built ${esc(String(bundle.built).slice(0, 10))} · <a href="${esc(bundle.source)}" target="_blank" rel="noopener">files</a>${meta.withdrawn ? ` · <strong class="tv-red">withdrawn: ${esc(meta.withdrawn.reason)}</strong>` : ''}`;
   $('names').innerHTML = [...new Set(Object.values(tips).map(t => t.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
   $('tree-container').innerHTML = '';
+  // This page never edits the tree: hide the Dikarya menu items that would (prune, rename, reroot, annotate).
+  window.VIEW_ONLY = true;
   // Show every support value (the viewer hides those under 70 by default): weak ones are where advice helps most.
   viewer = new window.DikaryaTreeViewer('tree-container', {}, { layout: 'linear', bootstrapThreshold: 0 });
-  await viewer.render(bundle.newick, {});
+  window.dikaryaViewer = viewer;      // the alignment viewer reads clade colours from it
+  // The right-click menu's "Copy sequence name": the accession (or iNat number) and name of the tip, or of every selected tip.
+  viewer.setCopySequenceNameHandler((node, nodes) => {
+    const text = (nodes && nodes.length ? nodes : [node]).map(n => { const id = T.idOf(n); const t = tips[id] || {}; return t.provenance === 'added' ? t.name : `${acc(id)} ${t.name || ''}`.trim(); }).join('\n');
+    navigator.clipboard.writeText(text).catch(() => prompt('Copy', text));
+  });
+  canRetract = !!(await api(`trees/${encodeURIComponent(treeId)}`)).can_retract;
+  await loadAdded();
+  await viewer.render(treeNewick(), {});
+  installMenu();
   // The viewer re-adds its support labels after every layout change: redraw our own marks (weak support, triangle
   // names, ages) at the same moment so they never describe an older layout.
   const addSupport = viewer._addSupportLabels.bind(viewer);
@@ -254,9 +304,20 @@ async function showViewer() {
     } else if (lastClade === d) { lastClade = null; $('panel').hidden = true; openClade = null; setTimeout(() => viewer.deselectCurrentSelection && viewer.deselectCurrentSelection(), 0); }
     else { lastClade = d; openCladePanel(viewer.getDescendantLeafIds(d), d); }
   }, true);
+  // phylotree places its right-click menu from the page position without the tree pane's scroll, so once the tree is
+  // scrolled the menu opened far above the view. Put it where the click was (after the viewer has opened it).
+  $('tree-container').addEventListener('contextmenu', ev => requestAnimationFrame(() => {
+    const box = $('tree-container'), m = box.querySelector('.phylotree-context-menu');
+    if (!m || m.style.display === 'none') return;
+    const c = box.getBoundingClientRect();
+    m.style.left = `${Math.min(ev.clientX - c.left, c.width - m.offsetWidth - 8) + box.scrollLeft}px`;
+    m.style.top = `${Math.min(ev.clientY - c.top, c.height - m.offsetHeight - 8) + box.scrollTop}px`;
+  }));
   order = viewer.getVisibleTipOrder();
   relabel();
+  setTypeMarks();
   zones = T.loadZones(treeId); if (zones.length) T.applyZones(viewer, zones);
+  if (addedJobs.some(j => !j.result && ['waiting', 'claimed', 'running'].includes(j.status))) pollAdded();
   $('agesBox').hidden = !bundle.clock;
   $('autoZones').textContent = (bundle.sections || []).length ? 'Colour sections' : 'Colour main clades';
   afterLayout();
@@ -341,6 +402,179 @@ function ingroupNode() {
 }
 function spreadIngroup() { const n = ingroupNode(); if (n) viewer.stretchCladeToWidth(n); }
 
+// ------------------------------------------------------------------ added sequences
+// Sequences people send from this page go to the analysis computer as an ordinary placement job that names this tree.
+// When the result comes back with the spot EPA-ng chose (tree_position), the sequence is drawn there as a new tip.
+const tipIdFor = (job, label) => `added_${job}_${String(label).replace(/[^A-Za-z0-9_.-]+/g, '_')}`.slice(0, 80);
+async function loadAdded() {
+  try { addedJobs = (await api(`trees/${encodeURIComponent(treeId)}/added`)).jobs || []; } catch { addedJobs = []; }
+}
+// The tree as drawn: the reference tree, plus every placed sequence when "show added sequences" is ticked.
+function treeNewick() {
+  for (const id of Object.keys(tips)) if (tips[id].provenance === 'added') delete tips[id];
+  extraAln.clear();
+  const pl = [];
+  for (const j of addedJobs) for (const q of (j.result && j.result.queries) || []) {
+    if (!q.tree_position) continue;
+    const id = tipIdFor(j.id, q.label);
+    tips[id] = { id, name: q.label, provenance: 'added', role: 'added', source: 'added', job: j.id, q, result: j.result, jobInfo: j };
+    if (q.tree_position.aligned_sequence) extraAln.set(id, { sequence: q.tree_position.aligned_sequence.toLowerCase(), alignment_sha256: q.tree_position.alignment_sha256 });
+    pl.push({ id, position: q.tree_position });
+  }
+  const show = !$('showAdded') || $('showAdded').checked;
+  if (!pl.length || !show) { drawnNewick = bundle.newick; addedNote = ''; return bundle.newick; }
+  const g = graftPlacements(bundle.newick, pl);
+  for (const m of g.missed) { tips[m.id].missed = m.why; }
+  for (const id of Object.keys(tips)) if (tips[id].provenance === 'added' && tips[id].missed) delete tips[id];
+  addedNote = g.missed.length ? `${g.missed.length} added sequence${g.missed.length > 1 ? 's' : ''} could not be drawn: ${g.missed.map(m => m.why).join('; ')}` : '';
+  drawnNewick = g.newick;
+  return g.newick;
+}
+// Redraw only when the set of drawn sequences changed.
+async function redrawIfChanged() {
+  const before = drawnNewick, next = treeNewick();
+  if (next === before) return;
+  await viewer.render(next, {});
+  installMenu();
+  order = viewer.getVisibleTipOrder();
+  relabel(); setTypeMarks();
+  if ($('group').checked) T.setGrouped(viewer, true, tips, review);
+  if (zones.length) T.applyZones(viewer, zones);
+  afterLayout();
+}
+let pollTimer = null;
+function pollAdded() {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(async () => {
+    await loadAdded();
+    await redrawIfChanged();
+    if ($('panel').dataset.view === 'add') renderAddPanel();
+    if (addedJobs.some(j => !j.result && ['waiting', 'claimed', 'running'].includes(j.status))) pollAdded();
+  }, 20000);
+}
+const STATUS_WORDS = { waiting: 'waiting for the analysis computer', claimed: 'collected by the analysis computer', running: 'running', done: 'done', failed: 'failed', cancelled: 'cancelled' };
+function renderAddPanel() {
+  openTip = null; openClade = null; setUrl();
+  $('panel').hidden = false; $('panel').dataset.view = 'add';
+  const genus = bundle.genus;
+  const list = addedJobs.length ? `<h3>Sequences you have added to this tree</h3><ul class="small tv-added">${addedJobs.map(j => {
+    const qs = (j.result && j.result.queries) || [];
+    const drawn = qs.filter(q => tips[tipIdFor(j.id, q.label)]);
+    return `<li><a href="/explorer/placement/#job-${j.id}">Job #${j.id}</a>${j.title ? ` ${esc(j.title)}` : ''}${j.submitted_by ? ` <span class="muted">(${esc(j.submitted_by)})</span>` : ''}: ${esc(STATUS_WORDS[j.status] || j.status)}
+      <div>${j.labels.map(l => { const id = tipIdFor(j.id, l); return tips[id] ? `<a href="#" data-goto="${esc(id)}">★ ${esc(l)}</a>` : esc(l); }).join(', ')}</div>
+      ${j.result && drawn.length < qs.length ? `<div class="muted">${qs.length - drawn.length} not drawn: ${qs.some(q => !q.tree_position) ? 'the result has no tree position (an engine before 0.13, or the sequence was not placed on this genus\'s tree)' : 'see the note at the top'}.</div>` : ''}</li>`;
+  }).join('')}</ul>` : '';
+  $('panelBody').innerHTML = `<h2>Add sequences to this tree</h2>
+    <p class="small">Paste one or more ITS sequences (FASTA), iNaturalist observation numbers or links, or GenBank accession numbers. They go to the analysis computer, which places each one on this <em>${esc(genus)}</em> tree with EPA-ng (the same run as the placement page), then they appear here as <strong style="color:${COLORS.added}">★ magenta tips</strong>. It usually takes a few minutes; this page checks every 20 seconds.</p>
+    ${me.role === 'observer' ? '<p class="small muted">Observers can look but not add sequences.</p>' : `
+    <textarea id="addSeqsText" rows="7" placeholder=">my_collection_1&#10;ACGT…&#10;&#10;or: 401480266, OR238881"></textarea>
+    <input type="text" id="addTitle" maxlength="200" placeholder="Optional title, e.g. Oregon collections 2026" />
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" id="addSubmit">Place on this tree</button></div>
+    <p class="small" id="addMsg"></p><div id="addNotes"></div>`}
+    ${addedNote ? `<p class="small tv-red">${esc(addedNote)}</p>` : ''}
+    ${list}
+    <p class="small muted">Only you (and the owner) see the sequences you add. They are drawn on top of the reference tree, which is not changed: the tree file and every reviewer's answers stay as they are. <a href="${DOCS}#placement" target="_blank" rel="noopener">How placement works</a>.</p>`;
+  $('panelBody').querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); openTipPanel(a.dataset.goto); }));
+  if (me.role === 'observer') return;
+  $('addSubmit').addEventListener('click', submitAdded);
+}
+const getJson = async u => { const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error(`${new URL(u).host} answered HTTP ${r.status}`); return r.json(); };
+const getText = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${new URL(u).host} answered HTTP ${r.status}`); return r.text(); };
+async function submitAdded() {
+  const btn = $('addSubmit'); btn.disabled = true;
+  try {
+    let text = $('addSeqsText').value;
+    if (needsLookup(text)) {
+      $('addMsg').textContent = 'Looking up the records on iNaturalist and GenBank…';
+      const r = await resolveSources(text, { getJson, getText });
+      $('addNotes').innerHTML = (r.notes.length ? `<ul class="small">${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '')
+        + (r.problems.length ? `<p class="small"><strong>Not found or not usable:</strong></p><ul class="small">${r.problems.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '');
+      if (r.fasta) $('addSeqsText').value = text = r.fasta;
+      if (r.problems.length) { $('addMsg').textContent = 'Some records could not be used (listed below). Check the sequences above, then press the button again.'; return; }
+    }
+    const { queries, errors } = parseQueries(text);
+    if (errors.length) { $('addMsg').textContent = errors.slice(0, 3).join('; '); return; }
+    const r = await post('placement/jobs', { genus: bundle.genus, title: $('addTitle').value.trim() || null, sequences_text: text, review_tree: { id: treeId } });
+    $('addMsg').textContent = `Sent as job #${r.id} (${queries.length} sequence${queries.length === 1 ? '' : 's'}). They will appear on the tree when the analysis computer has placed them.`;
+    $('addSeqsText').value = '';
+    await loadAdded(); renderAddPanel(); pollAdded();
+  } catch (e) { $('addMsg').textContent = e.message + (Array.isArray(e.detail) ? ': ' + e.detail.join('; ') : ''); }
+  finally { if ($('addSubmit')) $('addSubmit').disabled = false; }
+}
+const pct = x => `${(100 * x).toFixed(x >= 0.995 || x < 0.01 ? 1 : 0)}%`;
+function openAddedPanel(id, scroll = true) {
+  openTip = null; openClade = null; setUrl();
+  const t = tips[id], q = t.q, p = q.tree_position, r = t.result;
+  $('panel').hidden = false; $('panel').dataset.view = 'added';
+  const PROV = { type_material: 'type specimen', published: 'published study', expert_vouchered: 'expert, with voucher', expert_unvouchered: 'expert, no voucher', sequence_derived: 'named from the sequence itself', unknown: 'unknown' };
+  $('panelBody').innerHTML = `<h2>★ ${esc(q.label)}</h2>
+    <div class="small">Added sequence · <a href="/explorer/placement/#job-${t.job}">job #${t.job}</a> · ${esc(t.jobInfo.submitted_at.slice(0, 10))}</div>
+    <div class="tv-assess provisional"><strong>${esc(VERDICTS[q.verdict] || q.verdict)}.</strong> ${esc(q.verdict_reason)}</div>
+    <h3>Where it sits</h3>
+    <p class="small">EPA-ng put it on the branch shown, ${esc(String(p.pendant_length.toFixed(4)))} substitutions per site out from the tree (<a href="${DOCS}#placement" target="_blank" rel="noopener">pendant length</a>), with <strong>${pct(p.lwr)}</strong> of the placement weight on that spot (<a href="${DOCS}#placement" target="_blank" rel="noopener">likelihood weight ratio</a>). ${p.lwr < 0.5 ? 'Under half: other nearby branches fit almost as well, which is normal among nearly identical references.' : ''}</p>
+    ${p.tree_sha256 !== bundle.tree_sha256 ? '<p class="small tv-red">The engine placed it on a different build of this genus\'s tree; it is drawn on the matching branch of this one.</p>' : ''}
+    <p class="small"><button type="button" class="secondary tv-inline" id="alnNear">Show its alignment with its neighbours</button></p>
+    <h3>Evidence</h3>
+    <ul class="small">${q.evidence.map(e => `<li><strong>${esc(e.method)}</strong>: ${esc(e.result)}${e.explanation_url ? ` <a href="${esc(e.explanation_url)}" target="_blank" rel="noopener">what this means</a>` : ''}</li>`).join('')}</ul>
+    ${q.nearest.length ? `<h3>Nearest reference names</h3><p class="small muted">Only names backed by independent evidence count as support.</p>
+      <table class="small"><thead><tr><th>Name</th><th>Record</th><th>Identity</th><th>Name rests on</th><th>Support?</th></tr></thead><tbody>
+      ${q.nearest.slice(0, 12).map(n => `<tr><td><em>${esc(n.name)}</em></td><td>${tips[n.accession] ? `<a href="#" data-goto="${esc(n.accession)}">${esc(n.accession)}</a>` : esc(n.accession)}</td>
+        <td>${typeof n.identity === 'number' ? (100 * n.identity).toFixed(2) + '%' : ''}</td><td>${esc(PROV[n.provenance] || n.provenance)}</td><td>${n.counts_as_support ? 'yes' : 'no'}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="small muted">Engine ${esc(r.engine.name)} ${esc(r.engine.version)} · reference set ${esc(r.reference_set.genus)} ${esc(r.reference_set.version)} · result <code>${esc(String(r.sha256 || '').slice(0, 16))}</code>. <a href="/explorer/placement/#job-${t.job}">Full result, methods and credits</a>.</p>`;
+  $('panelBody').querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); openTipPanel(a.dataset.goto); }));
+  $('alnNear').addEventListener('click', () => showAlignment(neighbourTips(id), id));
+  if (scroll) scrollToTip(id);
+}
+
+// ------------------------------------------------------------------ alignment view
+// A tip's neighbours: the smallest clade around it with at least 6 tips (at most 120, the nearest in tree order).
+function neighbourTips(id) {
+  const root = T.rootOf(); if (!root) return [id];
+  let leaf = null; const find = n => { if (leaf) return; if (!(n.children && n.children.length)) { if (T.idOf(n) === id) leaf = n; } else n.children.forEach(find); }; find(root);
+  let node = leaf;
+  while (node && node.parent && viewer.getDescendantLeafIds(node).length < 6) node = node.parent;
+  let ids = node ? viewer.getDescendantLeafIds(node) : [id];
+  if (ids.length > 120) { const o = order.filter(x => ids.includes(x)); const i = Math.max(0, o.indexOf(id)); ids = o.slice(Math.max(0, i - 60), i + 60); }
+  return ids;
+}
+function showAlignment(ids, preferred = null) {
+  const declared = bundle.alignment && bundle.alignment.sha256;
+  if (!declared && !(meta.alignment && meta.alignment.sha256)) {
+    $('panel').hidden = false; $('panel').dataset.view = 'aln';
+    $('panelBody').innerHTML = `<h2>No alignment for this tree yet</h2><p class="small">The alignment file has not been uploaded beside this tree. ${me.role === 'owner'
+      ? 'Upload it on the <a href="/explorer/admin/">set-up page</a> ("Reviewer trees", <em>add alignment</em>): it is the <code>.alignment.fasta.gz</code> file the exporter writes next to the tree file.'
+      : 'The owner adds it on the set-up page.'}</p>`;
+    return;
+  }
+  const tipsWanted = ids.filter(x => tips[x]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  openAlignment({ treeId, expected: declared || null, recorded: meta.alignment && meta.alignment.sha256, tips: tipsWanted, order, preferred,
+    labelOf: id => { const t = tips[id] || {}; return t.provenance === 'added' ? `★ ${t.name} (added, job #${t.job})` : `${acc(id)} ${t.name || ''} · ${PROV_SHORT[t.provenance] || t.provenance || ''}`; },
+    extra: extraAln, onError: showError });
+}
+// Right-click menu: "Show alignment" on every tip and branching point (the selection when there is one).
+function installMenu() {
+  if (!viewer || !viewer.tree) return;
+  const target = node => {
+    const sel = typeof viewer.getSelectedTipNames === 'function' ? viewer.getSelectedTipNames() : [];
+    if (sel.length >= 2) return { ids: sel, what: 'selected' };
+    const leaf = !(node.children && node.children.length);
+    if (leaf) { const id = T.idOf(node); return { ids: neighbourTips(id), what: 'around this tip', preferred: id }; }
+    return { ids: viewer.getDescendantLeafIds(node), what: 'in this clade' };
+  };
+  viewer.tree.traverse_and_compute(n => {
+    if (n.__mvAln) return; n.__mvAln = true;
+    n.menu_items = n.menu_items || [];
+    n.menu_items.unshift([node => { const t = target(node); return `Show alignment (${fmtN(t.ids.length)} tips ${t.what})`; },
+      node => { const t = target(node); showAlignment(t.ids, t.preferred || null); }, () => true, false, true]);
+  });
+}
+// Type specimens get Alan's type badge in the alignment view.
+function setTypeMarks() {
+  const records = {};
+  for (const [id, t] of Object.entries(tips)) if (t.provenance === 'type') records[id.split('.')[0].toUpperCase()] = { status: (bundle.papers && bundle.papers[id] && bundle.papers[id].type) || 'type' };
+  window.TYPE_SPECIMENS = { names: {}, records };
+}
+
 // ------------------------------------------------------------------ controls
 function wire() {
   $('next').addEventListener('click', next);
@@ -358,6 +592,19 @@ function wire() {
   $('tree-container').addEventListener('dikarya:horizontal-width', ev => { $('widthPct').textContent = Math.round(ev.detail.percent) + '%'; });
   $('close').addEventListener('click', () => { $('panel').hidden = true; openTip = null; setUrl(); });
   $('labelsProv').addEventListener('change', () => viewer && relabel());
+  $('addSeqs').addEventListener('click', () => viewer && renderAddPanel());
+  $('showAdded').addEventListener('change', () => viewer && redrawIfChanged());
+  $('alnBtn').addEventListener('click', () => {
+    if (!viewer) return;
+    const sel = viewer.getSelectedTipNames();
+    if (sel.length >= 2) return showAlignment(sel);
+    $('panel').hidden = false; $('panel').dataset.view = 'aln';
+    $('panelBody').innerHTML = `<h2>Show an alignment</h2><p class="small">Choose the tips first, then open the alignment:</p><ul class="small">
+      <li><strong>Drag a box</strong> around tips on an empty part of the tree to select them (hold Shift to add more), then press <em>Alignment</em> again or <kbd>A</kbd>.</li>
+      <li>Or <strong>right-click</strong> a branching point (or a tip) and choose <em>Show alignment</em>: the clade (or the tips around it).</li>
+      <li>Or open a clade or a tip and press its <em>Show … alignment</em> button.</li></ul>
+      <p class="small muted">The alignment is the one the tree was built from (MAFFT, before trimming). Alignment view: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya Alignment Viewer</a> by Alan Rockefeller (MIT).</p>`;
+  });
   $('share').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(location.href); $('share').textContent = 'Link copied ✓'; } catch { prompt('Copy this link', location.href); }
     setTimeout(() => { $('share').textContent = 'Copy link'; }, 1800);
@@ -372,6 +619,7 @@ function wire() {
     if (!viewer || ev.target.closest('input,textarea,select') || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key.toLowerCase();
     if (k === 'n') { ev.preventDefault(); next(); }
+    else if (k === 'a') { const m = document.getElementById('modal-alignment-viewer'); if (m && !m.classList.contains('hidden')) return; ev.preventDefault(); $('alnBtn').click(); }
     else if (k === '+' || k === '=') { ev.preventDefault(); viewer.stepHorizontalPercent(1); }
     else if (k === '-' || k === '_') { ev.preventDefault(); viewer.stepHorizontalPercent(-1); }
     else if (k === 'escape') { if (!$('ovl').hidden) { $('ovl').hidden = true; return; } $('panel').hidden = true; openTip = null; setUrl(); }

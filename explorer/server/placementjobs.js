@@ -50,10 +50,20 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
       if (errors.length) return h.err(400, 'the job was not submitted', errors);
       const job = { contract: JOB_CONTRACT, genus: jobGenus(b.genus), title: b.title ? String(b.title).trim() : null,
         queries: parseQueries(b.sequences_text).queries, options: { count_boundary_substitutions: false, learn_mode: false, ...(b.options || {}) } };
+      if (b.review_tree) {
+        // Added from the tree viewer: the job goes to that tree's genus, and remembers the tree (and its fingerprint) so
+        // the viewer can draw the result on it.
+        const t = await env.DB.prepare(`SELECT t.id, t.genus, t.title, t.sha256, t.tree_sha256, w.tree_id AS withdrawn FROM review_trees t
+          LEFT JOIN review_tree_withdrawals w ON w.tree_id = t.id WHERE t.id = ?`).bind(String(b.review_tree.id)).first().catch(() => null);
+        if (!t) return h.err(400, 'the job was not submitted', ['no such reviewer tree']);
+        if (t.withdrawn) return h.err(400, 'the job was not submitted', ['that tree has been withdrawn']);
+        job.genus = t.genus;
+        job.review_tree = { id: t.id, title: t.title, tree_sha256: t.tree_sha256, file_sha256: t.sha256 };
+      }
       const text = canonical(job); const digest = await sha256(text);
       const res = await env.DB.prepare('INSERT INTO placement_jobs (genus, title, contract, job_json, sha256, queries, submitted_by, submitted_at) VALUES (?,?,?,?,?,?,?,?) RETURNING id')
         .bind(job.genus, job.title, JOB_CONTRACT, text, digest, job.queries.length, me.email, now()).first();
-      await h.audit(env, me.email, 'submit placement job', String(res.id), { sha256: digest, genus: job.genus, queries: job.queries.length });
+      await h.audit(env, me.email, 'submit placement job', String(res.id), { sha256: digest, genus: job.genus, queries: job.queries.length, review_tree: job.review_tree ? job.review_tree.id : undefined });
       return h.json({ submitted: true, id: res.id, sha256: digest, queries: job.queries.length }, 201);
     }
     const id = Number(parts[2]);
@@ -111,6 +121,23 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
     }
   }
   return h.err(404, 'no such endpoint');
+}
+
+// Jobs that added sequences to one reviewer tree: the caller's own (the owner sees everyone's), newest first, with
+// what the viewer needs to draw them. Results are returned whole (they are small) so the panel can show the evidence.
+export async function jobsForTree(env, me, treeId, h) {
+  const owner = me.role === 'owner';
+  const rows = (await env.DB.prepare(`SELECT j.id, j.title, j.job_json, j.submitted_by, j.submitted_at, ${STATUS_SQL} AS status,
+      r.result_json, r.sha256 AS result_sha256, r.created_at AS result_at
+      FROM placement_jobs j LEFT JOIN placement_results r ON r.job_id = j.id
+      WHERE json_extract(j.job_json, '$.review_tree.id') = ? ${owner ? '' : 'AND j.submitted_by = ?'} ORDER BY j.id DESC LIMIT 100`)
+    .bind(...(owner ? [treeId] : [treeId, me.email])).all()).results;
+  return h.json({ jobs: rows.map(r => {
+    const job = JSON.parse(r.job_json);
+    return { id: r.id, title: r.title, status: statusOf(r.status), submitted_at: r.submitted_at, submitted_by: owner ? r.submitted_by : undefined,
+      mine: r.submitted_by === me.email, labels: job.queries.map(q => q.label), review_tree: job.review_tree,
+      result: r.result_json ? { sha256: r.result_sha256, created_at: r.result_at, ...JSON.parse(r.result_json) } : null };
+  }) });
 }
 
 async function upload(request, env, me, h) {
