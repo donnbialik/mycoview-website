@@ -49,14 +49,15 @@ test('not configured: no call is made and the answer says Access was not updated
   assert.equal(cf.calls.length, 0);
 });
 
-test('first sync creates the group; the check then reports it is not yet used by any policy', async () => {
+test('first sync creates the group; an empty policy list is treated as unknown', async () => {
   const cf = fakeCloudflare();
   const r = await syncAccess(env(await makeDb()), { fetchImpl: cf.f });
   assert.equal(r.created, true);
   assert.equal(cf.groups[0].name, GROUP_NAME);
   assert.deepEqual(emailsOf(cf.groups[0]), ['mem@example.org', 'obs@example.org', 'owner@example.org', 'scott@example.org']);
   assert.equal(cf.calls[0].auth, 'Bearer tok');
-  assert.deepEqual(r.policies, []); assert.equal(r.ok, false); assert.match(r.error, /no reusable Access policy includes it/);
+  assert.equal(r.policies, null, 'an empty policy list means the token cannot see policies, not that none uses the group');
+  assert.equal(r.ok, true);
 });
 
 test('an existing group is rewritten to the wanted e-mails; other rule kinds and exclude rules are kept', async () => {
@@ -111,4 +112,10 @@ test('check-only before the group exists: says so, with the same fields as every
   assert.equal(r.ok, false); assert.match(r.error, /does not exist yet; Sync now creates it/);
   assert.equal(r.group_id, null); assert.equal(r.policies, null, 'policies is always present (null = unknown)');
   assert.deepEqual(r.removed, []); assert.equal(r.added.length, 4);
+});
+
+test('policies are visible but none includes the group: a real warning', async () => {
+  const cf = fakeCloudflare({ groups: [{ id: 'gA', name: GROUP_NAME, include: [] }], policies: [{ name: 'Explorer owner only', include: [{ email: { email: OWNER } }] }] });
+  const r = await syncAccess(env(await makeDb()), { fetchImpl: cf.f });
+  assert.deepEqual(r.policies, []); assert.equal(r.ok, false); assert.match(r.error, /no reusable Access policy includes it/);
 });
