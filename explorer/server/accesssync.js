@@ -70,16 +70,20 @@ async function findGroup(env, f) {
   return (found || []).find(g => g.name === GROUP_NAME) || null;
 }
 
-// Which reusable Access policies include the group. null when the token may not read policies.
+// Which reusable Access policies include the group. null when we cannot tell.
+// A token without policy-read permission is not always refused: Cloudflare can answer 200 with an EMPTY list
+// (seen on mycoview.com, 14 Dec 2026). The Explorer's own policy always exists, so an empty list means "can't
+// see the policies", never "no policy uses the group".
 async function policiesUsing(env, f, groupId) {
   try {
-    const out = [];
+    const out = []; let seen = 0;
     for (let page = 1; page <= 10; page++) {
       const ps = await cf(env, f, 'GET', `/access/policies?per_page=50&page=${page}`);
+      seen += (ps || []).length;
       for (const p of ps || []) if ((p.include || []).some(r => r && r.group && r.group.id === groupId)) out.push(p.name || p.id);
       if (!ps || ps.length < 50) break;
     }
-    return out;
+    return seen ? out : null;
   } catch { return null; }
 }
 
