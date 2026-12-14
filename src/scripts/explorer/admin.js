@@ -28,7 +28,7 @@ async function accessStatus() {
     if (!a.configured) h = `<p class="xp-msg bad"><strong>Automatic sync is off.</strong> New people are NOT added to Cloudflare Access; add their e-mail to the Explorer's Access policy by hand until it is switched on.</p>`;
     else {
       const diff = (a.added.length ? `<p>Missing from Cloudflare Access: <strong>${names(a.added)}</strong></p>` : '') + (a.removed.length ? `<p>In Cloudflare Access but no longer active here: <strong>${names(a.removed)}</strong></p>` : '');
-      const pol = a.policies === null ? '<p class="muted">Could not check which Access policy uses the group (the token may not read policies).</p>'
+      const pol = !a.group_id ? '' : !Array.isArray(a.policies) ? '<p class="muted">Could not check which Access policy uses the group (the token may not read policies).</p>'
         : a.policies.length ? `<p class="muted">Used by Access polic${a.policies.length === 1 ? 'y' : 'ies'}: ${names(a.policies)}.</p>` : '';
       h = `<p class="xp-msg ${a.ok ? 'ok' : 'bad'}">${a.ok ? `<strong>In step.</strong> ${a.emails.length} e-mail${a.emails.length === 1 ? '' : 's'} can get a sign-in code.` : `<strong>Not in step.</strong> ${a.error ? esc(a.error) : 'Press Sync now.'}`}</p>${diff}${pol}`;
     }

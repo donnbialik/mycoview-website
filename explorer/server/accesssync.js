@@ -90,7 +90,7 @@ export async function syncAccess(env, { write = true, fetchImpl } = {}) {
   if (!configured(env)) return { configured: false, ok: false,
     error: 'Automatic sign-in sync is not switched on (CF_API_TOKEN and CF_ACCOUNT_ID are not set), so Cloudflare Access was NOT updated.' };
   const emails = await desiredEmails(env);
-  const res = { configured: true, ok: false, group_name: env.ACCESS_GROUP_ID ? null : GROUP_NAME, created: false, emails, added: [], removed: [] };
+  const res = { configured: true, ok: false, group_id: null, group_name: env.ACCESS_GROUP_ID ? null : GROUP_NAME, created: false, emails, added: [], removed: [], policies: null };
   let group;
   try { group = await findGroup(env, f); }
   catch (e) { return { ...res, error: explain(e, 'reading the Access group') }; }
