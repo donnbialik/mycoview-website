@@ -328,7 +328,7 @@ async function showViewer() {
   zones = T.loadZones(meta.series || treeId); if (!zones.length) zones = T.loadZones(treeId); if (zones.length) T.applyZones(viewer, zones);
   if (addedJobs.some(j => !j.result && ['waiting', 'claimed', 'running'].includes(j.status))) pollAdded();
   $('agesBox').hidden = !bundle.clock;
-  $('autoZones').textContent = (bundle.sections || []).length ? 'Colour sections' : 'Colour main clades';
+  autoLabel();
   afterLayout();
   document.querySelector('.tv-tools').scrollIntoView({ block: 'start', behavior: 'smooth' });
   const start = P.get('tip');
@@ -413,14 +413,27 @@ function wireZoneControls(leafIds) {
   $('zoneLabel').addEventListener('change', () => { const z = zones.find(x => [...x.ids].sort().join('|') === key); if (z) { z.label = $('zoneLabel').value.trim(); save(); } });
   if ($('zoneRemove')) $('zoneRemove').addEventListener('click', () => { zones = zones.filter(x => [...x.ids].sort().join('|') !== key); save(); $('zoneRemove').remove(); $('panelBody').querySelectorAll('.tv-swatch').forEach(x => x.classList.remove('on')); });
 }
+// The auto-colour button is a switch: it reads "Remove …" while its zones are drawn.
+function autoLabel() {
+  const what = (bundle.sections || []).length ? 'sections' : 'main clades';
+  const on = zones.some(z => z.auto);
+  $('autoZones').textContent = on ? `Remove ${what} colours` : `Colour ${what}`;
+  $('autoZones').setAttribute('aria-pressed', on ? 'true' : 'false');
+}
 function autoColour() {
+  if (zones.some(z => z.auto)) {           // second press: take the automatic zones off, keep any drawn by hand
+    zones = zones.filter(z => !z.auto);
+    T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones); autoLabel();
+    if (!$('panel').hidden && $('panelBody').querySelector('h2') && $('panelBody').querySelector('h2').textContent === 'Colour zones') $('panel').hidden = true;
+    return;
+  }
   const { zones: auto, notes } = T.autoZones(viewer, bundle, tips, ingroupNode());
   zones = zones.filter(z => !z.auto).concat(auto);
-  T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones);
+  T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones); autoLabel();
   $('panel').hidden = false; openTip = null; setUrl();
   $('panelBody').innerHTML = `<h2>Colour zones</h2><p class="small">${auto.length} zone${auto.length === 1 ? '' : 's'} drawn.</p><ul class="small">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
     ${(bundle.sections || []).length ? `<p class="small"><a href="${esc(bundle.sections[0].url)}" target="_blank" rel="noopener noreferrer">The classification used ↗</a></p>` : ''}
-    <p class="small muted">To colour any other clade, click its branching point and pick a colour. "Clear colours" removes them all.</p>`;
+    <p class="small muted">Press the same button again to take these colours off. To colour any other clade, click its branching point and pick a colour. "Clear colours" removes them all.</p>`;
 }
 function overview() {
   $('ovl').hidden = false;
@@ -624,7 +637,7 @@ function wire() {
   $('group').addEventListener('change', () => { if (!viewer) return; const n = T.setGrouped(viewer, $('group').checked, tips, review); $('groupN').textContent = $('group').checked ? `(${fmtN(n)})` : ''; order = viewer.getVisibleTipOrder(); });
   $('ages').addEventListener('change', () => viewer && T.drawAges($('ages').checked, bundle.clock, ingroupNode()));
   $('autoZones').addEventListener('click', () => viewer && autoColour());
-  $('clearZones').addEventListener('click', () => { if (!viewer) return; zones = []; T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones); });
+  $('clearZones').addEventListener('click', () => { if (!viewer) return; zones = []; T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones); autoLabel(); });
   $('overview').addEventListener('click', () => viewer && overview());
   $('ovlClose').addEventListener('click', () => { $('ovl').hidden = true; });
   window.addEventListener('resize', () => { if (!$('ovl').hidden) overview(); });

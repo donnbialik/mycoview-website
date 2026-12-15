@@ -352,6 +352,12 @@ test('permanent link: ?id=<series> opens the newest revision; answers carry forw
   // withdrawing the newest sends the permanent link back to the one before
   assert.equal((await as(OWNER, 'POST', `trees/${r2.b.id}/withdraw`, { reason: 'test' })).status, 200);
   assert.equal((await as(R2, 'GET', 'trees/otherg')).body.tree.id, r1.b.id);
+  // and an old link straight to the withdrawn revision opens the live one instead of 'withdrawn'
+  const gone = await as(R2, 'GET', `trees/${r2.b.id}`);
+  assert.equal(gone.status, 200, gone.text);
+  assert.equal(gone.body.tree.id, r1.b.id);
+  assert.equal(gone.body.tree.requested, r2.b.id);
+  assert.equal((await as(OWNER, 'GET', `trees/${r2.b.id}`)).body.tree.id, r2.b.id, 'the owner still sees the withdrawn one');
 });
 
 test('moved: a tip whose neighbours changed between revisions (not when tips were only added, or the tree rerooted)', () => {
