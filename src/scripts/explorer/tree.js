@@ -355,13 +355,18 @@ function revisionNote() {
 async function checkMoved() {
   const carried = Object.values(answers.mine || {}).filter(a => a.tree && a.tree !== treeId);
   if (!carried.length) return;
-  const byRev = new Map(); for (const a of carried) (byRev.get(a.tree) || byRev.set(a.tree, []).get(a.tree)).push(a.tip);
+  const byRev = new Map(); for (const a of carried) (byRev.get(a.tree) || byRev.set(a.tree, []).get(a.tree)).push(a);
   const found = new Set(); let unchecked = 0;
-  for (const [rev, ids] of byRev) {
+  const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const [rev, as] of byRev) {
+    const ids = as.map(a => a.tip);
     try {
       const old = JSON.parse(await apiText(`trees/${encodeURIComponent(rev)}/file`));
-      for (const id of movedTips(old.newick, bundle.newick, ids)) found.add(id);
-    } catch { unchecked += ids.length; }       // a withdrawn revision can't be read: those answers stay unmarked
+      // an answer given under another record of the same specimen: compare under the specimen's label now
+      let nw = old.newick;
+      for (const a of as) if (a.tip_was) nw = nw.replace(new RegExp(`([(,])${reEsc(a.tip_was)}(?=[:,)])`), `$1${a.tip}`);
+      for (const id of movedTips(nw, bundle.newick, ids)) found.add(id);
+    } catch { unchecked += as.length; }       // a withdrawn revision can't be read: those answers stay unmarked
   }
   moved = found; paint();
   const n = carried.length;

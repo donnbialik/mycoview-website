@@ -41,12 +41,28 @@ async function treeRow(env, id) {
 const headerOf = t => { try { return JSON.parse(t.header_json || '{}') || {}; } catch { return {}; } };
 export const seriesOf = t => headerOf(t).series || seriesOfId(t.id);
 const pubTree = t => ({ id: t.id, series: seriesOf(t), genus: t.genus, title: t.title, sha256: t.sha256, tree_sha256: t.tree_sha256, bytes: t.bytes, tips: t.tips,
-  needs_review: t.needs_review, header: headerOf(t), content_sha256: headerOf(t).content_sha256 || null, uploaded_at: t.uploaded_at,
+  needs_review: t.needs_review, header: (({ aliases, ...rest }) => rest)(headerOf(t)), content_sha256: headerOf(t).content_sha256 || null, uploaded_at: t.uploaded_at,
   withdrawn: t.withdrawn_at ? { reason: t.withdrawn_reason, at: t.withdrawn_at } : null });
 async function allTrees(env) {
   return (await env.DB.prepare(`SELECT t.*, w.reason AS withdrawn_reason, w.at AS withdrawn_at FROM review_trees t
       LEFT JOIN review_tree_withdrawals w ON w.tree_id = t.id ORDER BY t.uploaded_at, t.id`).all()).results;
 }
+// {record: tip} for every record a multi-locus specimen holds besides its label (GenBank accession, or inat_<obs>).
+const MAX_ALIAS_FILE = 2 * 1048576;
+export function aliasesFrom(b) {
+  const tipIds = new Set((b.tips || []).map(t => String(t[0]))), out = {};
+  for (const [tip, recs] of Object.entries(b.tip_records || {})) {
+    if (!tipIds.has(tip) || !Array.isArray(recs)) continue;
+    for (const r of recs) {
+      const label = String((r || [])[1] || ''), k = /^iNat \d+$/.test(label) ? 'inat_' + label.slice(5) : label;
+      if (TIP.test(k) && k !== tip && !tipIds.has(k)) out[k] = tip;     // a record that is itself a tip stays that tip
+    }
+  }
+  return out;
+}
+// Answers given under an alias are shown on (and counted for) the tip that now holds that record.
+const aliasOf = t => headerOf(t).aliases || {};
+const onTips = (rows, al) => rows.map(r => Object.hasOwn(al, r.tip) ? { ...r, tip: al[r.tip], tip_was: r.tip } : r);
 // The revisions of a series, oldest first (withdrawn ones included; they keep their answers).
 async function seriesRows(env, series) { return (await allTrees(env)).filter(r => seriesOf(r) === series); }
 const newestLive = rows => rows.filter(r => !r.withdrawn_at).at(-1) || null;
@@ -94,7 +110,7 @@ export function tipOutcome(formal) {
   if (new Set(formal.map(answerKey)).size > 1) return { status: 'disputed', formal: formal.length };
   return { status: 'answered', formal: formal.length, choice: formal[0].choice, detail: formal[0].detail || null };
 }
-const pubAnswer = a => ({ id: a.id, tip: a.tip, reviewer: a.display_name, mode: a.mode, choice: a.choice, detail: a.detail, note: a.note,
+const pubAnswer = a => ({ id: a.id, tip: a.tip, ...(a.tip_was ? { tip_was: a.tip_was } : {}), reviewer: a.display_name, mode: a.mode, choice: a.choice, detail: a.detail, note: a.note,
   batch: a.batch, tree: a.tree_id, tree_sha256: a.tree_sha256, created_at: a.created_at });
 
 export async function reviewerRequest(request, env, me, parts, url, h) {
@@ -145,10 +161,11 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
     const tip = String(url.searchParams.get('tip') || '');
     if (!TIP.test(tip)) return h.err(400, 'name a tip');
     const owner = me.role === 'owner';
-    const ids = await lineageIds(env, t);
-    const rows = await lineageAnswers(env, ids, `AND a.tip = ? ${owner ? '' : 'AND a.reviewer_id = ?'}`, owner ? [tip] : [tip, me.id]);
+    const ids = await lineageIds(env, t), al = aliasOf(t);
+    const names = [tip, ...Object.keys(al).filter(k => al[k] === tip)];
+    const rows = onTips(await lineageAnswers(env, ids, `AND a.tip IN (${inList(names)}) ${owner ? '' : 'AND a.reviewer_id = ?'}`, owner ? names : [...names, me.id]), al);
     const rets = h.retractReady ? (await env.DB.prepare(`SELECT x.*, r.display_name FROM tree_answer_retractions x JOIN reviewers r ON r.id = x.reviewer_id
-        WHERE x.tree_id IN (${inList(ids)}) AND x.tip = ? ${owner ? '' : 'AND x.reviewer_id = ?'} ORDER BY x.id`).bind(...ids, ...(owner ? [tip] : [tip, me.id])).all()).results : [];
+        WHERE x.tree_id IN (${inList(ids)}) AND x.tip IN (${inList(names)}) ${owner ? '' : 'AND x.reviewer_id = ?'} ORDER BY x.id`).bind(...ids, ...names, ...(owner ? [] : [me.id])).all()).results : [];
     const events = [...rows.map(a => ({ kind: 'answer', at: a.created_at, ...pubAnswer(a) })),
       ...rets.map(x => ({ kind: 'retraction', at: x.created_at, id: x.id, answer_id: x.answer_id, reviewer: x.display_name, note: x.note, tree: x.tree_id }))]
       .sort((a, b) => a.at.localeCompare(b.at) || (a.kind === 'answer' ? -1 : 1));
@@ -162,7 +179,7 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
   }
   if (M === 'GET' && parts.length === 3 && parts[2] === 'answers') {
     const ids = await lineageIds(env, t);
-    const rows = await lineageAnswers(env, ids);
+    const rows = onTips(await lineageAnswers(env, ids), aliasOf(t));
     const cur = currentAnswers(rows, await retractedIds(env, h, ids));
     const byTip = {};
     for (const a of cur) (byTip[a.tip] ||= []).push(a);
@@ -223,7 +240,7 @@ async function retract(env, me, t, b, h) {
   const tips = Array.isArray(b && b.tips) ? [...new Set(b.tips.map(String))] : [];
   if (!tips.length || tips.length > MAX_BATCH || tips.some(x => !TIP.test(x))) return h.err(400, 'name the tips whose answers you take back');
   const ids0 = await lineageIds(env, t);
-  const rows = (await env.DB.prepare(`SELECT id, tip FROM tree_answers WHERE tree_id IN (${inList(ids0)}) AND reviewer_id = ? ORDER BY id`).bind(...ids0, me.id).all()).results;
+  const rows = onTips((await env.DB.prepare(`SELECT id, tip FROM tree_answers WHERE tree_id IN (${inList(ids0)}) AND reviewer_id = ? ORDER BY id`).bind(...ids0, me.id).all()).results, aliasOf(t));
   const gone = await retractedIds(env, h, ids0);
   const newest = new Map(); for (const r of rows) newest.set(r.tip, r.id);
   const ids = tips.map(tip => [tip, newest.get(tip)]).filter(([, id]) => id && !gone.has(id));
@@ -277,9 +294,17 @@ export async function upload(request, env, me, h, publisher = false) {
   if (digest !== meta.sha256) return h.err(400, 'the file changed on the way (its fingerprint does not match); try again');
   if (await env.DB.prepare('SELECT id FROM review_trees WHERE id = ? OR sha256 = ?').bind(meta.id, digest).first()) return h.err(409, `tree ${meta.id} (or this exact file) is already uploaded; tree files are immutable`);
   await env.FILES.put('trees/' + meta.id, bytes, { sha256: digest, customMetadata: { genus: meta.genus, contract: TREE_CONTRACT } });
+  // A multi-locus tree names each specimen after one of its records; the others become aliases, so an answer given
+  // under a record that a later build no longer uses as the label still lands on the same specimen.
+  let aliases = null;
+  if (meta.tip_records === true) {
+    if (bytes.byteLength > MAX_ALIAS_FILE) return h.err(413, `a tree with tip_records can be at most ${MAX_ALIAS_FILE / 1048576} MB`);
+    try { aliases = aliasesFrom(JSON.parse(new TextDecoder().decode(bytes))); }
+    catch { return h.err(400, 'the tree file is not valid JSON'); }
+  }
   const header = { built: meta.built || null, exporter: meta.exporter || null, source: meta.source || null, counts: meta.counts || null,
     series, content_sha256: meta.content_sha256 || null, alignment: al ? { embedded: true, sha256: al.sha256, sequences: al.sequences, columns: al.columns } : null,
-    uploaded_via: publisher ? 'publisher' : 'set-up page' };
+    uploaded_via: publisher ? 'publisher' : 'set-up page', ...(aliases && Object.keys(aliases).length ? { aliases } : {}) };
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO review_trees (id, genus, contract, title, sha256, tree_sha256, bytes, tips, needs_review, header_json, uploaded_by, uploaded_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(meta.id, meta.genus, TREE_CONTRACT, meta.title, digest, meta.tree_sha256, bytes.byteLength, meta.tips, meta.needs_review,
@@ -305,7 +330,7 @@ export async function ownerRequest(request, env, me, parts, h) {
   if (M === 'GET' && parts.length === 3 && parts[2] === 'ledger') {
     // Every reviewer's current answer, for the placement engine to read back (contract mv-tree-answers/1).
     const ids = await lineageIds(env, t);
-    const rows = await lineageAnswers(env, ids);
+    const rows = onTips(await lineageAnswers(env, ids), aliasOf(t));
     const cur = currentAnswers(rows, await retractedIds(env, h, ids));
     const byTip = {};
     for (const a of cur) (byTip[a.tip] ||= []).push(a);
