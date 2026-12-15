@@ -180,7 +180,7 @@ $('tcheck').addEventListener('click', async () => {
     tbytes = new TextEncoder().encode(text);
     tmeta = { contract: b.contract, id: b.id, genus: b.genus, title: b.title, sha256: await sha256(text), tree_sha256: b.tree_sha256, tips: b.tips.length,
       needs_review: Object.keys(b.review).length, built: b.built, exporter: b.exporter, source: b.source, counts: b.counts,
-      series: b.series || undefined, content_sha256: b.content_sha256 || undefined,
+      series: b.series || undefined, content_sha256: b.content_sha256 || undefined, tip_records: b.tip_records ? true : undefined,
       alignment: b.alignment && b.alignment.data_gz_base64 ? { embedded: true, sha256: b.alignment.sha256, sequences: b.alignment.sequences, columns: b.alignment.columns } : undefined };
     say('tmsg', 'ok', `<strong>${esc(b.id)}</strong>: ${esc(b.title)}; ${b.tips.length} tips, ${tmeta.needs_review} need review; ${(tbytes.byteLength / 1048576).toFixed(1)} MB; SHA-256 ${tmeta.sha256.slice(0, 12)}…`);
     $('tupload').disabled = false;

@@ -6,7 +6,7 @@ import { onRequest } from '../server/api.js';
 import { D1 } from './d1shim.mjs';
 import { makeKeys, AUD } from './keys.mjs';
 import { validateTreeBundle, TREE_CONTRACT } from '../contract/treereview.js';
-import { tipOutcome } from '../server/treereview.js';
+import { tipOutcome, aliasesFrom } from '../server/treereview.js';
 import { graftPlacements, parseNewick, writeNewick, validateTreePosition } from '../contract/treeposition.js';
 import { validateResult } from '../contract/placement.js';
 import zlib from 'node:zlib';
@@ -367,6 +367,39 @@ test('permanent link: ?id=<series> opens the newest revision; answers carry forw
   assert.equal(gone.body.tree.id, r1.b.id);
   assert.equal(gone.body.tree.requested, r2.b.id);
   assert.equal((await as(OWNER, 'GET', `trees/${r2.b.id}`)).body.tree.id, r2.b.id, 'the owner still sees the withdrawn one');
+});
+
+test('relabelled specimen: an answer given under one of its records follows it to its new label', async () => {
+  // multi-locus series "speci": revision 1 labels a specimen XX000004.1 (its ITS); revision 2 labels it YY000009.1 (a
+  // better ITS), and lists XX000004.1 among the specimen's records
+  const mk = (id, b, content) => {
+    const t = JSON.stringify(b), by = new TextEncoder().encode(t), s = crypto.createHash('sha256').update(by).digest('hex');
+    return { b, by, sha: s, meta: { ...meta, id, sha256: s, series: 'speci', content_sha256: content, ...(b.tip_records ? { tip_records: true } : {}) } };
+  };
+  const s1 = mk('speci-2026-12-01-aaaaaaaa', { ...bundle, id: 'speci-2026-12-01-aaaaaaaa', series: 'speci' }, 'a'.repeat(64));
+  const tips2 = bundle.tips.map(t => t[0] === 'XX000004.1' ? ['YY000009.1', ...t.slice(1)] : t);
+  const s2 = mk('speci-2026-12-02-bbbbbbbb', { ...bundle, id: 'speci-2026-12-02-bbbbbbbb', series: 'speci', tips: tips2, review: {},
+    newick: bundle.newick.replace('XX000004.1', 'YY000009.1'),
+    tip_records: { 'YY000009.1': [['ITS', 'YY000009.1', 'https://www.ncbi.nlm.nih.gov/nuccore/YY000009.1'], ['LSU', 'XX000004.1', 'https://www.ncbi.nlm.nih.gov/nuccore/XX000004.1']],
+      'XX000001.1': [['ITS', 'XX000001.1', 'https://www.ncbi.nlm.nih.gov/nuccore/XX000001.1'], ['LSU', 'XX000002.1', 'https://x.test/XX000002.1']] } }, 'b'.repeat(64));
+  assert.deepEqual(validateTreeBundle(s2.b), []);
+  assert.equal((await publish(s1)).status, 201);
+  assert.equal((await as(R2, 'POST', `trees/${s1.b.id}/answers`, { tree_sha256: s1.sha, tips: ['XX000004.1'], choice: 'rename', detail: 'Testgenus beta' })).status, 201);
+  assert.equal((await as(R2, 'POST', `trees/${s1.b.id}/answers`, { tree_sha256: s1.sha, tips: ['XX000002.1'], choice: 'use' })).status, 201);
+  const up = await publish(s2);
+  assert.equal(up.status, 201, up.text);
+  const ans = (await as(R2, 'GET', 'trees/speci/answers')).body;
+  assert.equal(ans.mine['YY000009.1'].choice, 'rename', 'found under the specimen\'s new label');
+  assert.equal(ans.mine['YY000009.1'].tip_was, 'XX000004.1');
+  assert.equal(ans.mine['XX000004.1'], undefined);
+  assert.equal(ans.mine['XX000002.1'].choice, 'use', 'a record that is itself a tip stays that tip');
+  const hist = (await as(R2, 'GET', 'trees/speci/history?tip=YY000009.1')).body;
+  assert.deepEqual(hist.events.map(e => [e.kind, e.tip_was]), [['answer', 'XX000004.1']]);
+  assert.equal((await as(OWNER, 'GET', `trees/${s2.b.id}/ledger`)).body.tips['YY000009.1'].answers[0].detail, 'Testgenus beta');
+  assert.equal((await as(R2, 'POST', `trees/${s2.b.id}/answers/retract`, { tips: ['YY000009.1'] })).status, 200, 'taken back under the new label');
+  assert.equal((await as(R2, 'GET', 'trees/speci/answers')).body.mine['YY000009.1'], undefined);
+  assert.equal((await as(R2, 'GET', 'trees')).body.trees.find(x => x.id === s2.b.id).header.aliases, undefined, 'the list stays small');
+  assert.deepEqual(aliasesFrom(s2.b), { 'XX000004.1': 'YY000009.1' });
 });
 
 test('moved: a tip whose neighbours changed between revisions (not when tips were only added, or the tree rerooted)', () => {

@@ -187,7 +187,7 @@ function openTipPanel(id, scroll = true) {
       ${paperHtml(id)}
       ${bundle.tip_notes && bundle.tip_notes[id] ? `<p class="small">${linkify(bundle.tip_notes[id])}</p>` : ''}
       ${t.source === 'genbank' ? `<div class="tv-links"><a href="https://www.ncbi.nlm.nih.gov/nuccore/${esc(id)}" target="_blank" rel="noopener noreferrer">GenBank record ↗</a></div>` : ''}`}
-    ${mine && mine.tree && mine.tree !== treeId ? `<div class="xp-msg ${moved.has(id) ? 'tv-moved' : 'info'} small">You gave this answer on an earlier revision of the tree (${esc(revDate(mine.tree) || mine.tree)}); it still counts here.${moved.has(id) ? ' <strong>Since then this tip sits among different neighbours</strong>: please look again, and answer again or take it back if the new position changes your mind.' : ' The tip has the same neighbours as then.'}</div>` : ''}
+    ${mine && mine.tree && mine.tree !== treeId ? `<div class="xp-msg ${moved.has(id) ? 'tv-moved' : 'info'} small">You gave this answer on an earlier revision of the tree (${esc(revDate(mine.tree) || mine.tree)}); it still counts here.${mine.tip_was ? ` You answered it under <strong>${esc(mine.tip_was)}</strong>, another record of this specimen; the tree now names the specimen by ${esc(id)}.` : ''}${moved.has(id) ? ' <strong>Since then this tip sits among different neighbours</strong>: please look again, and answer again or take it back if the new position changes your mind.' : ' The tip has the same neighbours as then.'}</div>` : ''}
     ${mine ? `<div class="xp-msg info small">Your answer: <strong>${esc(TREE_CHOICES[mine.choice])}</strong>${mine.detail ? ` <em>${esc(mine.detail)}</em>` : ''} (${esc(mine.mode)}, ${esc(mine.created_at.slice(0, 10))}). Changed your mind? Give a new answer below and it replaces this one${canRetract && me.role !== 'observer' ? ', or <button type="button" class="secondary tv-inline" id="retract">take it back</button> to leave the tip unanswered' : ''}. Earlier answers are kept in the history.</div>` : ''}
     ${(answers.history || {})[id] ? `<details class="small" id="histBox"><summary>Your answer history on this tip (${answers.history[id]} answer${answers.history[id] > 1 ? 's' : ''})</summary><div id="hist" class="muted">Loading…</div></details>` : ''}
     <p class="small"><button type="button" class="secondary tv-inline" id="alnNear" title="The bases of this sequence next to the tips around it">Show its alignment with its neighbours</button></p>
@@ -208,7 +208,7 @@ function wireHistory(id) {
       const h = await api(`trees/${encodeURIComponent(treeId)}/history?tip=${encodeURIComponent(id)}`);
       box.dataset.loaded = '1';
       $('hist').innerHTML = `<ol>${h.events.map(e => e.kind === 'answer'
-        ? `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}${e.tree && e.tree !== treeId ? ` <span class="muted">(earlier revision)</span>` : ''}: <strong>${esc(TREE_CHOICES[e.choice] || e.choice)}</strong>${e.detail ? ` <em>${esc(e.detail)}</em>` : ''} <span class="pill ${esc(e.mode)}">${esc(e.mode)}</span>${e.batch ? ' (clade answer)' : ''}${e.note ? `<div>${esc(e.note)}</div>` : ''}</li>`
+        ? `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}${e.tree && e.tree !== treeId ? ` <span class="muted">(earlier revision${e.tip_was ? `, as ${esc(e.tip_was)}` : ''})</span>` : ''}: <strong>${esc(TREE_CHOICES[e.choice] || e.choice)}</strong>${e.detail ? ` <em>${esc(e.detail)}</em>` : ''} <span class="pill ${esc(e.mode)}">${esc(e.mode)}</span>${e.batch ? ' (clade answer)' : ''}${e.note ? `<div>${esc(e.note)}</div>` : ''}</li>`
         : `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}: <strong>took the answer back</strong>${e.note ? ` (${esc(e.note)})` : ''}</li>`).join('')}</ol>
         <p>Times are UTC. Only the newest answer counts; nothing is ever deleted.</p>`;
     } catch (e) { $('hist').textContent = e.message; }
@@ -355,13 +355,18 @@ function revisionNote() {
 async function checkMoved() {
   const carried = Object.values(answers.mine || {}).filter(a => a.tree && a.tree !== treeId);
   if (!carried.length) return;
-  const byRev = new Map(); for (const a of carried) (byRev.get(a.tree) || byRev.set(a.tree, []).get(a.tree)).push(a.tip);
+  const byRev = new Map(); for (const a of carried) (byRev.get(a.tree) || byRev.set(a.tree, []).get(a.tree)).push(a);
   const found = new Set(); let unchecked = 0;
-  for (const [rev, ids] of byRev) {
+  const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const [rev, as] of byRev) {
+    const ids = as.map(a => a.tip);
     try {
       const old = JSON.parse(await apiText(`trees/${encodeURIComponent(rev)}/file`));
-      for (const id of movedTips(old.newick, bundle.newick, ids)) found.add(id);
-    } catch { unchecked += ids.length; }       // a withdrawn revision can't be read: those answers stay unmarked
+      // an answer given under another record of the same specimen: compare under the specimen's label now
+      let nw = old.newick;
+      for (const a of as) if (a.tip_was) nw = nw.replace(new RegExp(`([(,])${reEsc(a.tip_was)}(?=[:,)])`), `$1${a.tip}`);
+      for (const id of movedTips(nw, bundle.newick, ids)) found.add(id);
+    } catch { unchecked += as.length; }       // a withdrawn revision can't be read: those answers stay unmarked
   }
   moved = found; paint();
   const n = carried.length;
