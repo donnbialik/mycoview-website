@@ -69,6 +69,15 @@ test('contract: optional paper links, sections and clock', () => {
   assert.ok(validateTreeBundle({ ...bundle, papers: { 'XX000002.1': { url: 'javascript:alert(1)' } } }).some(e => e.includes('https')));
   assert.ok(validateTreeBundle({ ...bundle, sections: [{ name: 'x' }] }).some(e => e.includes('sections')));
   assert.ok(validateTreeBundle({ ...bundle, clock: { ...clock, rate_low: 0.01 } }).some(e => e.includes('clock')));
+  const methods = { steps: [{ title: 'Align', program: 'MAFFT', version: '7.526', text: 'L-INS-i', cite: [{ ref: 'Katoh & Standley 2013', doi: '10.1093/molbev/mst010' }] }],
+    commands: ['mafft --localpair x.fasta'], script: 'https://github.com/x/y', files: 'https://github.com/x' };
+  assert.deepEqual(validateTreeBundle({ ...bundle, methods }), []);
+  assert.ok(validateTreeBundle({ ...bundle, methods: { steps: [] } }).some(e => e.includes('methods')));
+  assert.ok(validateTreeBundle({ ...bundle, methods: { ...methods, script: 'javascript:alert(1)' } }).some(e => e.includes('methods.script')));
+  assert.ok(validateTreeBundle({ ...bundle, methods: { steps: [{ ...methods.steps[0], cite: [{ ref: 'x', doi: 'nope' }] }] } }).some(e => e.includes('methods')));
+  assert.deepEqual(validateTreeBundle({ ...bundle, tip_records: { 'XX000002.1': [['ITS', 'XX000002.1', 'https://www.ncbi.nlm.nih.gov/nuccore/XX000002.1']] } }), []);
+  assert.ok(validateTreeBundle({ ...bundle, tip_records: { 'XX000002.1': [['ITS', 'x', 'javascript:alert(1)']] } }).some(e => e.includes('tip_records')));
+  assert.ok(validateTreeBundle({ ...bundle, tip_records: { NOPE: [] } }).some(e => e.includes('not a tip')));
 });
 
 test('outcome: open, answered, disputed (a rename counts with its name)', () => {

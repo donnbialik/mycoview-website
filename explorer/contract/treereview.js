@@ -84,6 +84,22 @@ export function validateTreeBundle(b) {
     if (typeof a.file !== 'string' || !a.file || !/^[0-9a-f]{64}$/.test(a.sha256 || '') || !Number.isInteger(a.sequences) || !Number.isInteger(a.columns))
       e.push('alignment needs file, sha256 (of the file as uploaded), sequences and columns');
   }
+  // Optional: how the tree was made (steps read from the build's own record), shown in "How this tree was made".
+  if (b.methods !== undefined) {
+    const m = b.methods || {};
+    if (!Array.isArray(m.steps) || !m.steps.length || m.steps.some(s => !s || typeof s.title !== 'string' || typeof s.text !== 'string'
+        || (s.cite !== undefined && (!Array.isArray(s.cite) || s.cite.some(c => !c || typeof c.ref !== 'string' || !/^10\.\d{4,9}\/\S+$/.test(String(c.doi))))))) e.push('methods needs steps, each with title and text, and citations as {ref, doi}');
+    if (m.commands !== undefined && (!Array.isArray(m.commands) || m.commands.some(c => typeof c !== 'string'))) e.push('methods.commands must be a list of strings');
+    for (const k of ['script', 'files']) if (m[k] != null && !/^https:\/\//.test(String(m[k]))) e.push(`methods.${k} must be an https URL`);
+  }
+  // Optional (multi-locus trees): the record each specimen used per locus, as [locus, label, https url].
+  if (b.tip_records !== undefined) {
+    if (!b.tip_records || typeof b.tip_records !== 'object' || Array.isArray(b.tip_records)) e.push('tip_records must be an object keyed by tip id');
+    else for (const [k, v] of Object.entries(b.tip_records)) {
+      if (!ids.has(k)) { e.push(`tip_records ${k.slice(0, 30)}: not a tip of the tree`); if (e.length > 30) return e; continue; }
+      if (!Array.isArray(v) || v.some(x => !Array.isArray(x) || x.length !== 3 || !/^https:\/\//.test(String(x[2])))) e.push(`tip_records ${k}: each record must be [locus, label, https url]`);
+    }
+  }
   if (b.sections !== undefined && (!Array.isArray(b.sections) || b.sections.some(s => !s || typeof s.name !== 'string' || !Array.isArray(s.indicators)))) e.push('sections must be a list of {name, indicators}');
   if (b.clock !== undefined) {
     const c = b.clock || {};

@@ -171,6 +171,7 @@ function openTipPanel(id, scroll = true) {
   $('panelBody').innerHTML = `
     <h2><em>${esc(t.name || id)}</em></h2>
     <div class="small">${esc(acc(id))}${t.specimen ? ` · voucher ${esc(t.specimen)}` : ''} · <span class="pill ${r ? 'conflict' : 'agree'}">${esc(PROV_SHORT[t.provenance] || t.provenance)}</span>${t.copies ? ` · ${t.copies} identical sequence${t.copies > 1 ? 's' : ''} share this tip` : ''}</div>
+    ${specimenRecords(id)}
     ${r ? `<div class="tv-assess ${esc(r.assessment)}"><strong>${esc(ASSESSMENTS[r.assessment] || 'Needs review')}.</strong> ${esc(r.concern)}</div>
       ${r.tree_agrees ? `<p class="small tv-pale">Light green: the tree agrees with this name strongly. It still needs a person to say "use it"; it is not counted as support until then.</p>` : ''}
       <h3>Why it needs review</h3><p class="small">${linkify(r.why_flagged)}</p>
@@ -271,7 +272,8 @@ async function showViewer() {
   review = bundle.review || {};
   answers = await api(`trees/${encodeURIComponent(treeId)}/answers`);
   const by = (bundle.counts && bundle.counts.by_assessment) || {};
-  $('sub').innerHTML = `${esc(bundle.genus)} · ${fmtN(bundle.tips.length)} tips · <span class="tv-red">${fmtN(Object.keys(review).length)} need review</span> (${Object.entries(by).map(([k, n]) => `${fmtN(n)} ${esc((ASSESSMENTS[k] || k).toLowerCase())}`).join(', ')}) · model ${esc(bundle.model || '')} · built ${esc(String(bundle.built).slice(0, 10))} · <a href="${esc(bundle.source)}" target="_blank" rel="noopener">files</a>${meta.withdrawn ? ` · <strong class="tv-red">withdrawn: ${esc(meta.withdrawn.reason)}</strong>` : ''}`;
+  $('sub').innerHTML = `${esc(bundle.genus)} · ${fmtN(bundle.tips.length)} tips · <span class="tv-red">${fmtN(Object.keys(review).length)} need review</span> (${Object.entries(by).map(([k, n]) => `${fmtN(n)} ${esc((ASSESSMENTS[k] || k).toLowerCase())}`).join(', ')}) · model ${esc(bundle.model || '')} · built ${esc(String(bundle.built).slice(0, 10))} · <a href="#" id="methodsLink">how this tree was made</a> · <a href="${esc(bundle.source)}" target="_blank" rel="noopener">files</a>${meta.withdrawn ? ` · <strong class="tv-red">withdrawn: ${esc(meta.withdrawn.reason)}</strong>` : ''}`;
+  $('methodsLink').addEventListener('click', ev => { ev.preventDefault(); openMethodsPanel(); });
   $('names').innerHTML = [...new Set(Object.values(tips).map(t => t.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
   $('tree-container').innerHTML = '';
   // This page never edits the tree: hide the Dikarya menu items that would (prune, rename, reroot, annotate).
@@ -382,6 +384,33 @@ function paperHtml(id) {
     ${p.type ? `<p class="small">GenBank marks this sequence as <strong>${esc(p.type)}</strong>.</p>` : ''}
     <p class="small">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${cite} ↗</a>` : `${cite}${p.cite ? ' <span class="muted">(no DOI found)</span>' : ''}`}</p>
     ${p.type ? `<div class="tv-links"><a href="https://www.indexfungorum.org/Names/Names.asp?SearchBy=N&amp;SearchTerm=${name}" target="_blank" rel="noopener noreferrer">${esc(t.name)} in Index Fungorum (name, author, where it was described) ↗</a></div>` : ''}`;
+}
+// A multi-locus tip is a specimen: the record the tree used for each locus, and the rule that joined them.
+function specimenRecords(id) {
+  const recs = (bundle.tip_records || {})[id];
+  if (!Array.isArray(recs) || !recs.length) return '';
+  return `<div class="small tv-recs"><strong>This specimen's sequences:</strong> ${recs.map(([l, label, url]) =>
+    `${esc(l)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join(' · ')}
+    ${bundle.specimen_rule ? `<details><summary class="muted">How records are paired</summary><p class="muted">${esc(bundle.specimen_rule)}</p></details>` : ''}</div>`;
+}
+// How this tree was made: the steps the build recorded (exporter 'methods'), each with program, version, settings and
+// the paper to cite. Trees exported before 'methods' existed show the programs, model and credits they carry.
+function openMethodsPanel() {
+  openTip = null; openClade = null; setUrl();
+  $('panel').hidden = false;
+  const m = bundle.methods, doi = c => `${esc(c.ref)} <a href="https://doi.org/${esc(c.doi)}" target="_blank" rel="noopener noreferrer">doi:${esc(c.doi)}</a>`;
+  const progs = Object.entries(bundle.programs || {});
+  const steps = m && Array.isArray(m.steps) ? `<ol class="tv-steps">${m.steps.map(s => `<li><strong>${esc(s.title)}</strong>${s.program ? ` <span class="muted">· ${esc(s.program)}${s.version ? ' ' + esc(s.version) : ''}</span>` : ''}
+      <div class="small">${esc(s.text)}</div>${(s.cite || []).length ? `<div class="small muted">Cite: ${s.cite.map(doi).join('; ')}</div>` : ''}</li>`).join('')}</ol>`
+    : `<p class="small">This copy of the tree was exported before the steps were recorded in the file. Model: ${esc(bundle.model || 'not recorded')}.</p>
+       ${progs.length ? `<ul class="small">${progs.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul>` : ''}`;
+  const aln = bundle.alignment && bundle.alignment.about ? `<p class="small"><strong>The alignment.</strong> ${esc(bundle.alignment.about)} ${esc(fmtN(bundle.alignment.sequences))} sequences, ${esc(fmtN(bundle.alignment.columns))} columns. Select tips and press "Alignment" to see it.</p>` : '';
+  const cmds = m && (m.commands || []).length ? `<details class="small"><summary>The exact commands (${m.commands.length})</summary><pre class="tv-cmds">${m.commands.map(esc).join('\n')}</pre></details>` : '';
+  $('panelBody').innerHTML = `<h2>How this tree was made</h2>${steps}${aln}${cmds}
+    ${m && m.about ? `<p class="small muted">${esc(m.about)}</p>` : ''}
+    <p class="small">${m && m.script ? `<a href="${esc(m.script)}" target="_blank" rel="noopener noreferrer">The build script ↗</a> · ` : ''}<a href="${esc(bundle.source)}" target="_blank" rel="noopener noreferrer">All the tree's files ↗</a></p>
+    ${(bundle.credits || []).length ? `<h3>Credits</h3><ul class="small">${bundle.credits.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}`;
+  $('panelBody').scrollTop = 0;
 }
 function openSupportPanel(d) {
   openTip = null; openClade = null; setUrl();
