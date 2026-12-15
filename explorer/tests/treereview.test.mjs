@@ -410,3 +410,31 @@ test('moved: a tip whose neighbours changed between revisions (not when tips wer
   assert.equal(movedTips(t, '(F:1,((B:1,A:1):1,((E:1,D:1):1,C:1):1):1);', 'ABCDEF'.split('')).size, 0);
   assert.equal(movedTips(t, '(((A:1,N:1):1,B:1):1,(C:1,(D:1,E:1):1):1,F:1);', 'ABCDEF'.split('')).size, 0);
 });
+
+test('publication package: table, tree files, alignments with partitions, methods, checksums, a valid zip', async () => {
+  const { buildPackage, zip, newickToNexus, crc32 } = await import('../../src/scripts/explorer/treeexport.js');
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+  const b = { ...bundle, loci: ['ITS', 'LSU'], alignment_lengths: { ITS: 4, LSU: 3 }, outgroups: ['genbank:OUT0001'],
+    tip_records: { 'XX000001.1': [['ITS', 'XX000001.1', 'https://x.test/1'], ['LSU', 'ZZ000001.1', 'https://x.test/2']] },
+    papers: { 'XX000003.1': { cite: 'A paper (2020)', url: 'https://doi.org/10.1/x' } },
+    methods: { steps: [{ title: 'Align', program: 'MAFFT', version: '7.526', text: 'L-INS-i.', cite: [{ ref: 'Katoh & Standley 2013, MBE', doi: '10.1093/molbev/mst010' }] }], commands: ['mafft --localpair x.fasta'] },
+    credits: ['Viewer drawing: Dikarya tree viewer by Alan Rockefeller (MIT)'] };
+  const rows = new Map(b.tips.map(t => [t[0], t[0] === 'XX000002.1' ? 'ACGT---' : 'ACGTACG']));
+  const outcomes = { 'XX000004.1': { outcome: { status: 'answered', choice: 'exclude' } }, 'XX000002.1': { outcome: { status: 'answered', choice: 'rename', detail: 'Testgenus beta' } } };
+  const pkg = await buildPackage({ bundle: b, meta: { series: 'testgenus' }, tipOutcomes: outcomes, alignmentRows: rows, svg: '<svg/>' });
+  const byName = Object.fromEntries(pkg.files.map(f => [f.name.split('/').slice(1).join('/'), f.data]));
+  for (const f of ['README.md', 'table_sequences.csv', 'tree.nwk', 'tree.nex', 'alignment_combined.fasta', 'alignment_combined.nex', 'alignment_combined.phy',
+    'partitions.nex', 'partitions.txt', 'loci/ITS.fasta', 'loci/LSU.fasta', 'methods.md', 'figure.svg', 'credits.md', 'checksums.sha256', 'outgroup.txt']) assert.ok(byName[f] !== undefined, f);
+  assert.match(byName['partitions.txt'], /DNA, ITS = 1-4\nDNA, LSU = 5-7/);
+  assert.ok(!byName['loci/LSU.fasta'].includes('XX000002.1'), 'a specimen without the locus is left out of that locus');
+  assert.match(byName['table_sequences.csv'], /XX000001\.1,Testgenus alpha,type specimen,yes,H1,ingroup,XX000001\.1,ZZ000001\.1/);
+  assert.match(byName['table_sequences.csv'], /XX000002\.1.*name corrected,Testgenus beta/);
+  assert.match(byName['README.md'], /marked 1 "don't use"/);
+  assert.match(byName['README.md'], /re-run the analysis/);
+  assert.match(byName['methods.md'], /Katoh & Standley 2013, MBE\. https:\/\/doi\.org\/10\.1093\/molbev\/mst010/);
+  assert.match(newickToNexus(b.newick, ['A'], 't'), /\)'99\/100':0\.05/);
+  assert.equal(byName['checksums.sha256'].trim().split('\n').length, pkg.files.length - 1);
+  const z = await zip(pkg.files);
+  assert.equal(new DataView(z.buffer).getUint32(z.length - 22, true), 0x06054b50);
+  globalThis.__lastZip = z;
+});

@@ -7,7 +7,8 @@ import { TREE_CHOICES, ASSESSMENTS, needsName } from '../../../explorer/contract
 import * as T from './treetools.js';
 import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources } from '../../../explorer/contract/placement.js';
 import { graftPlacements, movedTips } from '../../../explorer/contract/treeposition.js';
-import { openAlignment } from './treealign.js';
+import { openAlignment, loadAlignment } from './treealign.js';
+import { buildPackage, zip } from './treeexport.js';
 
 const P = new URLSearchParams(location.search);
 // The link names a series ("pluteus": always the newest revision) or one revision. Once the tree is open, every call
@@ -398,6 +399,39 @@ function specimenRecords(id) {
     `${esc(l)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join(' · ')}
     ${bundle.specimen_rule ? `<details><summary class="muted">How records are paired</summary><p class="muted">${esc(bundle.specimen_rule)}</p></details>` : ''}</div>`;
 }
+// "Download for publication": the zip treeexport.js builds (sequence table, tree files, alignments, methods, figure).
+async function downloadPublication() {
+  const btn = $('pubBtn'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Preparing…';
+  try {
+    let rows = null;
+    const declared = bundle.alignment && bundle.alignment.sha256;
+    if (declared || (meta.alignment && meta.alignment.sha256)) {
+      try { rows = (await loadAlignment(treeId, declared || null, meta.alignment && meta.alignment.sha256, bundle.alignment && bundle.alignment.data_gz_base64)).rows; }
+      catch (e) { console.warn('alignment not included:', e); }
+    }
+    const pkg = await buildPackage({ bundle, meta, tipOutcomes: answers.tips || {}, alignmentRows: rows, svg: treeSvg(), site: location.origin });
+    const url = URL.createObjectURL(new Blob([await zip(pkg.files)], { type: 'application/zip' }));
+    const a = document.createElement('a'); a.href = url; a.download = pkg.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    if (!rows) showError(new Error('The package was saved without the alignment: this tree has none on the site.'));
+  } catch (e) { showError(e); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+// The tree as drawn, as a standalone SVG: the page's own drawing with the few styles it needs written in.
+function treeSvg() {
+  const svg = document.querySelector('#tree-container svg'); if (!svg) return null;
+  const c = svg.cloneNode(true);
+  c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const keep = ['fill', 'stroke', 'stroke-width', 'font-family', 'font-size', 'font-style', 'font-weight', 'opacity', 'stroke-dasharray', 'fill-opacity'];
+  const src = svg.querySelectorAll('*'), dst = c.querySelectorAll('*');
+  for (let i = 0; i < src.length; i++) {
+    const cs = getComputedStyle(src[i]);
+    dst[i].setAttribute('style', keep.map(k => `${k}:${cs.getPropertyValue(k)}`).join(';') + ';' + (src[i].getAttribute('style') || ''));
+  }
+  c.insertBefore(document.createElementNS('http://www.w3.org/2000/svg', 'title'), c.firstChild).textContent = bundle.title;
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(c);
+}
 // How this tree was made: the steps the build recorded (exporter 'methods'), each with program, version, settings and
 // the paper to cite. Trees exported before 'methods' existed show the programs, model and credits they carry.
 function openMethodsPanel() {
@@ -683,6 +717,7 @@ function wire() {
   $('labelsProv').addEventListener('change', () => viewer && relabel());
   $('addSeqs').addEventListener('click', () => viewer && renderAddPanel());
   $('showAdded').addEventListener('change', () => viewer && redrawIfChanged());
+  $('pubBtn').addEventListener('click', () => viewer && downloadPublication());
   $('alnBtn').addEventListener('click', () => {
     if (!viewer) return;
     const sel = viewer.getSelectedTipNames();
