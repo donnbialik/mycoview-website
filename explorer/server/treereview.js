@@ -16,7 +16,14 @@
 //  * Independence: other reviewers' answers about a tip stay hidden until you have answered that tip yourself
 //    (the owner sees all). How many people answered is always shown.
 //  * Answers are pinned to the SHA-256 of the tree file they were given on.
-import { TREE_CONTRACT, TREE_CHOICES, MAX_TREE_BYTES, MAX_ALIGNMENT_BYTES, MAX_BATCH, needsName } from '../contract/treereview.js';
+//  * SERIES and revisions: every tree belongs to a series, its permanent name ("pluteus"; see seriesOfId). A new build or
+//    re-export is uploaded as a new revision (a new, immutable row); /explorer/tree/?id=<series> opens the newest one
+//    that is not withdrawn. Answers carry forward: on a revision, a reviewer's current answer about a tip is their newest
+//    answer about that tip on this revision or any earlier one of the same series (nothing is copied; each answer keeps
+//    the revision it was given on). The viewer marks a carried answer "moved" when the tip's neighbours changed.
+//  * PUBLISHER: scripts/publish_trees.py (run by GitHub) uploads revisions with its own Cloudflare Access service token
+//    (env PUBLISHER_CLIENT_ID). It can add revisions and ask which revision of a series is newest; nothing else.
+import { TREE_CONTRACT, TREE_CHOICES, MAX_TREE_BYTES, MAX_ALIGNMENT_BYTES, MAX_BATCH, needsName, SERIES, seriesOfId } from '../contract/treereview.js';
 
 const now = () => new Date().toISOString();
 const TIP = /^[A-Za-z0-9_.'-]{1,80}$/;
@@ -31,8 +38,30 @@ async function treeRow(env, id) {
   return env.DB.prepare(`SELECT t.*, w.reason AS withdrawn_reason, w.at AS withdrawn_at FROM review_trees t
       LEFT JOIN review_tree_withdrawals w ON w.tree_id = t.id WHERE t.id = ?`).bind(id).first();
 }
-const pubTree = t => ({ id: t.id, genus: t.genus, title: t.title, sha256: t.sha256, tree_sha256: t.tree_sha256, bytes: t.bytes, tips: t.tips,
-  needs_review: t.needs_review, header: JSON.parse(t.header_json), uploaded_at: t.uploaded_at, withdrawn: t.withdrawn_at ? { reason: t.withdrawn_reason, at: t.withdrawn_at } : null });
+const headerOf = t => { try { return JSON.parse(t.header_json || '{}') || {}; } catch { return {}; } };
+export const seriesOf = t => headerOf(t).series || seriesOfId(t.id);
+const pubTree = t => ({ id: t.id, series: seriesOf(t), genus: t.genus, title: t.title, sha256: t.sha256, tree_sha256: t.tree_sha256, bytes: t.bytes, tips: t.tips,
+  needs_review: t.needs_review, header: headerOf(t), content_sha256: headerOf(t).content_sha256 || null, uploaded_at: t.uploaded_at,
+  withdrawn: t.withdrawn_at ? { reason: t.withdrawn_reason, at: t.withdrawn_at } : null });
+async function allTrees(env) {
+  return (await env.DB.prepare(`SELECT t.*, w.reason AS withdrawn_reason, w.at AS withdrawn_at FROM review_trees t
+      LEFT JOIN review_tree_withdrawals w ON w.tree_id = t.id ORDER BY t.uploaded_at, t.id`).all()).results;
+}
+// The revisions of a series, oldest first (withdrawn ones included; they keep their answers).
+async function seriesRows(env, series) { return (await allTrees(env)).filter(r => seriesOf(r) === series); }
+const newestLive = rows => rows.filter(r => !r.withdrawn_at).at(-1) || null;
+// An exact tree id, or a series name: then its newest revision that is not withdrawn.
+export async function resolveTree(env, key) {
+  const exact = await treeRow(env, key);
+  if (exact) return exact;
+  return newestLive(await seriesRows(env, key));
+}
+// The revisions whose answers count on tree t: t and the earlier revisions of its series.
+async function lineageIds(env, t) {
+  const ids = (await seriesRows(env, seriesOf(t))).filter(r => r.uploaded_at < t.uploaded_at || r.id === t.id).map(r => r.id);
+  return ids.includes(t.id) ? ids : [...ids, t.id];
+}
+const inList = ids => ids.map(() => '?').join(',');
 
 // Current answer per (tip, reviewer): the newest row, unless that row was taken back (retracted: a Set of answer ids).
 export function currentAnswers(rows, retracted = new Set()) {
@@ -40,11 +69,17 @@ export function currentAnswers(rows, retracted = new Set()) {
   for (const r of rows) cur.set(`${r.tip}|${r.reviewer_id}`, r);
   return [...cur.values()].filter(r => !retracted.has(r.id));
 }
-async function retractedIds(env, h, treeId) {
+async function retractedIds(env, h, ids) {
   if (!h.retractReady) return new Set();
-  return new Set((await env.DB.prepare('SELECT answer_id FROM tree_answer_retractions WHERE tree_id = ?').bind(treeId).all()).results.map(r => r.answer_id));
+  return new Set((await env.DB.prepare(`SELECT answer_id FROM tree_answer_retractions WHERE tree_id IN (${inList(ids)})`).bind(...ids).all()).results.map(r => r.answer_id));
 }
-async function alignmentInfo(env, id) {
+async function lineageAnswers(env, ids, extraWhere = '', extra = []) {
+  return (await env.DB.prepare(`SELECT a.*, r.display_name FROM tree_answers a JOIN reviewers r ON r.id = a.reviewer_id
+      WHERE a.tree_id IN (${inList(ids)}) ${extraWhere} ORDER BY a.id`).bind(...ids, ...extra).all()).results;
+}
+async function alignmentInfo(env, id, t) {
+  const emb = t && headerOf(t).alignment;
+  if (emb && emb.embedded) return { embedded: true, sha256: emb.sha256, sequences: emb.sequences, columns: emb.columns };
   if (!env.FILES || typeof env.FILES.head !== 'function') return null;
   const o = await env.FILES.head('trees/' + id + '/alignment');
   if (!o) return null;
@@ -60,7 +95,7 @@ export function tipOutcome(formal) {
   return { status: 'answered', formal: formal.length, choice: formal[0].choice, detail: formal[0].detail || null };
 }
 const pubAnswer = a => ({ id: a.id, tip: a.tip, reviewer: a.display_name, mode: a.mode, choice: a.choice, detail: a.detail, note: a.note,
-  batch: a.batch, tree_sha256: a.tree_sha256, created_at: a.created_at });
+  batch: a.batch, tree: a.tree_id, tree_sha256: a.tree_sha256, created_at: a.created_at });
 
 export async function reviewerRequest(request, env, me, parts, url, h) {
   const M = request.method;
@@ -69,34 +104,48 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
     const rows = (await env.DB.prepare(`SELECT t.*, w.reason AS withdrawn_reason, w.at AS withdrawn_at,
         (SELECT COUNT(DISTINCT tip) FROM tree_answers a WHERE a.tree_id = t.id) AS tips_answered
         FROM review_trees t LEFT JOIN review_tree_withdrawals w ON w.tree_id = t.id ${all ? '' : 'WHERE w.tree_id IS NULL'} ORDER BY t.genus, t.uploaded_at DESC`).all()).results;
-    return h.json({ storage_ready: !!env.FILES, trees: rows.map(r => ({ ...pubTree(r), tips_answered: r.tips_answered })) });
+    // newest: the revision /explorer/tree/?id=<series> opens; series_tips_answered counts answers on any of its revisions.
+    const newest = new Map(), answered = new Map();
+    for (const r of await allTrees(env)) if (!r.withdrawn_at) newest.set(seriesOf(r), r.id);
+    for (const a of (await env.DB.prepare('SELECT DISTINCT tree_id, tip FROM tree_answers').all()).results) {
+      const sr = rows.find(r => r.id === a.tree_id); const k = sr ? seriesOf(sr) : null;
+      if (k) (answered.get(k) || answered.set(k, new Set()).get(k)).add(a.tip);
+    }
+    return h.json({ storage_ready: !!env.FILES, trees: rows.map(r => ({ ...pubTree(r), tips_answered: r.tips_answered, newest: newest.get(seriesOf(r)) === r.id,
+      revisions: rows.filter(x => seriesOf(x) === seriesOf(r)).length, series_tips_answered: (answered.get(seriesOf(r)) || new Set()).size })) });
   }
-  const t = parts[1] ? await treeRow(env, parts[1]) : null;
+  const t = parts[1] ? await resolveTree(env, parts[1]) : null;
   if (!t) return h.err(404, 'no such tree');
   if (t.withdrawn_at && me.role !== 'owner') return h.err(410, `this tree was withdrawn: ${t.withdrawn_reason}`);
 
-  if (M === 'GET' && parts.length === 2) return h.json({ tree: { ...pubTree(t), alignment: await alignmentInfo(env, t.id) }, choices: TREE_CHOICES,
-    can_retract: !!h.retractReady, me: { role: me.role, formal_reviews_enabled: !!me.formal_reviews_enabled } });
+  if (M === 'GET' && parts.length === 2) {
+    const sr = await seriesRows(env, seriesOf(t)), nl = newestLive(sr);
+    return h.json({ tree: { ...pubTree(t), alignment: await alignmentInfo(env, t.id, t), requested: parts[1], newest: nl ? nl.id : null,
+      revisions: sr.filter(r => !r.withdrawn_at || me.role === 'owner' || r.id === t.id).map(r => ({ id: r.id, uploaded_at: r.uploaded_at, tips: r.tips,
+        needs_review: r.needs_review, withdrawn: !!r.withdrawn_at, carries_answers: r.uploaded_at <= t.uploaded_at })) },
+      choices: TREE_CHOICES, can_retract: !!h.retractReady, me: { role: me.role, formal_reviews_enabled: !!me.formal_reviews_enabled } });
+  }
   if (M === 'GET' && parts.length === 3 && parts[2] === 'alignment') {
     if (!env.FILES) return h.err(503, 'file storage is not set up (R2 binding FILES)');
     const o = await env.FILES.get('trees/' + t.id + '/alignment');
+    if (!o && headerOf(t).alignment && headerOf(t).alignment.embedded) return h.err(404, 'this tree carries its alignment inside the tree file');
     if (!o) return h.err(404, 'no alignment has been uploaded for this tree yet; the owner adds it on the set-up page');
     return new Response(o.body, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=3600',
       'x-sha256': (o.customMetadata && o.customMetadata.sha256) || '' } });
   }
   // Sequences people added to this tree (placement jobs that name it), for the viewer to draw.
-  if (M === 'GET' && parts.length === 3 && parts[2] === 'added') return h.jobsForTree(env, me, t.id, h);
+  if (M === 'GET' && parts.length === 3 && parts[2] === 'added') return h.jobsForTree(env, me, (await seriesRows(env, seriesOf(t))).map(r => r.id), h);
   // One tip's history: every answer and retraction (yours; the owner sees everyone's), oldest first.
   if (M === 'GET' && parts.length === 3 && parts[2] === 'history') {
     const tip = String(url.searchParams.get('tip') || '');
     if (!TIP.test(tip)) return h.err(400, 'name a tip');
     const owner = me.role === 'owner';
-    const rows = (await env.DB.prepare(`SELECT a.*, r.display_name FROM tree_answers a JOIN reviewers r ON r.id = a.reviewer_id
-        WHERE a.tree_id = ? AND a.tip = ? ${owner ? '' : 'AND a.reviewer_id = ?'} ORDER BY a.id`).bind(...(owner ? [t.id, tip] : [t.id, tip, me.id])).all()).results;
+    const ids = await lineageIds(env, t);
+    const rows = await lineageAnswers(env, ids, `AND a.tip = ? ${owner ? '' : 'AND a.reviewer_id = ?'}`, owner ? [tip] : [tip, me.id]);
     const rets = h.retractReady ? (await env.DB.prepare(`SELECT x.*, r.display_name FROM tree_answer_retractions x JOIN reviewers r ON r.id = x.reviewer_id
-        WHERE x.tree_id = ? AND x.tip = ? ${owner ? '' : 'AND x.reviewer_id = ?'} ORDER BY x.id`).bind(...(owner ? [t.id, tip] : [t.id, tip, me.id])).all()).results : [];
+        WHERE x.tree_id IN (${inList(ids)}) AND x.tip = ? ${owner ? '' : 'AND x.reviewer_id = ?'} ORDER BY x.id`).bind(...ids, ...(owner ? [tip] : [tip, me.id])).all()).results : [];
     const events = [...rows.map(a => ({ kind: 'answer', at: a.created_at, ...pubAnswer(a) })),
-      ...rets.map(x => ({ kind: 'retraction', at: x.created_at, id: x.id, answer_id: x.answer_id, reviewer: x.display_name, note: x.note }))]
+      ...rets.map(x => ({ kind: 'retraction', at: x.created_at, id: x.id, answer_id: x.answer_id, reviewer: x.display_name, note: x.note, tree: x.tree_id }))]
       .sort((a, b) => a.at.localeCompare(b.at) || (a.kind === 'answer' ? -1 : 1));
     return h.json({ tree: t.id, tip, events });
   }
@@ -107,9 +156,9 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
     return new Response(o.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=3600', 'x-sha256': t.sha256 } });
   }
   if (M === 'GET' && parts.length === 3 && parts[2] === 'answers') {
-    const rows = (await env.DB.prepare(`SELECT a.*, r.display_name FROM tree_answers a JOIN reviewers r ON r.id = a.reviewer_id
-        WHERE a.tree_id = ? ORDER BY a.id`).bind(t.id).all()).results;
-    const cur = currentAnswers(rows, await retractedIds(env, h, t.id));
+    const ids = await lineageIds(env, t);
+    const rows = await lineageAnswers(env, ids);
+    const cur = currentAnswers(rows, await retractedIds(env, h, ids));
     const byTip = {};
     for (const a of cur) (byTip[a.tip] ||= []).push(a);
     const mine = {}, tips = {};
@@ -123,7 +172,7 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
     // history: how many answers you have given about each tip (more than one means you changed your mind).
     const history = {};
     for (const a of rows) if (a.reviewer_id === me.id) history[a.tip] = (history[a.tip] || 0) + 1;
-    return h.json({ tree: t.id, mine, tips, history });
+    return h.json({ tree: t.id, revisions: ids, mine, tips, history });
   }
   if (M === 'POST' && parts.length === 3 && parts[2] === 'answers') return postAnswers(env, me, t, await request.json(), h);
   if (M === 'POST' && parts.length === 4 && parts[2] === 'answers' && parts[3] === 'retract') return retract(env, me, t, await request.json(), h);
@@ -168,8 +217,9 @@ async function retract(env, me, t, b, h) {
   if (t.withdrawn_at) return h.err(410, 'this tree has been withdrawn; answers are closed');
   const tips = Array.isArray(b && b.tips) ? [...new Set(b.tips.map(String))] : [];
   if (!tips.length || tips.length > MAX_BATCH || tips.some(x => !TIP.test(x))) return h.err(400, 'name the tips whose answers you take back');
-  const rows = (await env.DB.prepare('SELECT id, tip FROM tree_answers WHERE tree_id = ? AND reviewer_id = ? ORDER BY id').bind(t.id, me.id).all()).results;
-  const gone = await retractedIds(env, h, t.id);
+  const ids0 = await lineageIds(env, t);
+  const rows = (await env.DB.prepare(`SELECT id, tip FROM tree_answers WHERE tree_id IN (${inList(ids0)}) AND reviewer_id = ? ORDER BY id`).bind(...ids0, me.id).all()).results;
+  const gone = await retractedIds(env, h, ids0);
   const newest = new Map(); for (const r of rows) newest.set(r.tip, r.id);
   const ids = tips.map(tip => [tip, newest.get(tip)]).filter(([, id]) => id && !gone.has(id));
   if (!ids.length) return h.err(400, 'you have no current answer about those tips');
@@ -187,7 +237,7 @@ async function retract(env, me, t, b, h) {
 }
 
 // Owner: upload a tree file (raw bytes; X-Tree-Meta carries the summary the set-up page read from it).
-export async function upload(request, env, me, h) {
+export async function upload(request, env, me, h, publisher = false) {
   if (!env.FILES) return h.err(503, 'file storage is not set up yet: add an R2 bucket binding named FILES to the Pages project (see explorer/PLACEMENT.md)');
   let meta;
   try { meta = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(request.headers.get('X-Tree-Meta') || ''), c => c.charCodeAt(0)))); }
@@ -200,7 +250,19 @@ export async function upload(request, env, me, h) {
   if (!/^[0-9a-f]{64}$/.test(meta && meta.tree_sha256 || '')) e.push('tree_sha256 is required');
   if (!Number.isInteger(meta && meta.tips) || meta.tips < 3) e.push('tips must be a count');
   if (!Number.isInteger(meta && meta.needs_review) || meta.needs_review < 0) e.push('needs_review must be a count');
+  const series = (meta && meta.series) || (meta && ID.test(meta.id || '') ? seriesOfId(meta.id) : '');
+  if (!SERIES.test(series)) e.push('series must be a short lowercase name such as "pluteus"');
+  else if (meta.series && !String(meta.id).startsWith(series + '-')) e.push(`the id must start with the series name ("${series}-")`);
+  if (meta && meta.content_sha256 !== undefined && meta.content_sha256 !== null && !/^[0-9a-f]{64}$/.test(meta.content_sha256)) e.push('content_sha256 must be a SHA-256');
+  const al = meta && meta.alignment;
+  if (al !== undefined && al !== null && !(al.embedded === true && /^[0-9a-f]{64}$/.test(al.sha256 || '') && Number.isInteger(al.sequences) && Number.isInteger(al.columns)))
+    e.push('alignment must be {embedded: true, sha256, sequences, columns}');
+  if (publisher && !(meta && meta.series && meta.content_sha256)) e.push('the publisher must send series and content_sha256');
   if (e.length) return h.err(400, 'the tree was not added', e);
+  if (meta.content_sha256) {
+    const nl = newestLive(await seriesRows(env, series));
+    if (nl && headerOf(nl).content_sha256 === meta.content_sha256) return h.err(409, `unchanged: ${nl.id} is the newest ${series} revision and has the same content`);
+  }
   const declared = Number(request.headers.get('content-length') || 0);
   if (declared > MAX_TREE_BYTES) return h.err(413, `tree files can be at most ${MAX_TREE_BYTES / 1048576} MB`);
   const bytes = new Uint8Array(await request.arrayBuffer());
@@ -210,13 +272,16 @@ export async function upload(request, env, me, h) {
   if (digest !== meta.sha256) return h.err(400, 'the file changed on the way (its fingerprint does not match); try again');
   if (await env.DB.prepare('SELECT id FROM review_trees WHERE id = ? OR sha256 = ?').bind(meta.id, digest).first()) return h.err(409, `tree ${meta.id} (or this exact file) is already uploaded; tree files are immutable`);
   await env.FILES.put('trees/' + meta.id, bytes, { sha256: digest, customMetadata: { genus: meta.genus, contract: TREE_CONTRACT } });
-  const header = { built: meta.built || null, exporter: meta.exporter || null, source: meta.source || null, counts: meta.counts || null };
+  const header = { built: meta.built || null, exporter: meta.exporter || null, source: meta.source || null, counts: meta.counts || null,
+    series, content_sha256: meta.content_sha256 || null, alignment: al ? { embedded: true, sha256: al.sha256, sequences: al.sequences, columns: al.columns } : null,
+    uploaded_via: publisher ? 'publisher' : 'set-up page' };
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO review_trees (id, genus, contract, title, sha256, tree_sha256, bytes, tips, needs_review, header_json, uploaded_by, uploaded_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(meta.id, meta.genus, TREE_CONTRACT, meta.title, digest, meta.tree_sha256, bytes.byteLength, meta.tips, meta.needs_review,
       JSON.stringify(header), me.email, now()),
-    await h.auditStmt(env, me.email, 'upload review tree', meta.id, { sha256: digest, tips: meta.tips, needs_review: meta.needs_review })]);
-  return h.json({ added: true, id: meta.id, sha256: digest }, 201);
+    await h.auditStmt(env, me.email, publisher ? 'publish review tree revision' : 'upload review tree', meta.id,
+      { sha256: digest, series, content_sha256: meta.content_sha256 || null, tips: meta.tips, needs_review: meta.needs_review })]);
+  return h.json({ added: true, id: meta.id, series, sha256: digest, link: `/explorer/tree/?id=${series}` }, 201);
 }
 
 export async function ownerRequest(request, env, me, parts, h) {
@@ -234,13 +299,13 @@ export async function ownerRequest(request, env, me, parts, h) {
   if (M === 'PUT' && parts.length === 3 && parts[2] === 'alignment') return uploadAlignment(request, env, me, t, h);
   if (M === 'GET' && parts.length === 3 && parts[2] === 'ledger') {
     // Every reviewer's current answer, for the placement engine to read back (contract mv-tree-answers/1).
-    const rows = (await env.DB.prepare(`SELECT a.*, r.display_name FROM tree_answers a JOIN reviewers r ON r.id = a.reviewer_id
-        WHERE a.tree_id = ? ORDER BY a.id`).bind(t.id).all()).results;
-    const cur = currentAnswers(rows, await retractedIds(env, h, t.id));
+    const ids = await lineageIds(env, t);
+    const rows = await lineageAnswers(env, ids);
+    const cur = currentAnswers(rows, await retractedIds(env, h, ids));
     const byTip = {};
     for (const a of cur) (byTip[a.tip] ||= []).push(a);
-    return h.json({ contract: 'mv-tree-answers/1', tree: t.id, genus: t.genus, tree_file_sha256: t.sha256, exported: now(),
-      rule: 'current answer per reviewer per tip (a taken-back answer is no answer); only formal answers count; a tip with different formal answers is disputed',
+    return h.json({ contract: 'mv-tree-answers/1', tree: t.id, series: seriesOf(t), revisions: ids, genus: t.genus, tree_file_sha256: t.sha256, exported: now(),
+      rule: 'current answer per reviewer per tip, over this revision and the earlier revisions of its series (each answer names the revision it was given on); a taken-back answer is no answer; only formal answers count; a tip with different formal answers is disputed',
       tips: Object.fromEntries(Object.entries(byTip).map(([tip, as]) => [tip, { outcome: tipOutcome(as.filter(a => a.mode === 'formal')), answers: as.map(pubAnswer) }])) });
   }
   return h.err(404, 'no such endpoint');
@@ -271,4 +336,33 @@ async function uploadAlignment(request, env, me, t, h) {
     columns: String(meta.columns), filename: String(meta.filename || '').slice(0, 200), uploaded_at: at, uploaded_by: me.email } });
   await h.audit(env, me.email, 'upload tree alignment', t.id, { sha256: digest, sequences: meta.sequences, columns: meta.columns, bytes: bytes.byteLength });
   return h.json({ added: true, sha256: digest }, 201);
+}
+
+// ---------------------------------------------------------------- the publisher (scripts/publish_trees.py, run by GitHub)
+// Its own Cloudflare Access service token; env.PUBLISHER_CLIENT_ID names it. Without that variable everything here is
+// refused (fail closed). It may only: GET publish/trees/<series> (which revision is newest) and PUT publish/trees (add a
+// revision). It cannot read answers, files or anything else, and other tokens cannot use these addresses.
+export async function publisherRequest(request, env, parts, h) {
+  const M = request.method;
+  if (!env.PUBLISHER_CLIENT_ID) return h.err(503, 'the website does not know the publisher yet (PUBLISHER_CLIENT_ID; see docs/publishing-trees.md)');
+  const token = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (!token) return h.err(401, 'sign-in required (Cloudflare Access service token)');
+  let payload;
+  try { payload = await h.verifyAccessPayload(token, env); } catch (e) { return h.err(401, 'sign-in could not be verified', String(e.message || e)); }
+  if (payload.email || payload.common_name !== env.PUBLISHER_CLIENT_ID) return h.err(403, 'only the publisher can use these endpoints');
+  const applied = await h.migrated(env);
+  if (!applied || !applied.some(m => m.id === '0008_tree_reviews')) return h.err(503, 'the database needs the tree-review update; the owner applies it on the set-up page');
+  const me = { email: 'publisher (GitHub)', role: 'publisher' };
+  if (M === 'GET' && parts[0] === 'trees' && parts.length === 2) {
+    if (!SERIES.test(parts[1])) return h.err(400, 'name a series');
+    const rows = await seriesRows(env, parts[1]), nl = newestLive(rows);
+    if (!nl) return h.err(404, 'no such series');
+    return h.json({ series: parts[1], revisions: rows.length,
+      newest: { id: nl.id, sha256: nl.sha256, content_sha256: headerOf(nl).content_sha256 || null, uploaded_at: nl.uploaded_at } });
+  }
+  if (M === 'PUT' && parts[0] === 'trees' && parts.length === 1) {
+    if (!(request.headers.get('content-type') || '').startsWith('application/octet-stream')) return h.err(415, 'uploads must be sent as application/octet-stream');
+    return upload(request, env, me, h, true);
+  }
+  return h.err(404, 'no such endpoint');
 }

@@ -255,3 +255,110 @@ test('six-locus tree: a branch finds its gene and site concordance whichever sid
   assert.deepEqual(concordanceOf(cde, tips, bundle), { gCF: 50, sCF: 41.2 });   // same branch, larger side
   assert.equal(concordanceOf(ab, tips, {}), null);                                  // ITS trees carry none
 });
+
+// ---------------------------------------------------------------- series, revisions, carried answers, the publisher
+import { seriesOfId } from '../contract/treereview.js';
+import { movedTips } from '../contract/treeposition.js';
+const PUBLISHER = 'publisher-client-id.access';
+const pubToken = (cn = PUBLISHER) => keys.sign(undefined, { common_name: cn });
+const pubReq = (method, path, { token = pubToken(), raw, headers = {}, e = env, contentType = 'application/octet-stream' } = {}) =>
+  onRequest({ request: new Request(`${ORIGIN}/api/explorer/publish/${path}`, { method, raw, body: raw,
+    headers: { ...(token ? { 'Cf-Access-Jwt-Assertion': token } : {}), ...(method !== 'GET' ? { 'content-type': contentType } : {}), ...headers } }), env: e })
+    .then(async r => { const t = await r.text(); let b = null; try { b = JSON.parse(t); } catch {} return { status: r.status, body: b, text: t }; });
+function revision(id, newick, content) {
+  const b = { ...bundle, id, series: 'otherg', newick, content_sha256: content };
+  const t = JSON.stringify(b), by = new TextEncoder().encode(t);
+  const s = crypto.createHash('sha256').update(by).digest('hex');
+  return { b, by, sha: s, meta: { ...meta, id, sha256: s, series: 'otherg', content_sha256: content } };
+}
+const r1 = revision('otherg-2026-12-01-11111111', bundle.newick, '1'.repeat(64));
+// Revision 2: XX000004.1 now sits with alpha instead of beta.
+const r2 = revision('otherg-2026-12-02-22222222', '(OUT0001:0.2,((XX000001.1:0.01,XX000002.1:0.01,XX000004.1:0.01)99/100:0.05,XX000003.1:0.06)100/100:0.1);', '2'.repeat(64));
+const publish = (rev, token) => pubReq('PUT', 'trees', { token, raw: rev.by, headers: { 'X-Tree-Meta': Buffer.from(JSON.stringify(rev.meta)).toString('base64') } });
+
+test('series: names come from the upload, or from the id for older trees', () => {
+  assert.equal(seriesOfId('pluteus-2026-12-08-r5'), 'pluteus');
+  assert.equal(seriesOfId('pluteus-2026-12-08-1e70ec4f'), 'pluteus');
+  assert.equal(seriesOfId('camarophyllopsis-va01-2026-12-14'), 'camarophyllopsis-va01');
+  assert.equal(seriesOfId('panaeolus-multilocus-2026-12-14'), 'panaeolus-multilocus');
+});
+
+test('publisher: refused without PUBLISHER_CLIENT_ID, for people and for other tokens', async () => {
+  assert.equal((await pubReq('GET', 'trees/otherg')).status, 503);
+  env.PUBLISHER_CLIENT_ID = PUBLISHER;
+  assert.equal((await pubReq('GET', 'trees/otherg', { token: keys.sign(OWNER) })).status, 403, 'a person, even the owner');
+  assert.equal((await pubReq('GET', 'trees/otherg', { token: pubToken('someone-else.access') })).status, 403);
+  assert.equal((await pubReq('GET', 'trees/otherg', { token: null })).status, 401);
+  assert.equal((await pubReq('GET', 'trees/otherg')).status, 404, 'no such series yet');
+  assert.equal((await pubReq('GET', `trees/${bundle.id}/answers`)).status, 404, 'it cannot read answers');
+  assert.equal((await pubReq('GET', `trees/${bundle.id}/file`)).status, 404, 'or files');
+  const noSeries = { ...r1.meta }; delete noSeries.content_sha256;
+  assert.equal((await pubReq('PUT', 'trees', { raw: r1.by, headers: { 'X-Tree-Meta': Buffer.from(JSON.stringify(noSeries)).toString('base64') } })).status, 400);
+  assert.equal((await pubReq('PUT', 'trees', { raw: r1.by, contentType: 'application/json', headers: { 'X-Tree-Meta': Buffer.from(JSON.stringify(r1.meta)).toString('base64') } })).status, 415);
+  const bad = await pubReq('PUT', 'trees', { raw: r1.by, headers: { 'X-Tree-Meta': Buffer.from(JSON.stringify({ ...r1.meta, id: 'pluteus-2026-12-01-11111111' })).toString('base64') } });
+  assert.equal(bad.status, 400, 'the id must start with the series name');
+});
+
+test('publisher: adds revisions, refuses unchanged content, says which is newest', async () => {
+  const a = await publish(r1);
+  assert.equal(a.status, 201, a.text);
+  assert.equal(a.body.link, '/explorer/tree/?id=otherg');
+  // a reviewer answers on revision 1
+  assert.equal((await as(R2, 'POST', `trees/${r1.b.id}/answers`, { tree_sha256: r1.sha, tips: ['XX000004.1'], choice: 'rename', detail: 'Testgenus beta' })).status, 201);
+  assert.equal((await as(R2, 'POST', `trees/${r1.b.id}/answers`, { tree_sha256: r1.sha, tips: ['XX000002.1'], choice: 'use' })).status, 201);
+  const n = await pubReq('GET', 'trees/otherg');
+  assert.equal(n.body.newest.id, r1.b.id);
+  assert.equal(n.body.newest.content_sha256, r1.meta.content_sha256);
+  const same = revision('otherg-2026-12-01-11111112', bundle.newick, '1'.repeat(64));
+  assert.equal((await publish(same)).status, 409, 'same content as the newest: nothing to add');
+  assert.equal((await publish(r2)).status, 201);
+  assert.equal((await pubReq('GET', 'trees/otherg')).body.newest.id, r2.b.id);
+  const audit = (await as(OWNER, 'GET', 'audit')).body;
+  if (audit && audit.events) assert.ok(audit.events.some(e => e.action === 'publish review tree revision' && e.actor === 'publisher (GitHub)'));
+});
+
+test('permanent link: ?id=<series> opens the newest revision; answers carry forward and keep their revision', async () => {
+  const t = await as(R2, 'GET', 'trees/otherg');
+  assert.equal(t.status, 200, t.text);
+  assert.equal(t.body.tree.id, r2.b.id);
+  assert.equal(t.body.tree.series, 'otherg');
+  assert.equal(t.body.tree.newest, r2.b.id);
+  assert.deepEqual(t.body.tree.revisions.map(r => r.id), [r1.b.id, r2.b.id]);
+  const old = await as(R2, 'GET', `trees/${r1.b.id}`);
+  assert.equal(old.body.tree.id, r1.b.id, 'an exact id still opens that revision');
+  assert.equal(old.body.tree.newest, r2.b.id);
+  const f = await as(R2, 'GET', 'trees/otherg/file');
+  assert.equal(f.status, 200); assert.equal(JSON.parse(f.text).id, r2.b.id);
+  const ans = await as(R2, 'GET', `trees/${r2.b.id}/answers`);
+  assert.equal(ans.body.mine['XX000004.1'].choice, 'rename', 'carried from revision 1');
+  assert.equal(ans.body.mine['XX000004.1'].tree, r1.b.id, 'and still says where it was given');
+  assert.deepEqual(ans.body.revisions, [r1.b.id, r2.b.id]);
+  // answers on the older revision do not see later ones
+  assert.equal((await as(R2, 'POST', `trees/${r2.b.id}/answers`, { tree_sha256: r2.sha, tips: ['XX000002.1'], choice: 'exclude' })).status, 201);
+  assert.equal((await as(R2, 'GET', `trees/${r1.b.id}/answers`)).body.mine['XX000002.1'].choice, 'use');
+  assert.equal((await as(R2, 'GET', `trees/${r2.b.id}/answers`)).body.mine['XX000002.1'].choice, 'exclude');
+  // the history spans revisions; taking back a carried answer works on the new revision
+  const h = await as(R2, 'GET', `trees/${r2.b.id}/history?tip=XX000002.1`);
+  assert.deepEqual(h.body.events.map(e => e.tree), [r1.b.id, r2.b.id]);
+  assert.equal((await as(R2, 'POST', `trees/${r2.b.id}/answers/retract`, { tips: ['XX000004.1'] })).status, 200);
+  assert.equal((await as(R2, 'GET', `trees/${r2.b.id}/answers`)).body.mine['XX000004.1'], undefined);
+  // the ledger spans revisions too
+  const l = await as(OWNER, 'GET', `trees/${r2.b.id}/ledger`);
+  assert.deepEqual(l.body.revisions, [r1.b.id, r2.b.id]);
+  assert.equal(l.body.series, 'otherg');
+  // the list marks the newest revision of each series
+  const list = (await as(R2, 'GET', 'trees')).body.trees.filter(x => x.series === 'otherg');
+  assert.deepEqual(list.map(x => [x.id, x.newest, x.revisions]), [[r2.b.id, true, 2], [r1.b.id, false, 2]]);
+  // withdrawing the newest sends the permanent link back to the one before
+  assert.equal((await as(OWNER, 'POST', `trees/${r2.b.id}/withdraw`, { reason: 'test' })).status, 200);
+  assert.equal((await as(R2, 'GET', 'trees/otherg')).body.tree.id, r1.b.id);
+});
+
+test('moved: a tip whose neighbours changed between revisions (not when tips were only added, or the tree rerooted)', () => {
+  // XX000004.1 left beta for alpha: it moved, beta lost its neighbour, and alpha's two tips gained one.
+  assert.deepEqual([...movedTips(r1.b.newick, r2.b.newick, ['XX000001.1', 'XX000002.1', 'XX000003.1', 'XX000004.1'])].sort(),
+    ['XX000001.1', 'XX000002.1', 'XX000003.1', 'XX000004.1']);
+  const t = '((A:1,B:1):1,(C:1,(D:1,E:1):1):1,F:1);';
+  assert.equal(movedTips(t, '(F:1,((B:1,A:1):1,((E:1,D:1):1,C:1):1):1);', 'ABCDEF'.split('')).size, 0);
+  assert.equal(movedTips(t, '(((A:1,N:1):1,B:1):1,(C:1,(D:1,E:1):1):1,F:1);', 'ABCDEF'.split('')).size, 0);
+});

@@ -125,13 +125,16 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
 
 // Jobs that added sequences to one reviewer tree: the caller's own (the owner sees everyone's), newest first, with
 // what the viewer needs to draw them. Results are returned whole (they are small) so the panel can show the evidence.
-export async function jobsForTree(env, me, treeId, h) {
+// treeIds: the tree's revisions (sequences added on any revision of a series are drawn on all of them: the graft finds
+// the branch by its tips, not by the file).
+export async function jobsForTree(env, me, treeIds, h) {
   const owner = me.role === 'owner';
+  const ids = Array.isArray(treeIds) ? treeIds : [treeIds];
   const rows = (await env.DB.prepare(`SELECT j.id, j.title, j.job_json, j.submitted_by, j.submitted_at, ${STATUS_SQL} AS status,
       r.result_json, r.sha256 AS result_sha256, r.created_at AS result_at
       FROM placement_jobs j LEFT JOIN placement_results r ON r.job_id = j.id
-      WHERE json_extract(j.job_json, '$.review_tree.id') = ? ${owner ? '' : 'AND j.submitted_by = ?'} ORDER BY j.id DESC LIMIT 100`)
-    .bind(...(owner ? [treeId] : [treeId, me.email])).all()).results;
+      WHERE json_extract(j.job_json, '$.review_tree.id') IN (${ids.map(() => '?').join(',')}) ${owner ? '' : 'AND j.submitted_by = ?'} ORDER BY j.id DESC LIMIT 100`)
+    .bind(...ids, ...(owner ? [] : [me.email])).all()).results;
   return h.json({ jobs: rows.map(r => {
     const job = JSON.parse(r.job_json);
     return { id: r.id, title: r.title, status: statusOf(r.status), submitted_at: r.submitted_at, submitted_by: owner ? r.submitted_by : undefined,

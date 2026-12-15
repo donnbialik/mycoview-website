@@ -6,17 +6,22 @@ import { api, apiText, post, esc, $, whoami, showError } from './common.js';
 import { TREE_CHOICES, ASSESSMENTS, needsName } from '../../../explorer/contract/treereview.js';
 import * as T from './treetools.js';
 import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources } from '../../../explorer/contract/placement.js';
-import { graftPlacements } from '../../../explorer/contract/treeposition.js';
+import { graftPlacements, movedTips } from '../../../explorer/contract/treeposition.js';
 import { openAlignment } from './treealign.js';
 
 const P = new URLSearchParams(location.search);
-const treeId = P.get('id');
+// The link names a series ("pluteus": always the newest revision) or one revision. Once the tree is open, every call
+// uses the revision it opened (treeId), so a revision published meanwhile can't mix with this one.
+const linkId = P.get('id');
+let treeId = linkId;
 const DOCUMENTED = new Set(['type', 'published', 'expert_vouchered', 'expert_unvouchered']);
 const PROV_SHORT = { type: 'type', published: 'published', expert_vouchered: 'expert + specimen', expert_unvouchered: 'expert', sequence_derived: 'named from DNA', pipeline_override: 'tool', unknown: 'unknown', added: 'added sequence' };
-const COLORS = { agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8', added: '#c2185b' };
+const COLORS = { agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8', added: '#c2185b', moved: '#b8860b' };
 const DOCS = 'https://github.com/donnbialik/mycoview-placement/blob/main/docs/reading-a-result.md';
 let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, viewer, order = [], openTip = null, openClade = null, zones = [];
 let canRetract = false, addedJobs = [], drawnNewick = null, addedNote = '';
+let moved = new Set();            // tips whose carried answer (given on an earlier revision) now sits among other neighbours
+const revDate = id => { const r = ((meta && meta.revisions) || []).find(x => x.id === id); return r ? r.uploaded_at.slice(0, 10) : ''; };
 const extraAln = new Map();       // added tip id -> { sequence, alignment_sha256 } for the alignment view
 
 const fmtN = n => Number(n).toLocaleString('en-US');
@@ -36,9 +41,10 @@ async function sha256Hex(text) {
 // ------------------------------------------------------------------ list of trees
 async function showList() {
   $('pick').hidden = false;
-  const { trees } = await api('trees');
-  $('treeRows').innerHTML = trees.length ? trees.map(t => `<tr><td><a href="/explorer/tree/?id=${encodeURIComponent(t.id)}"><strong>${esc(t.title)}</strong></a><div class="small muted">${esc(t.id)}</div></td>
-    <td class="gr-n">${fmtN(t.tips)}</td><td class="gr-n tv-red">${fmtN(t.needs_review)}</td><td class="gr-n">${fmtN(t.tips_answered)}</td><td class="small">${esc(t.uploaded_at.slice(0, 10))}</td></tr>`).join('')
+  // One row per tree (series), for its newest revision; the link is the permanent one.
+  const trees = (await api('trees')).trees.filter(t => t.newest !== false);
+  $('treeRows').innerHTML = trees.length ? trees.map(t => `<tr><td><a href="/explorer/tree/?id=${encodeURIComponent(t.series || t.id)}"><strong>${esc(t.title)}</strong></a><div class="small muted">${esc(t.series || t.id)}${t.revisions > 1 ? ` · revision ${t.revisions}` : ''}</div></td>
+    <td class="gr-n">${fmtN(t.tips)}</td><td class="gr-n tv-red">${fmtN(t.needs_review)}</td><td class="gr-n">${fmtN(t.series_tips_answered ?? t.tips_answered)}</td><td class="small">${esc(t.uploaded_at.slice(0, 10))}</td></tr>`).join('')
     : '<tr><td colspan="5" class="muted">No tree has been uploaded yet. The owner uploads one on the set-up page.</td></tr>';
 }
 
@@ -53,14 +59,14 @@ function label(id) {
 function stateOf(id) {
   if (tips[id] && tips[id].provenance === 'added') return 'added';
   const mine = answers.mine[id];
-  if (mine) return mine.choice;
+  if (mine) return mine.tree && mine.tree !== treeId && moved.has(id) ? 'moved' : mine.choice;
   if (review[id]) return review[id].tree_agrees ? 'agrees' : 'review';
   if (DOCUMENTED.has(tips[id] && tips[id].provenance) && ['type', 'published'].includes(tips[id].provenance)) return 'documented';
   return null;
 }
 function paint() {
   const sets = { Default: [] }, colors = { Default: '#1f77b4' };
-  const names = { agrees: 'Tree agrees', review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published', added: 'Added sequence' };
+  const names = { agrees: 'Tree agrees', review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published', added: 'Added sequence', moved: 'You: answered, tip moved since' };
   for (const k of Object.keys(names)) { sets[names[k]] = []; colors[names[k]] = COLORS[k]; }
   for (const id of Object.keys(tips)) { const s = stateOf(id); if (s) sets[names[s]].push(id); }
   viewer.restoreSelectionSets({ sets, colors, active: 'Default' });
@@ -99,7 +105,7 @@ function scrollNow(id) {
   el.classList.add('tv-flash'); setTimeout(() => el.classList.remove('tv-flash'), 1800);
 }
 function setUrl() {
-  const u = new URL(location.href); u.searchParams.set('id', treeId);
+  const u = new URL(location.href); u.searchParams.set('id', linkId);
   if (openTip) u.searchParams.set('tip', openTip); else u.searchParams.delete('tip');
   history.replaceState(null, '', u);
 }
@@ -180,6 +186,7 @@ function openTipPanel(id, scroll = true) {
       ${paperHtml(id)}
       ${bundle.tip_notes && bundle.tip_notes[id] ? `<p class="small">${linkify(bundle.tip_notes[id])}</p>` : ''}
       ${t.source === 'genbank' ? `<div class="tv-links"><a href="https://www.ncbi.nlm.nih.gov/nuccore/${esc(id)}" target="_blank" rel="noopener noreferrer">GenBank record ↗</a></div>` : ''}`}
+    ${mine && mine.tree && mine.tree !== treeId ? `<div class="xp-msg ${moved.has(id) ? 'warn' : 'info'} small">You gave this answer on an earlier revision of the tree (${esc(revDate(mine.tree) || mine.tree)}); it still counts here.${moved.has(id) ? ' <strong>Since then this tip sits among different neighbours</strong>: please look again, and answer again or take it back if the new position changes your mind.' : ' The tip has the same neighbours as then.'}</div>` : ''}
     ${mine ? `<div class="xp-msg info small">Your answer: <strong>${esc(TREE_CHOICES[mine.choice])}</strong>${mine.detail ? ` <em>${esc(mine.detail)}</em>` : ''} (${esc(mine.mode)}, ${esc(mine.created_at.slice(0, 10))}). Changed your mind? Give a new answer below and it replaces this one${canRetract && me.role !== 'observer' ? ', or <button type="button" class="secondary tv-inline" id="retract">take it back</button> to leave the tip unanswered' : ''}. Earlier answers are kept in the history.</div>` : ''}
     ${(answers.history || {})[id] ? `<details class="small" id="histBox"><summary>Your answer history on this tip (${answers.history[id]} answer${answers.history[id] > 1 ? 's' : ''})</summary><div id="hist" class="muted">Loading…</div></details>` : ''}
     <p class="small"><button type="button" class="secondary tv-inline" id="alnNear" title="The bases of this sequence next to the tips around it">Show its alignment with its neighbours</button></p>
@@ -200,7 +207,7 @@ function wireHistory(id) {
       const h = await api(`trees/${encodeURIComponent(treeId)}/history?tip=${encodeURIComponent(id)}`);
       box.dataset.loaded = '1';
       $('hist').innerHTML = `<ol>${h.events.map(e => e.kind === 'answer'
-        ? `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}: <strong>${esc(TREE_CHOICES[e.choice] || e.choice)}</strong>${e.detail ? ` <em>${esc(e.detail)}</em>` : ''} <span class="pill ${esc(e.mode)}">${esc(e.mode)}</span>${e.batch ? ' (clade answer)' : ''}${e.note ? `<div>${esc(e.note)}</div>` : ''}</li>`
+        ? `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}${e.tree && e.tree !== treeId ? ` <span class="muted">(earlier revision)</span>` : ''}: <strong>${esc(TREE_CHOICES[e.choice] || e.choice)}</strong>${e.detail ? ` <em>${esc(e.detail)}</em>` : ''} <span class="pill ${esc(e.mode)}">${esc(e.mode)}</span>${e.batch ? ' (clade answer)' : ''}${e.note ? `<div>${esc(e.note)}</div>` : ''}</li>`
         : `<li>${esc(e.at.slice(0, 16).replace('T', ' '))}${me.role === 'owner' ? ` · ${esc(e.reviewer)}` : ''}: <strong>took the answer back</strong>${e.note ? ` (${esc(e.note)})` : ''}</li>`).join('')}</ol>
         <p>Times are UTC. Only the newest answer counts; nothing is ever deleted.</p>`;
     } catch (e) { $('hist').textContent = e.message; }
@@ -252,8 +259,10 @@ function next() {
 
 async function showViewer() {
   $('viewer').hidden = false;
-  meta = (await api(`trees/${encodeURIComponent(treeId)}`)).tree;
+  meta = (await api(`trees/${encodeURIComponent(linkId)}`)).tree;
+  treeId = meta.id;
   $('title').textContent = meta.title;
+  revisionNote();
   const text = await apiText(`trees/${encodeURIComponent(treeId)}/file`);
   if (await sha256Hex(text) !== meta.sha256) throw new Error('the tree file did not arrive intact (its fingerprint does not match); reload the page');
   bundle = JSON.parse(text);
@@ -316,7 +325,7 @@ async function showViewer() {
   order = viewer.getVisibleTipOrder();
   relabel();
   setTypeMarks();
-  zones = T.loadZones(treeId); if (zones.length) T.applyZones(viewer, zones);
+  zones = T.loadZones(meta.series || treeId); if (!zones.length) zones = T.loadZones(treeId); if (zones.length) T.applyZones(viewer, zones);
   if (addedJobs.some(j => !j.result && ['waiting', 'claimed', 'running'].includes(j.status))) pollAdded();
   $('agesBox').hidden = !bundle.clock;
   $('autoZones').textContent = (bundle.sections || []).length ? 'Colour sections' : 'Colour main clades';
@@ -324,6 +333,38 @@ async function showViewer() {
   document.querySelector('.tv-tools').scrollIntoView({ block: 'start', behavior: 'smooth' });
   const start = P.get('tip');
   if (start && tips[start]) setTimeout(() => openTipPanel(start), 300);
+  checkMoved();
+}
+
+// Which revision this is, and whether a newer one exists (the permanent link always opens the newest).
+function revisionNote() {
+  const revs = meta.revisions || [], i = revs.findIndex(r => r.id === meta.id);
+  const el = $('revision'); if (!el) return;
+  if (revs.length < 2 && meta.newest === meta.id) { el.hidden = true; return; }
+  el.hidden = false;
+  const link = `/explorer/tree/?id=${encodeURIComponent(meta.series)}`;
+  el.innerHTML = (meta.newest && meta.newest !== meta.id
+    ? `<strong>This is an older revision</strong> (${esc(meta.uploaded_at.slice(0, 10))}). <a href="${link}">Open the newest</a>: your answers come with you. `
+    : `Revision ${i + 1} of ${revs.length}, published ${esc(meta.uploaded_at.slice(0, 10))}. `)
+    + `<span class="muted">Answers given on earlier revisions count here too; the permanent link is <a href="${link}">${esc(location.origin + link)}</a>.</span>`;
+}
+// Carried answers: compare each earlier revision's tree with this one, and mark tips whose neighbours changed.
+// Runs after the tree is drawn (an earlier Pluteus revision is a 2 MB download).
+async function checkMoved() {
+  const carried = Object.values(answers.mine || {}).filter(a => a.tree && a.tree !== treeId);
+  if (!carried.length) return;
+  const byRev = new Map(); for (const a of carried) (byRev.get(a.tree) || byRev.set(a.tree, []).get(a.tree)).push(a.tip);
+  const found = new Set(); let unchecked = 0;
+  for (const [rev, ids] of byRev) {
+    try {
+      const old = JSON.parse(await apiText(`trees/${encodeURIComponent(rev)}/file`));
+      for (const id of movedTips(old.newick, bundle.newick, ids)) found.add(id);
+    } catch { unchecked += ids.length; }       // a withdrawn revision can't be read: those answers stay unmarked
+  }
+  moved = found; paint();
+  const n = carried.length;
+  $('progress').insertAdjacentHTML('beforeend', `<div class="small">${fmtN(n)} of your answers come from earlier revisions${found.size ? `; <strong style="color:${COLORS.moved}">${fmtN(found.size)} of those tips moved</strong> (gold): worth another look` : ', none of those tips moved'}${unchecked ? ` (${fmtN(unchecked)} could not be checked)` : ''}.</div>`);
+  if (openTip && byRev.size) openTipPanel(openTip, false);
 }
 
 function afterLayout() {
@@ -362,7 +403,7 @@ function zoneControls(leafIds) {
 }
 function wireZoneControls(leafIds) {
   const key = [...leafIds].sort().join('|');
-  const save = () => { T.saveZones(treeId, zones); T.applyZones(viewer, zones); };
+  const save = () => { T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones); };
   $('panelBody').querySelectorAll('.tv-swatch').forEach(b => b.addEventListener('click', () => {
     let z = zones.find(x => [...x.ids].sort().join('|') === key);
     if (!z) { z = { id: 'z' + Date.now().toString(36), ids: leafIds.slice() }; zones.push(z); }
@@ -375,7 +416,7 @@ function wireZoneControls(leafIds) {
 function autoColour() {
   const { zones: auto, notes } = T.autoZones(viewer, bundle, tips, ingroupNode());
   zones = zones.filter(z => !z.auto).concat(auto);
-  T.saveZones(treeId, zones); T.applyZones(viewer, zones);
+  T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones);
   $('panel').hidden = false; openTip = null; setUrl();
   $('panelBody').innerHTML = `<h2>Colour zones</h2><p class="small">${auto.length} zone${auto.length === 1 ? '' : 's'} drawn.</p><ul class="small">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
     ${(bundle.sections || []).length ? `<p class="small"><a href="${esc(bundle.sections[0].url)}" target="_blank" rel="noopener noreferrer">The classification used ↗</a></p>` : ''}
@@ -547,7 +588,8 @@ function showAlignment(ids, preferred = null) {
     return;
   }
   const tipsWanted = ids.filter(x => tips[x]).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  openAlignment({ treeId, expected: declared || null, recorded: meta.alignment && meta.alignment.sha256, tips: tipsWanted, order, preferred,
+  openAlignment({ treeId, expected: declared || null, recorded: meta.alignment && meta.alignment.sha256, embedded: bundle.alignment && bundle.alignment.data_gz_base64,
+    tips: tipsWanted, order, preferred,
     labelOf: id => { const t = tips[id] || {}; return t.provenance === 'added' ? `★ ${t.name} (added, job #${t.job})` : `${acc(id)} ${t.name || ''} · ${PROV_SHORT[t.provenance] || t.provenance || ''}`; },
     extra: extraAln, onError: showError });
 }
@@ -582,7 +624,7 @@ function wire() {
   $('group').addEventListener('change', () => { if (!viewer) return; const n = T.setGrouped(viewer, $('group').checked, tips, review); $('groupN').textContent = $('group').checked ? `(${fmtN(n)})` : ''; order = viewer.getVisibleTipOrder(); });
   $('ages').addEventListener('change', () => viewer && T.drawAges($('ages').checked, bundle.clock, ingroupNode()));
   $('autoZones').addEventListener('click', () => viewer && autoColour());
-  $('clearZones').addEventListener('click', () => { if (!viewer) return; zones = []; T.saveZones(treeId, zones); T.applyZones(viewer, zones); });
+  $('clearZones').addEventListener('click', () => { if (!viewer) return; zones = []; T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones); });
   $('overview').addEventListener('click', () => viewer && overview());
   $('ovlClose').addEventListener('click', () => { $('ovl').hidden = true; });
   window.addEventListener('resize', () => { if (!$('ovl').hidden) overview(); });

@@ -21,16 +21,22 @@ async function gunzip(buf) {
 
 // expected: the SHA-256 the tree file declares for its alignment file (null when the tree file predates alignments;
 // then the fingerprint recorded at upload is used, and the page says so).
-export async function loadAlignment(treeId, expected, recorded) {
+// embedded: the compressed alignment carried inside the tree file (base64), when the exporter put it there; then nothing
+// is downloaded.
+export async function loadAlignment(treeId, expected, recorded, embedded = null) {
   if (cache && cache.treeId === treeId) return cache;
-  const r = await fetch(`/api/explorer/trees/${encodeURIComponent(treeId)}/alignment`, { credentials: 'same-origin' });
-  if (!r.ok) {
-    let msg = `HTTP ${r.status}`; try { msg = (await r.json()).error || msg; } catch {}
-    throw new Error(msg);
+  let buf, header = null;
+  if (embedded) buf = Uint8Array.from(atob(embedded), c => c.charCodeAt(0)).buffer;
+  else {
+    const r = await fetch(`/api/explorer/trees/${encodeURIComponent(treeId)}/alignment`, { credentials: 'same-origin' });
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`; try { msg = (await r.json()).error || msg; } catch {}
+      throw new Error(msg);
+    }
+    buf = await r.arrayBuffer(); header = r.headers.get('x-sha256');
   }
-  const buf = await r.arrayBuffer();
   const sha = await sha256Hex(buf);
-  const want = expected || recorded || r.headers.get('x-sha256');
+  const want = expected || recorded || header;
   if (want && sha !== want) throw new Error('the alignment file did not arrive intact (its fingerprint does not match); reload the page');
   const bytes = new Uint8Array(buf);
   const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzip(buf) : new TextDecoder().decode(bytes);
@@ -44,7 +50,7 @@ export async function loadAlignment(treeId, expected, recorded) {
 
 // Opens Alan's viewer on some tips. tips: ids to show, in tree order. labelOf(id) -> the row's display name.
 // extra: Map(id -> { sequence, alignment_sha256 }) for added sequences. preferred: a tip to mark (the one clicked).
-export function openAlignment({ treeId, expected, recorded, tips, order, labelOf, extra = new Map(), preferred = null, onError }) {
+export function openAlignment({ treeId, expected, recorded, embedded = null, tips, order, labelOf, extra = new Map(), preferred = null, onError }) {
   if (!window.DikaryaAlignmentViewer) { onError && onError(new Error('the alignment viewer did not load; reload the page')); return; }
   window.DikaryaAlignmentViewer.open({
     jobId: treeId,
@@ -53,7 +59,7 @@ export function openAlignment({ treeId, expected, recorded, tips, order, labelOf
     preferredName: preferred,
     loadAlignment: async payload => {
       try {
-        const a = await loadAlignment(treeId, expected, recorded);
+        const a = await loadAlignment(treeId, expected, recorded, embedded);
         const want = payload.tip_names && payload.tip_names.length ? payload.tip_names : payload.tree_order;
         const warnings = [], sequences = [];
         let missing = 0, otherAln = 0;

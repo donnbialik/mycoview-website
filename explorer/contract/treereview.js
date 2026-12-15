@@ -95,3 +95,11 @@ export function validateTreeBundle(b) {
 
 // The tip ids a reviewer may answer about (every tip; the red ones are only where to start).
 export const tipIdsOf = b => b.tips.map(t => t[0]);
+
+// A tree's SERIES: its permanent name ("pluteus"), shared by all its revisions. /explorer/tree/?id=<series> opens the
+// newest revision. The exporter writes it into the tree file and the upload; trees uploaded before series existed get
+// it from their id: "<series>-<build date>" with an optional "-r<N>" (by hand) or "-<8 hex>" (scripts/publish_trees.py).
+export const SERIES = /^[a-z0-9][a-z0-9-]{1,50}$/;
+export function seriesOfId(id) {
+  return String(id).replace(/-\d{4}-\d{2}-\d{2}(-r\d+|-[0-9a-f]{8})?$/, '');
+}
