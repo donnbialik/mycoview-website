@@ -43,9 +43,11 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <button type="button" class="secondary" id="share" title="Copy a link to this tree (and the open tip)">Copy link</button>
       <button type="button" id="addSeqs" title="Paste sequences (or iNaturalist / GenBank numbers) and see where they land on this tree">+ Add sequences</button>
       <button type="button" class="secondary" id="pubBtn" title="A folder for a paper: sequence table, tree (Newick, NEXUS), alignments, methods with citations, figure. A draft until the tree is rebuilt with the reviewers' answers">Download draft</button>
+      <button type="button" class="secondary" id="myVer" title="Your own version of this tree: leave tips out, rename them, choose your outgroup, then download it or have it rebuilt. Only you see it; the master tree stays as it is">My version</button>
       <button type="button" class="secondary" id="alnBtn" title="Show the alignment of the selected tips (A). Select by dragging a box on an empty part of the tree, or right-click a clade">Alignment</button>
       <label class="tv-check"><input type="checkbox" id="labelsProv" checked /> show what each name rests on</label>
     </div>
+    <div class="tv-verbar small" id="verBar" hidden></div>
     <div class="tv-tools tv-tools2">
       <label class="tv-check" title="Fold every clade whose tips all carry the same name into one triangle; untick to unfold them all"><input type="checkbox" id="group" /> group same-name tips into triangles <span id="groupN" class="muted"></span></label>
       <label class="tv-check" title="Draw the sequences you added (magenta ★); untick to see the reference tree alone"><input type="checkbox" id="showAdded" checked /> show added sequences</label>
@@ -62,6 +64,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <span><i class="tv-dot blue"></i> type or published</span>
         <span><i class="tv-dot black"></i> not up for review</span>
         <span><i class="tv-dot added"></i> added sequence</span>
+        <span><i class="tv-dot dropped"></i> left out of your version</span>
         <span title="You answered on an earlier revision, and the tip now sits among different neighbours"><i class="tv-dot moved"></i> your answer, tip moved</span>
       </span>
     </div>
@@ -181,6 +184,13 @@ import '../../../scripts/explorer/tree.js';
   .tv-dot.grey { background: #8c8c8c; } .tv-dot.blue { background: #1f5fa8; }
   .tv-dot.pale { background: #6fa53a; } .tv-dot.black { background: #222; } .tv-dot.added { background: #c2185b; } .tv-dot.moved { background: #b8860b; }
   .tv-rev { margin-top: 4px; }
+  .tv-dot.dropped { background: #c4c4c4; }
+  .tv-verbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: -4px 0 10px; padding: 8px 12px; border-radius: 8px; background: #eef3fb; border-left: 4px solid #1f5fa8; color: #111418; }
+  .tv-verbar[hidden] { display: none; }
+  .tv-views { display: inline-flex; flex-wrap: wrap; gap: 10px; }
+  .tv-views label { display: inline-flex; gap: 4px; align-items: center; }
+  .tv-ver { margin: 10px 0; padding: 8px 10px; border-radius: 6px; background: #eef3fb; border-left: 3px solid #1f5fa8; color: #111418; }
+  .tv-ver button { margin: 4px 4px 0 0; }
   .tv-recs { margin-top: 6px; } .tv-recs details { margin-top: 2px; }
   .tv-steps { padding-left: 20px; margin: 8px 0 12px; } .tv-steps li { margin-bottom: 8px; }
   .tv-cmds { white-space: pre-wrap; word-break: break-all; font-size: 11px; background: #f4f4f4; color: #222; padding: 8px; border-radius: 4px; max-height: 260px; overflow: auto; }

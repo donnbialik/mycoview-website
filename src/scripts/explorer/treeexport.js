@@ -54,6 +54,15 @@ export function newickToNexus(newick, tipIds, title) {
     + `begin trees;\n  [Node labels: SH-aLRT/UFBoot support, as IQ-TREE wrote them.]\n  tree mycoview = [&R] ${quoted};\nend;\n`;
 }
 
+// The tree with tips labelled <name>_<accession>, characters Newick cannot hold replaced by _.
+export function namedNewick(bundle) {
+  const F = bundle.tip_fields, iName = F.indexOf('name'), names = new Map(bundle.tips.map(t => [String(t[0]), t[iName]]));
+  const clean = x => String(x).replace(/[\s(),:;[\]'"]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  return bundle.newick.trim().replace(/;?$/, ';').replace(/([(,])([^(),:;]+)/g, (m, p, id) => {
+    const k = id.trim(); return names.has(k) ? `${p}${clean(`${names.get(k) || ''}_${k.replace(/^inat_/, 'iNat')}`)}` : m;
+  }) + '\n';
+}
+
 // ---------------------------------------------------------------- alignments
 export function locusRanges(bundle) {
   const out = []; let at = 1;
@@ -77,14 +86,15 @@ const OUTCOME = { use: 'confirmed', rename: 'name corrected', exclude: "marked d
 
 export function sequenceTable(bundle, tipOutcomes = {}) {
   const F = bundle.tip_fields, loci = bundle.loci || [];
-  const head = ['tip', 'name', 'name_evidence', 'type', 'voucher', 'role', ...(loci.length ? loci.map(l => `${l}_record`) : ['record']),
+  const V = bundle.version, master = (V && V.master_names) || {};
+  const head = ['tip', 'name', ...(V ? ['name_in_master_tree'] : []), 'name_evidence', 'type', 'voucher', 'role', ...(loci.length ? loci.map(l => `${l}_record`) : ['record']),
     'paper', 'paper_url', 'flagged_for_review', 'review_status', 'reviewed_name'];
   const rows = [head];
   for (const row of bundle.tips) {
     const t = Object.fromEntries(F.map((f, i) => [f, row[i]])), r = (bundle.review || {})[t.id], p = (bundle.papers || {})[t.id] || {};
     const o = (tipOutcomes[t.id] || {}).outcome || {};
     const recs = new Map(((bundle.tip_records || {})[t.id] || []).map(([l, label]) => [l, label]));
-    rows.push([t.id, t.name, EVIDENCE[t.provenance] || t.provenance, t.provenance === 'type' ? 'yes' : '', t.specimen || '', t.role,
+    rows.push([t.id, t.name, ...(V ? [master[t.id] || t.name] : []), EVIDENCE[t.provenance] || t.provenance, t.provenance === 'type' ? 'yes' : '', t.specimen || '', t.role,
       ...(loci.length ? loci.map(l => recs.get(l) || '') : [t.id]), p.cite || '', p.url || '', r ? (r.assessment || 'yes') : '',
       o.status === 'answered' ? OUTCOME[o.choice] || o.choice : o.status === 'disputed' ? 'disputed' : r ? 'open' : '',
       o.status === 'answered' && o.choice === 'rename' ? o.detail || '' : '']);
@@ -95,7 +105,7 @@ export function sequenceTable(bundle, tipOutcomes = {}) {
 export function methodsText(bundle) {
   const m = bundle.methods, refs = new Map();
   const cite = cs => (cs || []).map(c => { refs.set(c.doi, c.ref); return c.ref.split(',')[0]; }).join('; ');
-  const lines = [`# ${isFinal(bundle) ? '' : 'DRAFT '}Methods: ${bundle.title}`, '',
+  const lines = [`# ${{ final: '', draft: 'DRAFT ', pruned: 'PRUNED (not rebuilt) ', rebuilt: '' }[packageStatus(bundle)]}Methods: ${bundle.title}`, '',
     '_A starting point for your methods section, written from the build\'s own record. Edit it to your journal\'s style; check every value against your analysis._', ''];
   if (m && Array.isArray(m.steps)) {
     for (const s of m.steps) lines.push(`**${s.title}.** ${s.program ? `${s.program}${s.version ? ' ' + s.version : ''}. ` : ''}${s.text}${(s.cite || []).length ? ` (${cite(s.cite)})` : ''}`, '');
@@ -110,6 +120,10 @@ export function methodsText(bundle) {
 // A package is FINAL only when the tree file says the reviewers' answers were applied and the tree rebuilt from them
 // (review_applied, written by that rebuild); until then every package is a draft, whatever has been answered.
 export const isFinal = bundle => !!(bundle.review_applied && bundle.review_applied.rebuilt);
+// What a package is: the master tree (final or draft), or a person's own version (pruned from the master, or rebuilt
+// from its kept tips by the analysis computer; myversion.js versionBundle).
+export const packageStatus = bundle => bundle.version ? (bundle.version.kind === 'rebuilt' ? 'rebuilt' : 'pruned') : isFinal(bundle) ? 'final' : 'draft';
+const SUFFIX = { final: '', draft: '-DRAFT', pruned: '-PRUNED', rebuilt: '-REBUILT' };
 export function reviewCounts(bundle, tipOutcomes = {}) {
   const ids = bundle.tips.map(t => t[0]), flagged = Object.keys(bundle.review || {});
   const o = id => ((tipOutcomes[id] || {}).outcome || {});
@@ -118,25 +132,42 @@ export function reviewCounts(bundle, tipOutcomes = {}) {
     disputed: flagged.filter(id => o(id).status === 'disputed').length,
     excluded: ids.filter(id => o(id).status === 'answered' && o(id).choice === 'exclude').length };
 }
+function versionHead(bundle, counts) {
+  const V = bundle.version, rb = V.rebuild || {};
+  const what = `${V.dropped} of the master tree's ${V.master_tips} tips left out, ${V.renamed} renamed${V.outgroup.length ? `, rooted on ${V.outgroup.length} outgroup tip${V.outgroup.length > 1 ? 's' : ''} you chose` : ''}`;
+  const review = counts.flagged ? ` Of the ${counts.flagged} tips flagged for review that you kept, ${counts.open} still have no answer.` : '';
+  return V.kind === 'rebuilt'
+    ? [`**Your version "${esc1(V.name)}", REBUILT** on ${String(rb.created_at || '').slice(0, 10)} by the analysis computer from the ${counts.tips} tips you kept (${what}). `
+      + `The tree, its branch lengths and its support values were inferred again from these tips alone (model ${esc1(rb.model || bundle.model || '')}); see \`methods.md\`.${review}`, '',
+      ...(rb.warnings && rb.warnings.length ? ['Warnings from the rebuild:', ...rb.warnings.map(w => `- ${esc1(w)}`), ''] : [])]
+    : [`> **Your version "${esc1(V.name)}", PRUNED, NOT REBUILT.** ${what}. The tips were cut out of the finished master tree: branch lengths and support values `
+      + 'are the master tree\'s, measured with every tip present, and can differ once the tree is inferred from these tips alone. '
+      + `For a paper, press "Rebuild my version" on the tree page (or re-run the analysis on these tips with the commands in \`methods.md\`).${review}`, '',
+      ...(V.reroot && !V.reroot.exact ? [`> Your outgroup is not one group on this tree, so the root was put above the smallest group that holds all of it, which also holds ${V.reroot.extra.length} other tip(s): ${V.reroot.extra.slice(0, 10).join(', ')}${V.reroot.extra.length > 10 ? ', …' : ''}.`, ''] : [])];
+}
 function readme(bundle, meta, files, counts, site) {
-  const loci = bundle.loci || [], final = isFinal(bundle);
-  return [`# ${final ? '' : 'DRAFT: '}${bundle.title}`, '',
-    ...(final ? [`**Final**: built after the reviewers' answers were applied (${esc1(bundle.review_applied.note || '')}).`, '']
+  const loci = bundle.loci || [], final = isFinal(bundle), V = bundle.version;
+  return [`# ${({ final: '', draft: 'DRAFT: ', pruned: 'PRUNED (not rebuilt): ', rebuilt: '' })[packageStatus(bundle)]}${bundle.title}`, '',
+    ...(V ? versionHead(bundle, counts) : final ? [`**Final**: built after the reviewers' answers were applied (${esc1(bundle.review_applied.note || '')}).`, '']
       : ['> **DRAFT. Not for publication as it stands.** The tree has not yet been rebuilt with the reviewers\' answers. '
         + `${counts.open ? `${counts.open} of the ${counts.flagged} flagged tips still have no answer${counts.disputed ? `, and ${counts.disputed} have answers that disagree` : ''}. ` : `All ${counts.flagged} flagged tips have an answer${counts.disputed ? ` (${counts.disputed} disputed)` : ''}. `}`
         + 'When every flagged tip is answered, the owner applies the answers and the tree is rebuilt; packages downloaded from that revision are final.', '']),
-    `Revision \`${bundle.id}\` of the MycoView reviewer tree \`${meta.series || bundle.id}\`, downloaded ${new Date().toISOString().slice(0, 10)} from ${site}.`, '',
+    V ? `A personal version of revision \`${V.master_id}\` of the MycoView reviewer tree \`${meta.series || V.master_id}\`, downloaded ${new Date().toISOString().slice(0, 10)} from ${site}. The master tree and other people's work are unchanged.${V.note ? ` Your note: ${esc1(V.note)}` : ''}`
+      : `Revision \`${bundle.id}\` of the MycoView reviewer tree \`${meta.series || bundle.id}\`, downloaded ${new Date().toISOString().slice(0, 10)} from ${site}.`, '',
     '## Status: read this first', '',
     `This tree is **computationally generated**. ${counts.flagged} of ${counts.tips} tips are flagged for expert review; reviewers have answered ${counts.answered} of those so far`
       + `${counts.excluded ? `, and marked ${counts.excluded} "don't use"` : ''}. The review status of every tip is in \`table_sequences.csv\`.`,
-    'Before publishing, resolve the flagged tips, drop the ones you would not use, and **re-run the analysis** without them (the commands are in `methods.md`): removing tips from a finished tree is not the same as building it without them.', '',
+    V && V.kind === 'rebuilt' ? 'Before publishing, check the flagged tips you kept and the warnings above, and cite the programs in `credits.md`.'
+      : 'Before publishing, resolve the flagged tips, drop the ones you would not use, and **re-run the analysis** without them (the commands are in `methods.md`): removing tips from a finished tree is not the same as building it without them.', '',
     '## Files', '', ...files.map(([f, what]) => `- \`${f}\`: ${what}`), '',
     '## Depositing', '',
     'Most journals want the alignment and tree in a permanent public archive (for example Zenodo, Dryad or TreeBASE), cited in the paper, and the GenBank accession of every sequence in a table. '
       + 'Check your journal\'s instructions for authors; requirements differ.', '',
     '## Notes', '',
-    ...(loci.length ? [`- The combined alignment is the trimmed concatenation the tree was inferred from, loci in this order: ${locusRanges(bundle).map(([l, a, b]) => `${l} ${a}-${b}`).join(', ')}. A specimen without a locus has gaps there.`]
+    ...(V && V.kind === 'rebuilt' ? [`- The alignment is exactly what the rebuild analysed: ${esc1((bundle.alignment && bundle.alignment.about) || '')}`]
+      : loci.length ? [`- The combined alignment is the trimmed concatenation the tree was inferred from, loci in this order: ${locusRanges(bundle).map(([l, a, b]) => `${l} ${a}-${b}`).join(', ')}. A specimen without a locus has gaps there.`]
       : ['- The alignment is the MAFFT output **before** trimAl; the tree was inferred after trimAl -gappyout (see `methods.md`). Run that command on it to get the exact columns used.']),
+    ...(V && Object.keys(V.master_names || {}).length ? ['- Renamed tips: `name` is your name for the tip, `name_in_master_tree` the name the master tree gives it.'] : []),
     '- Tip names are GenBank accessions (iNaturalist observations as inat_<number>). The sequence table gives each tip\'s name and evidence.',
     '- Node labels in the tree files are support values: SH-aLRT/UFBoot.',
     '- `checksums.sha256` lists a SHA-256 for every file.', ''].join('\n');
@@ -145,18 +176,19 @@ function readme(bundle, meta, files, counts, site) {
 // Everything in the package, as [{ name, data }]. alignmentRows: Map(tip -> aligned sequence) or null. svg: the drawn
 // tree as SVG text, or null. tipOutcomes: answers.tips from the page (what this reader may see).
 export async function buildPackage({ bundle, meta = {}, tipOutcomes = {}, alignmentRows = null, svg = null, site = 'https://mycoview.com' }) {
-  const dir = `${bundle.id}-publication${isFinal(bundle) ? '' : '-DRAFT'}`, ids = bundle.tips.map(t => t[0]);
-  const files = [], list = [];
+  const dir = `${bundle.id}-publication${SUFFIX[packageStatus(bundle)]}`, ids = bundle.tips.map(t => t[0]);
+  const files = [], list = [], V = bundle.version;
   const add = (name, data, what) => { files.push({ name: `${dir}/${name}`, data }); list.push([name, what]); };
   add('table_sequences.csv', sequenceTable(bundle, tipOutcomes), 'one row per tip: name, the evidence for the name, type status, voucher, GenBank record(s) per locus, source paper, and its review status');
   add('tree.nwk', bundle.newick.trim().replace(/;?$/, ';') + '\n', 'the tree in Newick, with SH-aLRT/UFBoot support as node labels');
   add('tree.nex', newickToNexus(bundle.newick, ids, bundle.title), 'the same tree in NEXUS');
+  add('tree_with_names.nwk', namedNewick(bundle), 'the same tree with each tip labelled name_accession (for drawing a figure; the other files use the accession alone)');
   if (bundle.outgroups && bundle.outgroups.length) add('outgroup.txt', bundle.outgroups.map(o => o.replace(/^genbank:/, '')).join('\n') + '\n', 'the tips the tree is rooted on');
   if (alignmentRows && alignmentRows.size) {
     const rows = ids.filter(id => alignmentRows.has(id)).map(id => [id, alignmentRows.get(id)]);
     const parts = locusRanges(bundle).filter(([, a, b]) => b >= a);
-    const stem = parts.length ? 'alignment_combined' : 'alignment';
-    add(`${stem}.fasta`, fasta(rows), parts.length ? 'the combined alignment the tree was inferred from (FASTA)' : 'the alignment (FASTA; before trimming, see the notes below)');
+    const stem = parts.length ? 'alignment_combined' : 'alignment', exact = V && V.kind === 'rebuilt';
+    add(`${stem}.fasta`, fasta(rows), exact ? 'the alignment the rebuilt tree was inferred from (FASTA)' : parts.length ? 'the combined alignment the tree was inferred from (FASTA)' : 'the alignment (FASTA; before trimming, see the notes below)');
     add(`${stem}.nex`, nexusData(rows, parts), 'the same alignment in NEXUS' + (parts.length ? ', with a charset per locus' : ''));
     add(`${stem}.phy`, phylip(rows), 'the same alignment in relaxed PHYLIP');
     if (parts.length) {

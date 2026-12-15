@@ -19,6 +19,7 @@ import * as Q from './decisions.js';
 import * as WS from './workingset.js';
 import * as PJ from './placementjobs.js';
 import * as TR from './treereview.js';
+import * as TV from './treeversions.js';
 import * as MB from './members.js';
 import * as AS from './accesssync.js';
 
@@ -223,7 +224,7 @@ export async function onRequest(context) {
   const parts = url.pathname.replace(/^\/api\/explorer\/?/, '').replace(/\/$/, '').split('/').filter(Boolean).map(decodeURIComponent);
   const M = request.method;
   if (!env.DB) return err(503, 'the Explorer database is not bound (D1 binding "DB")');
-  if (parts[0] === 'worker') return PJ.workerRequest(request, env, parts.slice(1), { json, err, raw, auditStmt, verifyAccessPayload, migrated });
+  if (parts[0] === 'worker') return PJ.workerRequest(request, env, parts.slice(1), { json, err, raw, audit, auditStmt, verifyAccessPayload, migrated, rebuilds: TV.workerRequest });
   if (parts[0] === 'publish') return TR.publisherRequest(request, env, parts.slice(1), { json, err, raw, auditStmt, verifyAccessPayload, migrated });
   let who;
   try { who = await identify(request, env); } catch (e) { return err(401, 'sign-in could not be verified', String(e.message || e)); }
@@ -383,6 +384,8 @@ export async function onRequest(context) {
     if (!trReady && parts[0] === 'trees') return err(503, 'the database needs the tree-review update; the owner applies it on the set-up page');
     if (parts[0] === 'trees') {
       if (M === 'PUT' && parts.length === 1) return me.role === 'owner' ? await TR.upload(request, env, me, H) : err(403, 'only the owner can upload trees');
+      // Personal versions ("My version"): each person's own, never the master tree (treeversions.js; needs the 0012 update).
+      if (parts[2] === 'versions') return await TV.request(request, env, me, parts, { ...H, versionsReady: applied.some(m => m.id === '0012_tree_versions') });
       // Retractions (taking an answer back) need the 0011 update; everything else works without it.
       const TH = { ...H, retractReady: applied.some(m => m.id === '0011_tree_answer_retractions'), jobsForTree: PJ.jobsForTree };
       if ((M === 'POST' && parts[2] === 'withdraw') || (M === 'GET' && parts[2] === 'ledger') || (M === 'PUT' && parts[2] === 'alignment'))
