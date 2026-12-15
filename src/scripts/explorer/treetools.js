@@ -207,6 +207,41 @@ export function drawGroupLabels(tips, review) {
   });
 }
 
+// The viewer places colour zones (and other clade annotations) from the tips it has drawn. Tips folded into a triangle
+// are not drawn, so a zone around a clade that holds a triangle used to stop short of it, or not match at all. Add
+// every folded tip back at its own spot inside its triangle (the layout still gives it one), so a zone covers its
+// triangles exactly as it covers ordinary tips.
+export function includeFoldedTips(viewer) {
+  const build = viewer && viewer._buildAnnotationGeometry;
+  if (typeof build !== 'function' || build.foldedTips) return;
+  const patched = function (svg) {
+    const geo = build.call(this, svg);
+    if (!geo) return geo;
+    const rows = geo.tipOrder.map((id, i) => ({ id, y: geo.positions.get(id).y, right: geo.tipRights[i] }));
+    let added = 0;
+    svg.selectAll('path.clade').each(d => {
+      if (!d || !d.collapsed || d.hidden) return;
+      leavesOf(d).forEach(n => {
+        const id = this._getNodeId(n);
+        if (!id || geo.positions.has(id) || typeof n.x !== 'number') return;
+        rows.push({ id, y: n.x, right: null }); geo.positions.set(id, { y: n.x }); added += 1;
+      });
+    });
+    if (!added) return geo;
+    // Rebuild the row order with the folded tips in it (duplicate ids keep their first row, as the viewer does).
+    rows.sort((a, b) => a.y - b.y); // stable: drawn rows keep their order
+    geo.positions.clear(); geo.tipOrder.length = 0; geo.tipRights.length = 0;
+    rows.forEach(r => {
+      if (!geo.positions.has(r.id)) geo.positions.set(r.id, { y: r.y, index: geo.tipOrder.length });
+      geo.tipOrder.push(r.id); geo.tipRights.push(r.right);
+    });
+    this._lastAnnotationPositions = geo.positions;
+    return geo;
+  };
+  patched.foldedTips = true;
+  viewer._buildAnnotationGeometry = patched;
+}
+
 // ------------------------------------------------------------------ colour zones
 export const ZONE_COLORS = ['#3b6fb6', '#2f8f83', '#c08a2e', '#b8536b', '#7a5aa6', '#4a8b4a', '#a8503c', '#2b7f9e'];
 const LAYER = { id: 'tv-zones', name: 'Colour zones', visible: true, order: 1 };

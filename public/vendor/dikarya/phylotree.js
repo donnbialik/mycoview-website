@@ -10569,7 +10569,10 @@
         .attr("class", this.css_classes["clade"])
         .merge(collapsed_clades)
         .attr("d", function(d) {
-          return (d.collapsed_clade ? d.collapsed_clade : d.collapsed_clade = spline(d.collapsed));
+          // MycoView 12/15/26: always redraw from the current layout. Upstream reused the shape cached at the
+          // first draw, so after any relayout (width +/-, more clades folded, colour zones) every folded clade
+          // stayed where the tree used to be.
+          return (d.collapsed_clade = spline(d.collapsed));
         });
     }
   }
