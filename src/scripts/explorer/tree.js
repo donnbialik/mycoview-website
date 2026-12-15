@@ -293,6 +293,7 @@ async function showViewer() {
   window.VIEW_ONLY = true;
   // Show every support value (the viewer hides those under 70 by default): weak ones are where advice helps most.
   viewer = new window.DikaryaTreeViewer('tree-container', {}, { layout: 'linear', bootstrapThreshold: 0 });
+  T.includeFoldedTips(viewer);
   window.dikaryaViewer = viewer;      // the alignment viewer reads clade colours from it
   // The right-click menu's "Copy sequence name": the accession (or iNat number) and name of the tip, or of every selected tip.
   viewer.setCopySequenceNameHandler((node, nodes) => {
