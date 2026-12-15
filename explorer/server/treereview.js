@@ -114,9 +114,14 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
     return h.json({ storage_ready: !!env.FILES, trees: rows.map(r => ({ ...pubTree(r), tips_answered: r.tips_answered, newest: newest.get(seriesOf(r)) === r.id,
       revisions: rows.filter(x => seriesOf(x) === seriesOf(r)).length, series_tips_answered: (answered.get(seriesOf(r)) || new Set()).size })) });
   }
-  const t = parts[1] ? await resolveTree(env, parts[1]) : null;
+  let t = parts[1] ? await resolveTree(env, parts[1]) : null;
   if (!t) return h.err(404, 'no such tree');
-  if (t.withdrawn_at && me.role !== 'owner') return h.err(410, `this tree was withdrawn: ${t.withdrawn_reason}`);
+  if (t.withdrawn_at && me.role !== 'owner') {
+    // An old link to a withdrawn revision opens the newest live revision of the same tree, so links already sent keep working.
+    const nl = newestLive(await seriesRows(env, seriesOf(t)));
+    if (!nl) return h.err(410, `this tree was withdrawn: ${t.withdrawn_reason}`);
+    t = nl;
+  }
 
   if (M === 'GET' && parts.length === 2) {
     const sr = await seriesRows(env, seriesOf(t)), nl = newestLive(sr);
