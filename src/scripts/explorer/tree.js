@@ -11,6 +11,7 @@ import { openAlignment, loadAlignment } from './treealign.js';
 import { buildPackage, zip, isFinal, reviewCounts } from './treeexport.js';
 import { normaliseState, validateState, versionNewick, MIN_REBUILD_TIPS } from '../../../explorer/contract/treeversion.js';
 import { versionBundle, rowsFromGzBase64, versionCounts } from './myversion.js';
+import * as OV from './treeoverview.js';
 
 const P = new URLSearchParams(location.search);
 // The link names a series ("pluteus": always the newest revision) or one revision. Once the tree is open, every call
@@ -176,7 +177,7 @@ function openTipPanel(id, scroll = true) {
   $('panel').hidden = false;
   $('panelBody').innerHTML = `
     <h2><em>${esc(t.name || id)}</em></h2>
-    <div class="small">${esc(acc(id))}${t.specimen ? ` · voucher ${esc(t.specimen)}` : ''} · <span class="pill ${r ? 'conflict' : 'agree'}">${esc(PROV_SHORT[t.provenance] || t.provenance)}</span>${t.copies ? ` · ${t.copies} identical sequence${t.copies > 1 ? 's' : ''} share this tip` : ''}</div>
+    <div class="small">${esc(acc(id))}${t.specimen ? ` · voucher ${esc(t.specimen)}` : ''} · <span class="pill ${r ? 'conflict' : 'agree'}">${esc(PROV_SHORT[t.provenance] || t.provenance)}</span>${t.copies ? ` · ${t.copies} identical sequence${t.copies > 1 ? 's' : ''} share this tip` : ''}${t.country ? ` · collected in ${esc([t.country, t.region].filter(Boolean).join(', '))}${t.year ? ` in ${esc(t.year)}` : ''}` : ''}</div>
     ${specimenRecords(id)}
     ${verTipHtml(id)}
     ${r ? `<div class="tv-assess ${esc(r.assessment)}"><strong>${esc(ASSESSMENTS[r.assessment] || 'Needs review')}.</strong> ${esc(r.concern)}</div>
@@ -189,7 +190,7 @@ function openTipPanel(id, scroll = true) {
         ${ctx.nearest_documented ? `<p class="small">Nearest documented: <a href="#" data-goto="${esc(ctx.nearest_documented.tip)}"><em>${esc(ctx.nearest_documented.name)}</em> ${esc(acc(ctx.nearest_documented.tip))}</a> (${esc(PROV_SHORT[ctx.nearest_documented.provenance] || '')}), ${dist(ctx.nearest_documented.distance)}.</p>` : ''}` : ''}
       ${paperHtml(id)}
       <h3>Check it</h3><div class="tv-links">${(r.links || []).map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)} ↗</a>`).join('')}</div>
-      ${r.copies && r.copies.length ? `<h3>Identical sequences on this tip</h3><ul class="small">${r.copies.slice(0, 20).map(c => `<li>${esc(c[1])} ${esc(c[0].split(':')[1] || c[0])} (${esc(PROV_SHORT[c[2]] || c[2])})</li>`).join('')}</ul>` : ''}`
+      ${r.copies && r.copies.length ? `<h3>Identical sequences on this tip</h3><ul class="small">${r.copies.slice(0, 20).map(c => `<li>${esc(c[1])} ${esc(c[0].split(':')[1] || c[0])} (${esc(PROV_SHORT[c[2]] || c[2])}${c[3] ? `, ${esc(c[3])}` : ''})</li>`).join('')}</ul>` : ''}`
     : `<p class="small">This tip does not need review: ${esc(PROV_SHORT[t.provenance] === 'unknown' ? 'it is not a GenBank record' : 'its name rests on ' + (PROV_SHORT[t.provenance] || t.provenance))}. You can still answer if you see a problem.</p>
       ${paperHtml(id)}
       ${bundle.tip_notes && bundle.tip_notes[id] ? `<p class="small">${linkify(bundle.tip_notes[id])}</p>` : ''}
@@ -528,9 +529,22 @@ function autoColour() {
     <p class="small muted">Press the same button again to take these colours off. To colour any other clade, click its branching point and pick a colour. "Clear colours" removes them all.</p>`;
 }
 function overview() {
-  $('ovl').hidden = false;
-  const n = T.drawOverview($('ovlCanvas'), { tips, colorOf: stateOf, zones, grouped: $('group').checked, from: ingroupNode(), onPick: id => { $('ovl').hidden = true; openTipPanel(id); } });
-  $('ovlNote').textContent = `The genus: ${fmtN(n)} rows${$('group').checked ? ' (same-name groups folded)' : ' (tick "group same-name tips" for fewer rows)'}; outgroup left out. Click anywhere to go to that place in the tree.`;
+  OV.openOverview({
+    from: ingroupNode() || T.rootOf(), tips, review, zones, grouped: $('group').checked, colors: COLORS, colorOf: stateOf,
+    supportOf: n => T.supportOf(viewer, n), papers: bundle.papers || {}, loci: bundle.loci || [], acc, provShort: PROV_SHORT,
+    ageHtml: bundle.clock ? n => (T.nodeDepth(n) < 0.0005 ? '<h3>Approximate age</h3><p class="small muted">Too young to date from ITS: its sequences are identical or nearly so.</p>' : T.ageHtml(n, bundle.clock, ingroupNode())) : null,
+    onGoTip: id => { OV.closeOverlays(); openTipPanel(id); },
+  });
+  $('ovlLegend').innerHTML = `<span><b>Tips:</b></span>${[['review', 'needs review'], ['agrees', 'tree agrees'], ['documented', 'type or published'], ['use', 'you: use it']].map(([k, l]) => `<span><span class="tv-dot" style="background:${COLORS[k]}"></span>${l}</span>`).join('')}
+    <span style="margin-left:10px"><b>Collected in:</b></span>${Object.entries(OV.REGIONS).map(([r, v]) => `<span><span class="tv-dot" style="background:${v.color}"></span>${esc(r)}</span>`).join('')}`;
+}
+// "Show in the tree" from the clade card: close the windows, unfold the clade if it was a triangle, open its review panel.
+function showCladeInTree(node) {
+  OV.closeOverlays();
+  const ids = []; const walk = n => { if (n.children && n.children.length) n.children.forEach(walk); else ids.push(T.idOf(n)); }; walk(node);
+  revealTip(ids[0]);
+  openCladePanel(ids, node);
+  scrollToTip(ids[0]);
 }
 
 // The genus as drawn: the smallest clade holding (nearly) every ingroup tip (the outgroup and labelled neighbours fall outside).
@@ -1037,8 +1051,8 @@ function wire() {
   $('autoZones').addEventListener('click', () => viewer && autoColour());
   $('clearZones').addEventListener('click', () => { if (!viewer) return; zones = []; T.saveZones(meta.series || treeId, zones); T.applyZones(viewer, zones); autoLabel(); });
   $('overview').addEventListener('click', () => viewer && overview());
-  $('ovlClose').addEventListener('click', () => { $('ovl').hidden = true; });
-  window.addEventListener('resize', () => { if (!$('ovl').hidden) overview(); });
+  $('ovlClose').addEventListener('click', () => OV.closeOverlays());
+  OV.wireCladeCard({ onGoClade: showCladeInTree });
   $('ingroup').addEventListener('click', () => viewer && spreadIngroup());
   $('wide').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(1));
   $('narrow').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(-1));
@@ -1077,8 +1091,8 @@ function wire() {
     else if (k === 'a') { const m = document.getElementById('modal-alignment-viewer'); if (m && !m.classList.contains('hidden')) return; ev.preventDefault(); $('alnBtn').click(); }
     else if (k === '+' || k === '=') { ev.preventDefault(); viewer.stepHorizontalPercent(1); }
     else if (k === '-' || k === '_') { ev.preventDefault(); viewer.stepHorizontalPercent(-1); }
-    else if (k === 'escape') { if (!$('ovl').hidden) { $('ovl').hidden = true; return; } $('panel').hidden = true; openTip = null; setUrl(); }
-    else if (k === 'o') { ev.preventDefault(); if ($('ovl').hidden) overview(); else $('ovl').hidden = true; }
+    else if (k === 'escape') { if (!$('cladeCard').hidden) { $('cladeClose').click(); return; } if (!$('ovl').hidden) { OV.closeOverlays(); return; } $('panel').hidden = true; openTip = null; setUrl(); }
+    else if (k === 'o') { ev.preventDefault(); if ($('ovl').hidden) overview(); else OV.closeOverlays(); }
     else if (pick && !$('panel').hidden && ({ u: 'use', r: 'rename', x: 'exclude' })[k]) { ev.preventDefault(); pick(({ u: 'use', r: 'rename', x: 'exclude' })[k]); }
   });
 }
