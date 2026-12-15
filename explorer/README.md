@@ -102,6 +102,18 @@ links straight to one tip, so a link can be sent to a specialist.
   also *take an answer back* (a retraction row naming the answer), so the tip is open again for them. Nothing is deleted:
   `GET trees/<id>/history?tip=<tip>` lists your answers and retractions (the owner sees everyone's), and the tip panel
   shows them. Until 0011 is applied, answering works as before and "take it back" says the update is needed.
+* **My version** (migration `0012_tree_versions`, `explorer/server/treeversions.js`, contract `explorer/contract/treeversion.js`):
+  anyone who can open a tree can keep their own versions of it: tips dropped, tips renamed, their own outgroup, a note.
+  A version belongs to one person and one series; nobody else sees it (the owner included) and it never changes the
+  master tree or anyone's answers. Saves are append-only (`GET trees/<id>/versions/<v>/saves` lists them). Endpoints:
+  `GET|POST trees/<id>/versions`, `POST …/versions/<v>/save {state, name, base}` (409 when `base` is not the newest save),
+  `POST …/versions/<v>/delete`. The page draws and exports a version at once as **pruned, not rebuilt** (master branch
+  lengths and support). `POST …/versions/<v>/rebuild` asks the analysis computer to infer the tree again from the kept
+  tips (`mv-rebuild-job/1`; own queue `worker/rebuilds/claim`, so an engine that does not know rebuilds never sees one;
+  the engine reads the tree file and its embedded alignment from `worker/trees/<id>/file`). The result
+  (`mv-rebuild-result/1`, refused without model, support, the alignment analysed, methods and credits) is stored in R2 as
+  `rebuilds/<id>.json`; the page then draws it and exports it as **rebuilt**. A rename never needs a rebuild; dropping
+  tips or changing the outgroup does. One person can have 3 rebuilds waiting at once.
 * **Alignment inside the tree file** (exporter 0.14+, `alignment.data_gz_base64`): the viewer reads it from the tree file,
   so there is nothing to add. Older trees keep the separate file:
 * **Alignment** (R2 key `trees/<id>/alignment`): the exporter writes `<id>.alignment.fasta.gz` beside the tree file (the

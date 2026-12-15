@@ -431,6 +431,12 @@ test('publication package: table, tree files, alignments with partitions, method
   assert.match(byName['table_sequences.csv'], /XX000002\.1.*name corrected,Testgenus beta/);
   assert.match(byName['README.md'], /marked 1 "don't use"/);
   assert.match(byName['README.md'], /re-run the analysis/);
+  assert.ok(pkg.name.endsWith('-publication-DRAFT.zip'), 'a draft until the tree is rebuilt from the answers');
+  assert.match(byName['README.md'], /^# DRAFT: /);
+  assert.match(byName['README.md'], /All 2 flagged tips have an answer/);
+  const fin = await buildPackage({ bundle: { ...b, review_applied: { rebuilt: true, note: 'answers of 2026-12-20' } }, tipOutcomes: outcomes });
+  assert.ok(fin.name.endsWith('-publication.zip'));
+  assert.match(fin.files[0].data, /\*\*Final\*\*/);
   assert.match(byName['methods.md'], /Katoh & Standley 2013, MBE\. https:\/\/doi\.org\/10\.1093\/molbev\/mst010/);
   assert.match(newickToNexus(b.newick, ['A'], 't'), /\)'99\/100':0\.05/);
   assert.equal(byName['checksums.sha256'].trim().split('\n').length, pkg.files.length - 1);

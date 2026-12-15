@@ -434,4 +434,69 @@ export const MIGRATIONS = [
          BEGIN SELECT RAISE(ABORT, 'this tree has been withdrawn'); END`,
     ],
   },
+  {
+    // Personal versions of a reviewer tree (treeversions.js, contract/treeversion.js). A VERSION belongs to one person
+    // and one tree series; it never changes the master tree or anyone's answers. SAVES are append-only: the newest
+    // save is the version's state (tips dropped, renamed, outgroup), so every earlier state can be shown again; deleting
+    // a version is a save of kind 'delete'. A REBUILD asks the analysis computer to re-infer the tree from the kept tips
+    // of one save. Its events and result follow the placement-job pattern; the full result is stored in R2 (FILES,
+    // rebuilds/<id>.json) and D1 keeps its fingerprint and a summary.
+    id: '0012_tree_versions',
+    statements: [
+      `CREATE TABLE tree_versions (
+         id INTEGER PRIMARY KEY,
+         series TEXT NOT NULL,
+         reviewer_id INTEGER NOT NULL REFERENCES reviewers(id),
+         from_version INTEGER REFERENCES tree_versions(id),
+         created_at TEXT NOT NULL)`,
+      `CREATE INDEX tree_versions_owner ON tree_versions(reviewer_id, series)`,
+      `CREATE TABLE tree_version_saves (
+         id INTEGER PRIMARY KEY,
+         version_id INTEGER NOT NULL REFERENCES tree_versions(id),
+         tree_id TEXT NOT NULL REFERENCES review_trees(id),
+         kind TEXT NOT NULL CHECK (kind IN ('save', 'delete')),
+         name TEXT NOT NULL,
+         state_json TEXT NOT NULL,
+         sha256 TEXT NOT NULL,
+         topology_sha256 TEXT NOT NULL,
+         created_at TEXT NOT NULL)`,
+      `CREATE INDEX tree_version_saves_version ON tree_version_saves(version_id, id)`,
+      `CREATE TABLE tree_rebuilds (
+         id INTEGER PRIMARY KEY,
+         version_id INTEGER NOT NULL REFERENCES tree_versions(id),
+         save_id INTEGER NOT NULL REFERENCES tree_version_saves(id),
+         tree_id TEXT NOT NULL REFERENCES review_trees(id),
+         contract TEXT NOT NULL,
+         job_json TEXT NOT NULL,
+         sha256 TEXT NOT NULL,
+         topology_sha256 TEXT NOT NULL,
+         requested_by INTEGER NOT NULL REFERENCES reviewers(id),
+         requested_at TEXT NOT NULL)`,
+      `CREATE INDEX tree_rebuilds_version ON tree_rebuilds(version_id, id)`,
+      `CREATE TABLE tree_rebuild_events (
+         id INTEGER PRIMARY KEY,
+         rebuild_id INTEGER NOT NULL REFERENCES tree_rebuilds(id),
+         status TEXT NOT NULL CHECK (status IN ('claimed', 'running', 'done', 'failed', 'cancelled')),
+         detail TEXT,
+         actor TEXT NOT NULL,
+         at TEXT NOT NULL)`,
+      `CREATE INDEX tree_rebuild_events_rebuild ON tree_rebuild_events(rebuild_id, id)`,
+      `CREATE TABLE tree_rebuild_results (
+         rebuild_id INTEGER PRIMARY KEY REFERENCES tree_rebuilds(id),
+         contract TEXT NOT NULL,
+         sha256 TEXT NOT NULL,
+         bytes INTEGER NOT NULL,
+         summary_json TEXT NOT NULL,
+         worker TEXT NOT NULL,
+         created_at TEXT NOT NULL)`,
+      ...noChange('tree_versions', 'versions are never edited or deleted; save a new state instead'),
+      ...noChange('tree_version_saves', 'saves are append-only; save a new state instead'),
+      ...noChange('tree_rebuilds', 'rebuild requests are immutable; ask for a new one'),
+      ...noChange('tree_rebuild_events', 'rebuild events are append-only'),
+      ...noChange('tree_rebuild_results', 'rebuild results are immutable; ask for a new rebuild'),
+      `CREATE TRIGGER tree_rebuild_events_after_end BEFORE INSERT ON tree_rebuild_events
+         WHEN EXISTS (SELECT 1 FROM tree_rebuild_events WHERE rebuild_id = NEW.rebuild_id AND status IN ('done', 'failed', 'cancelled'))
+         BEGIN SELECT RAISE(ABORT, 'this rebuild has already ended'); END`,
+    ],
+  },
 ];

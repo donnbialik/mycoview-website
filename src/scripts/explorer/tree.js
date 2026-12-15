@@ -8,7 +8,9 @@ import * as T from './treetools.js';
 import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources } from '../../../explorer/contract/placement.js';
 import { graftPlacements, movedTips } from '../../../explorer/contract/treeposition.js';
 import { openAlignment, loadAlignment } from './treealign.js';
-import { buildPackage, zip } from './treeexport.js';
+import { buildPackage, zip, isFinal, reviewCounts } from './treeexport.js';
+import { normaliseState, validateState, versionNewick, MIN_REBUILD_TIPS } from '../../../explorer/contract/treeversion.js';
+import { versionBundle, rowsFromGzBase64, versionCounts } from './myversion.js';
 
 const P = new URLSearchParams(location.search);
 // The link names a series ("pluteus": always the newest revision) or one revision. Once the tree is open, every call
@@ -17,7 +19,7 @@ const linkId = P.get('id');
 let treeId = linkId;
 const DOCUMENTED = new Set(['type', 'published', 'expert_vouchered', 'expert_unvouchered']);
 const PROV_SHORT = { type: 'type', published: 'published', expert_vouchered: 'expert + specimen', expert_unvouchered: 'expert', sequence_derived: 'named from DNA', pipeline_override: 'tool', unknown: 'unknown', added: 'added sequence' };
-const COLORS = { agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8', added: '#c2185b', moved: '#b8860b' };
+const COLORS = { dropped: '#c4c4c4', agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8', added: '#c2185b', moved: '#b8860b' };
 const DOCS = 'https://github.com/donnbialik/mycoview-placement/blob/main/docs/reading-a-result.md';
 let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, viewer, order = [], openTip = null, openClade = null, zones = [];
 let canRetract = false, addedJobs = [], drawnNewick = null, addedNote = '';
@@ -55,10 +57,13 @@ function label(id) {
   if (t.provenance === 'added') return `★ ${t.name} · added (job #${t.job})`;
   const prov = $('labelsProv').checked ? ` · ${PROV_SHORT[t.provenance] || t.provenance}` : '';
   const copies = t.copies ? ` (+${t.copies} identical)` : '';
-  return `${t.name || '?'} ${acc(id)}${prov}${copies}`;
+  const vs = ver && ver.state, own = vs && vs.rename[id];
+  const mark = !vs ? '' : (vs.drop.includes(id) ? ' · left out of your version' : '') + (vs.outgroup.includes(id) ? ' · your outgroup' : '') + (own ? ` · was ${t.name}` : '');
+  return `${own || t.name || '?'} ${acc(id)}${prov}${copies}${mark}`;
 }
 function stateOf(id) {
   if (tips[id] && tips[id].provenance === 'added') return 'added';
+  if (ver && verView === 'marked' && ver.state.drop.includes(id)) return 'dropped';
   const mine = answers.mine[id];
   if (mine) return mine.tree && mine.tree !== treeId && moved.has(id) ? 'moved' : mine.choice;
   if (review[id]) return review[id].tree_agrees ? 'agrees' : 'review';
@@ -67,7 +72,7 @@ function stateOf(id) {
 }
 function paint() {
   const sets = { Default: [] }, colors = { Default: '#1f77b4' };
-  const names = { agrees: 'Tree agrees', review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published', added: 'Added sequence', moved: 'You: answered, tip moved since' };
+  const names = { dropped: 'Left out of your version', agrees: 'Tree agrees', review: 'Needs review', use: 'You: use it', rename: 'You: rename', exclude: "You: don't use", unsure: 'You: not sure', documented: 'Type or published', added: 'Added sequence', moved: 'You: answered, tip moved since' };
   for (const k of Object.keys(names)) { sets[names[k]] = []; colors[names[k]] = COLORS[k]; }
   for (const id of Object.keys(tips)) { const s = stateOf(id); if (s) sets[names[s]].push(id); }
   viewer.restoreSelectionSets({ sets, colors, active: 'Default' });
@@ -144,7 +149,7 @@ function wireForm(tipList) {
     try {
       $('save').disabled = true;
       await post(`trees/${encodeURIComponent(treeId)}/answers`, { tips: tipList, choice, detail: needsName(choice) ? $('detail').value.trim() : '', note: $('note').value.trim(), mode: me.formal_reviews_enabled ? 'formal' : 'test', tree_sha256: meta.sha256 });
-      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`);
+      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`); pubLabel();
       paint();
       $('saveMsg').innerHTML = `<div class="xp-msg ok tv-saved">Saved${tipList.length > 1 ? ` for ${tipList.length} tips` : ''}. Thank you!</div>`;
       if (goNext) setTimeout(next, 350); else if (tipList.length === 1) openTipPanel(tipList[0], false);
@@ -173,6 +178,7 @@ function openTipPanel(id, scroll = true) {
     <h2><em>${esc(t.name || id)}</em></h2>
     <div class="small">${esc(acc(id))}${t.specimen ? ` · voucher ${esc(t.specimen)}` : ''} · <span class="pill ${r ? 'conflict' : 'agree'}">${esc(PROV_SHORT[t.provenance] || t.provenance)}</span>${t.copies ? ` · ${t.copies} identical sequence${t.copies > 1 ? 's' : ''} share this tip` : ''}</div>
     ${specimenRecords(id)}
+    ${verTipHtml(id)}
     ${r ? `<div class="tv-assess ${esc(r.assessment)}"><strong>${esc(ASSESSMENTS[r.assessment] || 'Needs review')}.</strong> ${esc(r.concern)}</div>
       ${r.tree_agrees ? `<p class="small tv-pale">Light green: the tree agrees with this name strongly. It still needs a person to say "use it"; it is not counted as support until then.</p>` : ''}
       <h3>Why it needs review</h3><p class="small">${linkify(r.why_flagged)}</p>
@@ -197,6 +203,7 @@ function openTipPanel(id, scroll = true) {
   if (me.role !== 'observer') pick = wireForm([id]);
   $('panelBody').querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); openTipPanel(a.dataset.goto); }));
   wireHistory(id);
+  wireVerTip(id);
   $('alnNear').addEventListener('click', () => showAlignment(neighbourTips(id), id));
   if (scroll) scrollToTip(id);
 }
@@ -220,11 +227,13 @@ function wireHistory(id) {
     if (why === null) return;
     try {
       await post(`trees/${encodeURIComponent(treeId)}/answers/retract`, { tips: [id], note: why.trim() });
-      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`); paint(); openTipPanel(id, false);
+      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`); pubLabel(); paint(); openTipPanel(id, false);
     } catch (e) { showError(e); }
   });
 }
+let lastCladeArgs = null;
 function openCladePanel(leafIds, node) {
+  lastCladeArgs = [leafIds, node];
   openTip = null; setUrl();
   const red = leafIds.filter(id => review[id]), open = red.filter(id => !answers.mine[id]);
   const pale = red.filter(id => review[id].tree_agrees).length;
@@ -238,6 +247,7 @@ function openCladePanel(leafIds, node) {
       <button type="button" class="secondary" id="alnClade">Show the alignment of these ${fmtN(leafIds.length)} tips</button></p>
     ${node && node.collapsed ? '<p class="small"><button type="button" class="secondary" id="unfold">Unfold this triangle</button></p>' : ''}
     ${node && bundle.clock ? T.ageHtml(node, bundle.clock, ingroupNode()) : ''}
+    ${verCladeHtml(leafIds)}
     ${zoneControls(leafIds)}
     <h3>Documented sequences in it</h3>${chips(Object.fromEntries(Object.entries(docs).sort((a, b) => b[1] - a[1])))}
     <h3>Names on the red tips</h3>${chips(Object.fromEntries(Object.entries(names).sort((a, b) => b[1] - a[1])))}
@@ -248,6 +258,7 @@ function openCladePanel(leafIds, node) {
   $('alnClade').addEventListener('click', () => showAlignment(leafIds));
   if ($('unfold')) $('unfold').addEventListener('click', () => { viewer._setCladesCollapsed([node], false, 'unfold'); T.drawGroupLabels(tips, review); $('unfold').remove(); });
   wireZoneControls(leafIds);
+  wireVerClade(leafIds);
 }
 function next() {
   // Red tips first; the light green ones (tree agrees) once every red tip is answered.
@@ -274,6 +285,7 @@ async function showViewer() {
   answers = await api(`trees/${encodeURIComponent(treeId)}/answers`);
   const by = (bundle.counts && bundle.counts.by_assessment) || {};
   $('sub').innerHTML = `${esc(bundle.genus)} · ${fmtN(bundle.tips.length)} tips · <span class="tv-red">${fmtN(Object.keys(review).length)} need review</span> (${Object.entries(by).map(([k, n]) => `${fmtN(n)} ${esc((ASSESSMENTS[k] || k).toLowerCase())}`).join(', ')}) · model ${esc(bundle.model || '')} · built ${esc(String(bundle.built).slice(0, 10))} · <a href="#" id="methodsLink">how this tree was made</a> · <a href="${esc(bundle.source)}" target="_blank" rel="noopener">files</a>${meta.withdrawn ? ` · <strong class="tv-red">withdrawn: ${esc(meta.withdrawn.reason)}</strong>` : ''}`;
+  pubLabel();
   $('methodsLink').addEventListener('click', ev => { ev.preventDefault(); openMethodsPanel(); });
   $('names').innerHTML = [...new Set(Object.values(tips).map(t => t.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
   $('tree-container').innerHTML = '';
@@ -289,7 +301,8 @@ async function showViewer() {
   });
   canRetract = !!(await api(`trees/${encodeURIComponent(treeId)}`)).can_retract;
   await loadAdded();
-  await viewer.render(treeNewick(), {});
+  await loadVersions();
+  await viewer.render(drawnTree(), {});
   installMenu();
   // The viewer re-adds its support labels after every layout change: redraw our own marks (weak support, triangle
   // names, ages) at the same moment so they never describe an older layout.
@@ -337,6 +350,8 @@ async function showViewer() {
   const start = P.get('tip');
   if (start && tips[start]) setTimeout(() => openTipPanel(start), 300);
   checkMoved();
+  renderVerBar();
+  if (ver && (ver.rebuilds || []).some(r => ['waiting', 'claimed', 'running'].includes(r.status))) pollRebuilds();
 }
 
 // Which revision this is, and whether a newer one exists (the permanent link always opens the newest).
@@ -398,6 +413,14 @@ function specimenRecords(id) {
   return `<div class="small tv-recs"><strong>This specimen's sequences:</strong> ${recs.map(([l, label, url]) =>
     `${esc(l)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join(' · ')}
     ${bundle.specimen_rule ? `<details><summary class="muted">How records are paired</summary><p class="muted">${esc(bundle.specimen_rule)}</p></details>` : ''}</div>`;
+}
+// The download says what it is: a draft until the tree has been rebuilt from the reviewers' answers.
+function pubLabel() {
+  const b = $('pubBtn'); if (!b) return;
+  const c = reviewCounts(bundle, answers.tips || {});
+  b.textContent = isFinal(bundle) ? 'Download for publication' : 'Download draft';
+  b.title = isFinal(bundle) ? 'A folder for a paper: sequence table, tree (Newick, NEXUS), alignments, methods with citations, figure'
+    : `A DRAFT folder (sequence table, trees, alignments, methods, figure). Not for publication yet: ${c.open ? `${c.open} of ${c.flagged} flagged tips still need an answer, and ` : ''}the tree has not been rebuilt with the reviewers' answers.`;
 }
 // "Download for publication": the zip treeexport.js builds (sequence table, tree files, alignments, methods, figure).
 async function downloadPublication() {
@@ -554,7 +577,7 @@ function treeNewick() {
 }
 // Redraw only when the set of drawn sequences changed.
 async function redrawIfChanged() {
-  const before = drawnNewick, next = treeNewick();
+  const before = drawnNewick, next = drawnTree();
   if (next === before) return;
   await viewer.render(next, {});
   installMenu();
@@ -698,6 +721,312 @@ function setTypeMarks() {
   window.TYPE_SPECIMENS = { names: {}, records };
 }
 
+// ------------------------------------------------------------------ my version
+// A person's own version of this tree (explorer/contract/treeversion.js): tips left out, renamed, their own outgroup.
+// Saved on the server for them alone; the master tree, the answers and other people's versions never change. Views:
+// 'marked' (the master tree, left-out tips grey), 'pruned' (only the kept tips, master branch lengths and support) and
+// 'rebuilt' (the tree the analysis computer inferred again from the kept tips).
+let versions = [], ver = null, verView = 'marked', verReady = true, verCanRebuild = false, verMsg = '', verQueue = Promise.resolve();
+const rebuiltCache = new Map();      // rebuild id -> full result
+let verPoll = null;
+const verKey = () => `mv-tree-version:${meta.series || treeId}`;
+const masterIds = () => bundle.tips.map(t => t[0]);
+const verPath = (rest = '') => `trees/${encodeURIComponent(treeId)}/versions${rest}`;
+const fmtWhen = s => s ? new Date(s).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+
+async function loadVersions() {
+  try {
+    const r = await api(verPath());
+    versions = r.versions; verCanRebuild = !!r.can_rebuild; verReady = true;
+  } catch (e) { versions = []; verReady = false; verMsg = String(e.message || e); }
+  const want = Number(localStorage.getItem(verKey()) || 0);
+  ver = versions.find(v => v.id === want) || null;
+  if (!ver) verView = 'marked';
+}
+// The newest finished rebuild of the open version, and whether it is from the version's current tips and root.
+function verRebuild() {
+  if (!ver) return null;
+  const done = (ver.rebuilds || []).filter(r => r.status === 'done');
+  const r = done.find(x => x.topology_sha256 === ver.topology_sha256) || done[0] || null;
+  return r ? { ...r, current: r.topology_sha256 === ver.topology_sha256 } : null;
+}
+function drawnTree() {
+  const base = treeNewick();                 // keeps the added sequences up to date (drawn on the master view only)
+  if (!ver || verView === 'marked') return base;
+  if (verView === 'rebuilt') {
+    const rb = verRebuild(), full = rb && rebuiltCache.get(rb.id);
+    if (full) { drawnNewick = full.newick; return full.newick; }
+    verView = 'pruned';
+  }
+  try { drawnNewick = versionNewick(bundle.newick, masterIds(), ver.state).newick; }
+  catch (e) { verView = 'marked'; showError(e); return base; }
+  return drawnNewick;
+}
+async function setVerView(view) {
+  if (view === 'rebuilt') {
+    const rb = verRebuild(); if (!rb) return;
+    if (!rebuiltCache.has(rb.id)) rebuiltCache.set(rb.id, (await api(verPath(`/${ver.id}/rebuilds/${rb.id}`))).result);
+  }
+  verView = view;
+  await redrawIfChanged();
+  relabel(); renderVerBar();
+}
+function openVersion(v) {
+  ver = v; verView = 'marked';
+  if (v) localStorage.setItem(verKey(), String(v.id)); else localStorage.removeItem(verKey());
+  redrawIfChanged().then(() => { relabel(); renderVerBar(); });
+}
+
+// Every change is saved at once, one after another, from the newest saved state.
+function changeVersion(fn, what = 'Saved') {
+  if (!ver) return;
+  const v = ver;
+  const next = normaliseState(fn(structuredClone(v.state)));
+  const errors = validateState(next, masterIds());
+  if (errors.length) { verMsg = errors.join('; '); renderVerBar(); return; }
+  const before = v.state; v.state = next;          // show it at once; put it back if the save fails
+  relabel(); if (verView !== 'marked') redrawIfChanged().then(relabel);
+  verMsg = 'Saving…'; renderVerBar();
+  verQueue = verQueue.then(async () => {
+    try {
+      const r = await post(verPath(`/${v.id}/save`), { base: v.save_id, state: next });
+      if (r.saved) { v.save_id = r.save_id; v.sha256 = r.sha256; v.topology_sha256 = r.topology_sha256; v.saved_at = new Date().toISOString(); v.saves++; }
+      verMsg = `${what} ✓`;
+    } catch (e) {
+      v.state = before; relabel(); if (verView !== 'marked') await redrawIfChanged();
+      verMsg = `Not saved: ${e.message || e}`;
+    }
+    renderVerBar();
+    if (openTip && !$('panel').hidden && $('panel').dataset.view === 'tip') openTipPanel(openTip, false);
+    else if (lastCladeArgs && !$('panel').hidden && $('panel').dataset.view === 'clade') openCladePanel(...lastCladeArgs);
+  });
+}
+const without = (list, ids) => { const s = new Set(ids); return list.filter(x => !s.has(x)); };
+const masterOutgroup = () => (bundle.outgroups || []).map(o => String(o).replace(/^genbank:/, '')).filter(id => tips[id]);
+
+function verTipHtml(id) {
+  if (!ver || !tips[id] || tips[id].provenance === 'added') return '';
+  const s = ver.state, out = s.drop.includes(id), og = s.outgroup.includes(id);
+  return `<div class="tv-ver small"><strong>Your version "${esc(ver.name)}"</strong>${out ? ' · <em>left out</em>' : ''}${og ? ' · <em>your outgroup</em>' : ''}<br>
+    <button type="button" class="secondary tv-inline" id="verDrop">${out ? 'Put it back in my version' : 'Leave out of my version'}</button>
+    ${out ? '' : `<button type="button" class="secondary tv-inline" id="verOg">${og ? 'Remove from my outgroup' : 'Add to my outgroup'}</button>`}
+    <span class="tv-zone" style="margin-top:6px"><input id="verRename" value="${esc(s.rename[id] || '')}" placeholder="Your name for this tip (master: ${esc(tips[id].name || '')})" maxlength="120" aria-label="Your name for this tip" />
+    <button type="button" class="secondary tv-inline" id="verRenameBtn">Rename in my version</button></span></div>`;
+}
+function wireVerTip(id) {
+  if (!$('verDrop')) return;
+  $('verDrop').addEventListener('click', () => changeVersion(s => { if (s.drop.includes(id)) s.drop = without(s.drop, [id]); else { s.drop.push(id); s.outgroup = without(s.outgroup, [id]); } return s; },
+    ver.state.drop.includes(id) ? 'Put back' : 'Left out'));
+  if ($('verOg')) $('verOg').addEventListener('click', () => changeVersion(s => { s.outgroup = s.outgroup.includes(id) ? without(s.outgroup, [id]) : [...s.outgroup, id]; return s; }, 'Outgroup saved'));
+  const rn = () => changeVersion(s => { const v = $('verRename').value.trim(); if (v && v !== tips[id].name) s.rename[id] = v; else delete s.rename[id]; return s; }, 'Renamed');
+  $('verRenameBtn').addEventListener('click', rn);
+  $('verRename').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); rn(); } });
+}
+function verCladeHtml(leafIds) {
+  const ids = leafIds.filter(id => tips[id] && tips[id].provenance !== 'added');
+  if (!ver) return `<p class="small muted">Want a tree of just this clade, with your own outgroup and names? <a href="#" id="verStartHere">Start your own version</a> (only you see it; the master tree stays as it is).</p>`;
+  const s = ver.state, out = ids.filter(id => s.drop.includes(id)).length;
+  const og = s.outgroup.length ? 'your outgroup' : 'the master tree\'s outgroup';
+  return `<div class="tv-ver small"><strong>Your version "${esc(ver.name)}"</strong>: ${fmtN(ids.length - out)} of these ${fmtN(ids.length)} tips are in it.<br>
+    <button type="button" class="secondary tv-inline" id="verKeep" title="Leave out every tip outside this clade, except ${og}">Keep only this clade (and ${og})</button>
+    ${out < ids.length ? '<button type="button" class="secondary tv-inline" id="verDropClade">Leave this clade out</button>' : ''}
+    ${out ? '<button type="button" class="secondary tv-inline" id="verBack">Put this clade back</button>' : ''}
+    <button type="button" class="secondary tv-inline" id="verOgClade" title="Root your version on this clade">Make this clade my outgroup</button></div>`;
+}
+function wireVerClade(leafIds) {
+  const ids = leafIds.filter(id => tips[id] && tips[id].provenance !== 'added');
+  if ($('verStartHere')) $('verStartHere').addEventListener('click', ev => { ev.preventDefault(); renderVersionsPanel(); });
+  if (!ver) return;
+  const inside = new Set(ids);
+  $('verKeep').addEventListener('click', () => changeVersion(s => {
+    const og = new Set(s.outgroup.length ? s.outgroup : masterOutgroup());
+    if (!s.outgroup.length) s.outgroup = [...og].filter(id => !inside.has(id));
+    s.drop = masterIds().filter(id => !inside.has(id) && !og.has(id)); return s;
+  }, `Kept this clade (${fmtN(ids.length)} tips)`));
+  if ($('verDropClade')) $('verDropClade').addEventListener('click', () => changeVersion(s => { s.drop = [...s.drop, ...ids]; s.outgroup = without(s.outgroup, ids); return s; }, `Left out ${fmtN(ids.length)} tips`));
+  if ($('verBack')) $('verBack').addEventListener('click', () => changeVersion(s => { s.drop = without(s.drop, ids); return s; }, 'Put back'));
+  $('verOgClade').addEventListener('click', () => changeVersion(s => { s.outgroup = ids.slice(); s.drop = without(s.drop, ids); return s; }, 'Outgroup saved'));
+}
+
+// The bar under the tools while a version is open.
+function renderVerBar() {
+  const bar = $('verBar'); if (!bar) return;
+  if (!ver) { bar.hidden = true; return; }
+  const c = versionCounts(ver.state), kept = masterIds().length - c.drop, rb = verRebuild();
+  const pending = (ver.rebuilds || []).find(r => ['waiting', 'claimed', 'running'].includes(r.status));
+  bar.hidden = false;
+  bar.innerHTML = `<strong>Your version "${esc(ver.name)}"</strong> · ${fmtN(kept)} of ${fmtN(masterIds().length)} tips kept · ${fmtN(c.rename)} renamed · ${c.outgroup ? `your outgroup: ${fmtN(c.outgroup)} tip${c.outgroup > 1 ? 's' : ''}` : 'master outgroup'}
+    <span class="muted">${esc(verMsg)}</span>
+    <span class="tv-views" role="group" aria-label="What to draw">
+      <label><input type="radio" name="verView" value="marked" ${verView === 'marked' ? 'checked' : ''}/> master tree, yours marked</label>
+      <label title="Only your tips. Branch lengths and support are the master tree's"><input type="radio" name="verView" value="pruned" ${verView === 'pruned' ? 'checked' : ''}/> your tips only (pruned)</label>
+      ${rb ? `<label title="The tree the analysis computer inferred from your tips"><input type="radio" name="verView" value="rebuilt" ${verView === 'rebuilt' ? 'checked' : ''}/> rebuilt${rb.current ? '' : ' (earlier tips)'}</label>` : ''}
+    </span>
+    <button type="button" class="secondary tv-inline" id="verDl">Download my version</button>
+    <button type="button" class="secondary tv-inline" id="verRb">${pending ? `Rebuild: ${esc(STATUS_WORDS[pending.status] || pending.status)}…` : rb && rb.current ? 'Rebuilt ✓' : 'Rebuild my version'}</button>
+    <button type="button" class="secondary tv-inline" id="verAll">My versions</button>
+    <button type="button" class="secondary tv-inline" id="verClose" title="Back to the master tree alone; your version stays saved">Close</button>`;
+  bar.querySelectorAll('input[name=verView]').forEach(r => r.addEventListener('change', () => setVerView(r.value).catch(showError)));
+  $('verDl').addEventListener('click', () => renderDownloadPanel());
+  $('verRb').addEventListener('click', () => renderRebuildPanel());
+  $('verAll').addEventListener('click', () => renderVersionsPanel());
+  $('verClose').addEventListener('click', () => openVersion(null));
+}
+
+function renderVersionsPanel(note = '') {
+  openTip = null; setUrl();
+  $('panel').hidden = false; $('panel').dataset.view = 'versions';
+  if (!verReady) { $('panelBody').innerHTML = `<h2>My versions</h2><p class="small">Not available yet: ${esc(verMsg)}</p>`; return; }
+  $('panelBody').innerHTML = `<h2>My versions of this tree</h2>
+    <p class="small">Your own copy of the tree: leave tips out, rename them, choose your own outgroup. <strong>Only you see it</strong>; the master tree,
+      the reviewers' answers and other people's versions stay exactly as they are. Download it as a package for a paper, or have the analysis
+      computer rebuild the tree from just your tips.</p>
+    ${note ? `<div class="xp-msg info small">${esc(note)}</div>` : ''}
+    ${versions.length ? `<ul class="tv-added small">${versions.map(v => { const c = versionCounts(v.state); return `<li>
+      <strong>${esc(v.name)}</strong>${ver && ver.id === v.id ? ' <span class="pill agree">open</span>' : ''}<br>
+      ${fmtN(masterIds().length - c.drop)} tips kept · ${fmtN(c.rename)} renamed · ${c.outgroup ? `${fmtN(c.outgroup)} outgroup tips` : 'master outgroup'} · saved ${esc(fmtWhen(v.saved_at))}
+      ${(v.rebuilds || []).some(r => r.status === 'done') ? ' · rebuilt' : ''}<br>
+      <button type="button" class="secondary tv-inline" data-open="${v.id}">${ver && ver.id === v.id ? 'Close' : 'Open'}</button>
+      <button type="button" class="secondary tv-inline" data-copy="${v.id}">Copy</button>
+      <button type="button" class="secondary tv-inline" data-ren="${v.id}">Rename</button>
+      <button type="button" class="secondary tv-inline" data-del="${v.id}">Delete</button></li>`; }).join('')}</ul>` : '<p class="small muted">You have no versions of this tree yet.</p>'}
+    <h3>Start a new version</h3>
+    <div class="tv-zone"><input id="verNewName" maxlength="80" placeholder="A name, e.g. Section Hispidoderma for my paper" aria-label="Name of the new version" />
+      <button type="button" id="verNew">Start</button></div>
+    <p class="small muted">It starts as a copy of the whole master tree. Then click a branching point and choose <em>Keep only this clade</em>, or click tips
+      to leave them out, rename them or add them to your outgroup. Every change is saved at once.</p>`;
+  const body = $('panelBody');
+  const create = async (payload, label) => {
+    try {
+      const r = await post(verPath(), payload);
+      versions.push(r.version); openVersion(r.version); renderVersionsPanel(`${label} "${r.version.name}" is open. Click a branching point or a tip to change it.`);
+    } catch (e) { renderVersionsPanel(`Not created: ${e.message || e}`); }
+  };
+  $('verNew').addEventListener('click', () => { const n = $('verNewName').value.trim(); if (n) create({ name: n }, 'Your version'); else $('verNewName').focus(); });
+  $('verNewName').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('verNew').click(); });
+  body.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const v = versions.find(x => x.id === Number(b.dataset.open)); openVersion(ver && ver.id === v.id ? null : v); renderVersionsPanel(); }));
+  body.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => { const v = versions.find(x => x.id === Number(b.dataset.copy)); create({ name: `${v.name} (copy)`.slice(0, 80), from: v.id }, 'The copy'); }));
+  body.querySelectorAll('[data-ren]').forEach(b => b.addEventListener('click', () => {
+    const v = versions.find(x => x.id === Number(b.dataset.ren));
+    const li = b.closest('li');
+    li.insertAdjacentHTML('beforeend', `<div class="tv-zone" style="margin-top:4px"><input maxlength="80" value="${esc(v.name)}" aria-label="New name" /><button type="button" class="secondary tv-inline">Save name</button></div>`);
+    b.remove();
+    const inp = li.querySelector('input'); inp.focus();
+    li.querySelector('.tv-zone button').addEventListener('click', async () => {
+      try { await post(verPath(`/${v.id}/save`), { base: v.save_id, name: inp.value }); await loadVersions(); renderVerBar(); renderVersionsPanel('Renamed.'); }
+      catch (e) { renderVersionsPanel(`Not renamed: ${e.message || e}`); }
+    });
+  }));
+  body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+    const v = versions.find(x => x.id === Number(b.dataset.del));
+    b.outerHTML = `<span class="small">Delete "${esc(v.name)}"? <button type="button" class="secondary tv-inline" data-sure="${v.id}">Yes, delete it</button></span>`;
+    body.querySelector(`[data-sure="${v.id}"]`).addEventListener('click', async () => {
+      try { await post(verPath(`/${v.id}/delete`), {}); versions = versions.filter(x => x.id !== v.id); if (ver && ver.id === v.id) openVersion(null); renderVersionsPanel(`Deleted "${v.name}".`); }
+      catch (e) { renderVersionsPanel(`Not deleted: ${e.message || e}`); }
+    });
+  }));
+}
+
+function renderDownloadPanel() {
+  const rb = verRebuild();
+  $('panel').hidden = false; $('panel').dataset.view = 'verdl';
+  $('panelBody').innerHTML = `<h2>Download your version</h2>
+    <p class="small">A folder like <em>Download draft</em>, for your tips only: sequence table (with your names beside the master names), tree (Newick, NEXUS),
+      alignment, methods with citations, figure, credits.</p>
+    <h3>Pruned, not rebuilt</h3>
+    <p class="small">Ready now. Your tips cut out of the master tree: branch lengths and support values are the master tree's, measured with every tip present.
+      Good for a look or a draft; the package says so on its first line.</p>
+    <p><button type="button" class="secondary" id="dlPruned">Download pruned version</button></p>
+    <h3>Rebuilt</h3>
+    ${rb ? `<p class="small">Rebuilt ${esc(fmtWhen(rb.result && rb.result.created_at))} by the analysis computer from ${fmtN(rb.result ? rb.result.tips : 0)} tips
+      (model ${esc(rb.result ? rb.result.model : '')}).${rb.current ? '' : ' <strong>It is from an earlier set of tips or root</strong>: rebuild again to include your latest changes.'}
+      Names you changed since are used as they are now (a rename needs no rebuild).</p>
+      <p><button type="button" id="dlRebuilt">Download rebuilt version</button></p>`
+    : `<p class="small">Not rebuilt yet. Press <em>Rebuild my version</em> to have the analysis computer infer the tree again from your tips alone; this is the version for a paper.</p>`}`;
+  $('dlPruned').addEventListener('click', () => downloadVersion('pruned'));
+  if ($('dlRebuilt')) $('dlRebuilt').addEventListener('click', () => downloadVersion('rebuilt'));
+}
+async function downloadVersion(kind) {
+  const btn = $(kind === 'rebuilt' ? 'dlRebuilt' : 'dlPruned'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Preparing…';
+  try {
+    if (verView !== kind) await setVerView(kind);       // the figure is the tree as drawn: draw the version first
+    let rows = null, rb = null;
+    if (kind === 'rebuilt') {
+      const r = verRebuild(); rb = { id: r.id, created_at: r.result.created_at, ...rebuiltCache.get(r.id) };
+      if (rb.alignment && rb.alignment.data_gz_base64) rows = await rowsFromGzBase64(rb.alignment.data_gz_base64);
+    } else {
+      const declared = bundle.alignment && bundle.alignment.sha256;
+      if (declared || (meta.alignment && meta.alignment.sha256)) {
+        try { rows = (await loadAlignment(treeId, declared || null, meta.alignment && meta.alignment.sha256, bundle.alignment && bundle.alignment.data_gz_base64)).rows; }
+        catch (e) { console.warn('alignment not included:', e); }
+      }
+    }
+    const vb = versionBundle(bundle, ver, rb);
+    const pkg = await buildPackage({ bundle: vb, meta, tipOutcomes: answers.tips || {}, alignmentRows: rows, svg: treeSvg(), site: location.origin });
+    const url = URL.createObjectURL(new Blob([await zip(pkg.files)], { type: 'application/zip' }));
+    const a = document.createElement('a'); a.href = url; a.download = pkg.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { showError(e); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+
+function renderRebuildPanel(note = '') {
+  $('panel').hidden = false; $('panel').dataset.view = 'rebuild';
+  const kept = masterIds().length - ver.state.drop.length;
+  const rbs = ver.rebuilds || [];
+  const unsaved = verMsg === 'Saving…';
+  const sameDone = rbs.find(r => r.topology_sha256 === ver.topology_sha256 && r.status === 'done');
+  const sameOn = rbs.find(r => r.topology_sha256 === ver.topology_sha256 && ['waiting', 'claimed', 'running'].includes(r.status));
+  const multi = Array.isArray(bundle.loci) && bundle.loci.length > 1;
+  $('panelBody').innerHTML = `<h2>Rebuild "${esc(ver.name)}"</h2>
+    ${note ? `<div class="xp-msg info small">${esc(note)}</div>` : ''}
+    <p class="small">The analysis computer infers the tree again from your ${fmtN(kept)} tips alone, so branch lengths and support describe your tree, not the master's:</p>
+    <ol class="tv-steps small">
+      <li>It takes the alignment this tree was built from (${multi ? 'the trimmed, joined loci' : 'MAFFT, before trimming'}) and keeps the rows of your tips. Your sequences are <strong>not aligned again</strong>; columns that are now empty are removed.</li>
+      ${multi ? '<li>Each locus stays its own partition, with its own model.</li>' : '<li>trimAl trims it the way the master tree was trimmed (-gappyout).</li>'}
+      <li>IQ-TREE 3 picks the best model (ModelFinder) and builds the tree with 1000 ultrafast bootstraps and 1000 SH-aLRT tests, rooted on ${ver.state.outgroup.length ? 'your outgroup' : "the master tree's outgroup"}.</li>
+      <li>The result comes back here with the alignment it used, the commands, and every program to cite.</li></ol>
+    <p class="small muted">Your names are applied when you download, so renaming tips later needs no rebuild. Leaving out tips or changing the outgroup does.</p>
+    ${!verCanRebuild ? '<p class="small"><strong>This site has no analysis computer set up</strong>, so it cannot rebuild trees.</p>'
+      : kept < MIN_REBUILD_TIPS ? `<p class="small">Keep at least ${MIN_REBUILD_TIPS} tips to rebuild.</p>`
+      : sameOn ? `<p class="small">A rebuild of exactly these tips and root is ${esc(STATUS_WORDS[sameOn.status] || sameOn.status)}.</p>`
+      : sameDone ? '<p class="small">These tips and this root are already rebuilt: choose <em>rebuilt</em> in the bar to see it.</p>'
+      : `<p><button type="button" id="rbGo" ${unsaved ? 'disabled' : ''}>Send to the analysis computer</button></p>`}
+    ${rbs.length ? `<h3>Rebuilds of this version</h3><ul class="tv-added small">${rbs.map(r => `<li>#${r.id}, asked ${esc(fmtWhen(r.requested_at))}: <strong>${esc(STATUS_WORDS[r.status] || r.status)}</strong>
+      ${r.status === 'failed' && r.detail ? `<br><span class="tv-red">${esc(r.detail.reason || '')}</span>` : ''}
+      ${r.status === 'running' && r.detail && r.detail.note ? `<br><span class="muted">${esc(r.detail.note)}</span>` : ''}
+      ${r.result ? `<br>${fmtN(r.result.tips)} tips · model ${esc(r.result.model)}${r.result.log_likelihood != null ? ` · log-likelihood ${esc(r.result.log_likelihood)}` : ''}${(r.result.warnings || []).length ? `<br><span class="muted">${r.result.warnings.map(esc).join('<br>')}</span>` : ''}` : ''}
+      ${r.topology_sha256 !== ver.topology_sha256 ? '<br><span class="muted">from an earlier set of tips or root</span>' : ''}
+      ${['waiting', 'claimed', 'running'].includes(r.status) ? `<br><button type="button" class="secondary tv-inline" data-cancel="${r.id}">Cancel</button>` : ''}</li>`).join('')}</ul>` : ''}`;
+  if ($('rbGo')) $('rbGo').addEventListener('click', async () => {
+    $('rbGo').disabled = true;
+    try { await post(verPath(`/${ver.id}/rebuild`), {}); await refreshVersion(); renderRebuildPanel('Sent. The analysis computer collects it within a minute or two; this page checks every 30 seconds.'); pollRebuilds(); }
+    catch (e) { renderRebuildPanel(`Not sent: ${e.message || e}`); }
+  });
+  $('panelBody').querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
+    try { await post(verPath(`/${ver.id}/rebuilds/${b.dataset.cancel}/cancel`), {}); await refreshVersion(); renderRebuildPanel('Cancelled.'); }
+    catch (e) { renderRebuildPanel(`Not cancelled: ${e.message || e}`); }
+  }));
+}
+async function refreshVersion() {
+  const id = ver && ver.id;
+  await loadVersions();
+  if (id) ver = versions.find(v => v.id === id) || null;
+  renderVerBar();
+}
+function pollRebuilds() {
+  clearInterval(verPoll);
+  verPoll = setInterval(async () => {
+    if (!ver) return clearInterval(verPoll);
+    const was = (ver.rebuilds || []).map(r => r.status).join();
+    try { await refreshVersion(); } catch { return; }
+    if (!ver) return clearInterval(verPoll);
+    if ((ver.rebuilds || []).map(r => r.status).join() !== was && $('panel').dataset.view === 'rebuild' && !$('panel').hidden) renderRebuildPanel();
+    if (!(ver.rebuilds || []).some(r => ['waiting', 'claimed', 'running'].includes(r.status))) clearInterval(verPoll);
+  }, 30000);
+}
+
 // ------------------------------------------------------------------ controls
 function wire() {
   $('next').addEventListener('click', next);
@@ -718,6 +1047,7 @@ function wire() {
   $('addSeqs').addEventListener('click', () => viewer && renderAddPanel());
   $('showAdded').addEventListener('change', () => viewer && redrawIfChanged());
   $('pubBtn').addEventListener('click', () => viewer && downloadPublication());
+  $('myVer').addEventListener('click', () => viewer && renderVersionsPanel());
   $('alnBtn').addEventListener('click', () => {
     if (!viewer) return;
     const sel = viewer.getSelectedTipNames();

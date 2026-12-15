@@ -187,6 +187,8 @@ export async function workerRequest(request, env, parts, h) {
   const ev = (id, status, detail) => env.DB.prepare('INSERT INTO placement_job_events (job_id, status, detail, actor, at) VALUES (?,?,?,?,?)')
     .bind(id, status, detail == null ? null : JSON.stringify(detail), actor, now());
   try {
+    // Rebuilds of personal tree versions (treeversions.js) and the tree files they name.
+    if (parts[0] === 'rebuilds' || parts[0] === 'trees') return await h.rebuilds(request, env, parts, h, actor);
     // Take the oldest waiting job, or answer 204 when there is none.
     if (M === 'POST' && parts[0] === 'jobs' && parts[1] === 'claim' && parts.length === 2) {
       const b = await request.json().catch(() => ({}));
