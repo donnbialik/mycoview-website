@@ -21,6 +21,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <a href="/explorer/tree/" class="small">All trees</a>
         <h1 id="title">Tree</h1>
         <div class="small muted" id="sub"></div>
+        <div class="small tv-rev" id="revision" hidden></div>
       </div>
       <div class="tv-progress" title="Red tips you have answered">
         <div class="tv-bar"><span id="bar"></span></div>
@@ -60,6 +61,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
         <span><i class="tv-dot blue"></i> type or published</span>
         <span><i class="tv-dot black"></i> not up for review</span>
         <span><i class="tv-dot added"></i> added sequence</span>
+        <span title="You answered on an earlier revision, and the tip now sits among different neighbours"><i class="tv-dot moved"></i> your answer, tip moved</span>
       </span>
     </div>
     <div class="tv-main">
@@ -176,7 +178,9 @@ import '../../../scripts/explorer/tree.js';
   .tv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
   .tv-dot.red { background: #d62728; } .tv-dot.green { background: #2e7d32; } .tv-dot.orange { background: #e67e22; }
   .tv-dot.grey { background: #8c8c8c; } .tv-dot.blue { background: #1f5fa8; }
-  .tv-dot.pale { background: #6fa53a; } .tv-dot.black { background: #222; } .tv-dot.added { background: #c2185b; }
+  .tv-dot.pale { background: #6fa53a; } .tv-dot.black { background: #222; } .tv-dot.added { background: #c2185b; } .tv-dot.moved { background: #b8860b; }
+  .tv-rev { margin-top: 4px; }
+  .xp-msg.tv-moved { background: #f6ecd0 !important; border-left: 4px solid #b8860b; color: #222 !important; }
   html[data-tier] .xp .tv-inline, html[data-tier] .tv-inline { margin: 0; padding: 2px 8px; font-size: .8rem; }
   .tv-added li { margin-bottom: 6px; }
   /* phylotree's right-click menu (styled by Bootstrap on dikarya.us; this site has no Bootstrap). */

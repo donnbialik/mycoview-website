@@ -122,3 +122,58 @@ export function parseFasta(text) {
   }
   flush(); return out;
 }
+
+// ---------------------------------------------------------------- did a tip move between two revisions of a tree?
+// A reviewer's answer about a tip carries forward to the next revision of the same tree (same series). The viewer marks
+// it "moved" when the tip's nearest neighbours changed: compare both trees on the tips they share only (so tips that
+// were added or removed don't count), and for each tip take its smallest group of neighbours, the smallest side of any
+// branch that holds the tip and at least one other shared tip. That is the same whatever the root, so a tree drawn from
+// another root doesn't make every tip look moved.
+function neighbourSets(root, shared, wanted) {
+  const parent = new Map(), count = new Map(), leafOf = new Map();
+  const up = (n, p) => {
+    parent.set(n, p);
+    if (!n.children) { const c = shared.has(n.name) ? 1 : 0; count.set(n, c); if (c) leafOf.set(n.name, n); return c; }
+    let c = 0; for (const k of n.children) c += up(k, n); count.set(n, c); return c;
+  };
+  const total = up(root, null);
+  const leaves = n => { const out = []; const w = x => { if (!x.children) { if (shared.has(x.name)) out.push(x.name); } else x.children.forEach(w); }; w(n); return out; };
+  const res = new Map();
+  for (const id of wanted) {
+    const leaf = leafOf.get(id); if (!leaf) continue;
+    // Every smallest side counts (two can tie where the tip joins a node with three or more branches): use them all.
+    let size = Infinity, best = [];
+    const offer = (s, node, complement) => { if (s < 2 || s > size) return; if (s < size) { size = s; best = []; } best.push({ node, complement }); };
+    for (let c = leaf, a = parent.get(leaf); a; c = a, a = parent.get(a)) {
+      offer(count.get(a), a, false);
+      for (let d of a.children) if (d !== c) {
+        // A side branch holding every other shared tip leaves only the tip itself on the far side: look inside it.
+        while (total - count.get(d) < 2 && d.children) d = d.children.reduce((m, k) => count.get(k) > count.get(m) ? k : m);
+        offer(total - count.get(d), d, true);
+      }
+    }
+    if (!best.length) continue;
+    const set = new Set();
+    for (const b of best) {
+      const l = leaves(b.node);
+      if (b.complement) { const out = new Set(l); for (const x of shared) if (!out.has(x)) set.add(x); } else l.forEach(x => set.add(x));
+    }
+    set.delete(id); res.set(id, set);
+  }
+  return res;
+}
+// The tips (of `wanted`) whose nearest neighbours differ between the two trees. Tips missing from either tree are left
+// out (they cannot be compared).
+export function movedTips(oldNewick, newNewick, wanted) {
+  const a = parseNewick(oldNewick), b = parseNewick(newNewick);
+  const names = r => { const s = new Set(); const w = n => { if (!n.children) s.add(n.name); else n.children.forEach(w); }; w(r); return s; };
+  const na = names(a), shared = new Set([...names(b)].filter(x => na.has(x)));
+  const want = [...wanted].filter(x => shared.has(x));
+  const A = neighbourSets(a, shared, want), B = neighbourSets(b, shared, want);
+  const moved = new Set();
+  for (const id of want) {
+    const x = A.get(id), y = B.get(id);
+    if (!x || !y || x.size !== y.size || [...x].some(t => !y.has(t))) moved.add(id);
+  }
+  return moved;
+}

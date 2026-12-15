@@ -84,11 +84,26 @@ links straight to one tip, so a link can be sent to a specialist.
 * Answers are append-only (migration `0008_tree_reviews`); a reviewer's newest answer about a tip is their current one.
   They are test answers until the owner enables formal reviews for that person; others' answers about a tip stay hidden
   until you answer it. The owner downloads all current answers (contract `mv-tree-answers/1`) for the engine.
-* A tree file is immutable: a rebuilt tree is a new upload, and the old one is withdrawn.
+* A tree file is immutable: a rebuilt or re-exported tree is a new upload, a new **revision** of its **series**.
+* **Series and revisions** (no migration): every tree belongs to a series, its permanent name (`pluteus`; from the upload's
+  `series`, or `seriesOfId` for older ids). `/explorer/tree/?id=<series>` opens the newest revision that is not withdrawn,
+  and an exact revision id still opens that revision. **Answers carry forward**: on a revision, a reviewer's current answer
+  about a tip is their newest one on it or any earlier revision of the series (nothing is copied; each answer keeps the
+  revision it was given on). Answers, history, take-back and the ledger all span the revisions. The viewer compares
+  each earlier revision's tree with the open one (`movedTips` in `explorer/contract/treeposition.js`: the tip's nearest
+  neighbours among the tips both trees share, the same whatever the root) and marks a carried answer whose tip moved in
+  gold, asking the reviewer to look again. Superseded revisions need not be withdrawn.
+* **Publisher** (`/api/explorer/publish/`, `TR.publisherRequest`): `scripts/publish_trees.py` in mycoview-placement, run by
+  GitHub after each change on main, uploads new revisions with its own Cloudflare Access service token (env
+  `PUBLISHER_CLIENT_ID`; refused without it, for people and for every other token). It can only add revisions
+  (`PUT publish/trees`) and ask which revision of a series is newest (`GET publish/trees/<series>`). A revision whose
+  `content_sha256` equals the newest one's is refused (409). Setup: mycoview-placement `docs/publishing-trees.md`.
 * **Changing your mind** (migration `0011_tree_answer_retractions`): a new answer replaces the old one, and a reviewer can
   also *take an answer back* (a retraction row naming the answer), so the tip is open again for them. Nothing is deleted:
   `GET trees/<id>/history?tip=<tip>` lists your answers and retractions (the owner sees everyone's), and the tip panel
   shows them. Until 0011 is applied, answering works as before and "take it back" says the update is needed.
+* **Alignment inside the tree file** (exporter 0.14+, `alignment.data_gz_base64`): the viewer reads it from the tree file,
+  so there is nothing to add. Older trees keep the separate file:
 * **Alignment** (R2 key `trees/<id>/alignment`): the exporter writes `<id>.alignment.fasta.gz` beside the tree file (the
   MAFFT alignment before trimAl) and names its SHA-256 in the tree file (`alignment`). The owner adds it on the set-up
   page (*add alignment*); it is checked against the tree and stored once. Older tree files without the field can still

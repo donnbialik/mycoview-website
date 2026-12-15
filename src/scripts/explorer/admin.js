@@ -159,7 +159,16 @@ $('ledgers').addEventListener('click', async ev => {
 let tbytes = null, tmeta = null;
 async function loadTrees() {
   try { const { trees } = await api('trees?withdrawn=1');
-    $('treeList').innerHTML = trees.length ? '<ul>' + trees.map(t => `<li><a href="/explorer/tree/?id=${encodeURIComponent(t.id)}">${esc(t.title)}</a> · ${t.needs_review} need review · ${t.tips_answered} answered${t.withdrawn ? ` · <strong>withdrawn</strong> (${esc(t.withdrawn.reason)})` : ` · <button type="button" class="secondary" data-tledger="${esc(t.id)}" style="margin:0;padding:3px 8px">answers (JSON)</button> <button type="button" class="secondary" data-taln="${esc(t.id)}" style="margin:0;padding:3px 8px">add alignment</button> <button type="button" class="secondary" data-twithdraw="${esc(t.id)}" style="margin:0;padding:3px 8px">withdraw</button>`}</li>`).join('') + '</ul>' : '';
+    // Newest revision of each series first, with its permanent link; older revisions under it.
+    const btn = (k, id, label) => `<button type="button" class="secondary" data-${k}="${esc(id)}" style="margin:0;padding:3px 8px">${label}</button>`;
+    const row = t => `<a href="/explorer/tree/?id=${encodeURIComponent(t.id)}">${esc(t.id)}</a> · ${esc(t.uploaded_at.slice(0, 10))}${t.header && t.header.uploaded_via === 'publisher' ? ' · published by GitHub' : ''} · ${t.needs_review} need review · ${t.tips_answered} answered on it${t.withdrawn ? ` · <strong>withdrawn</strong> (${esc(t.withdrawn.reason)})` : ` · ${btn('tledger', t.id, 'answers (JSON)')}${t.header && t.header.alignment && t.header.alignment.embedded ? ' · alignment inside' : ' ' + btn('taln', t.id, 'add alignment')} ${btn('twithdraw', t.id, 'withdraw')}`}`;
+    const series = [...new Set(trees.map(t => t.series))];
+    $('treeList').innerHTML = trees.length ? '<ul>' + series.map(sn => {
+      const revs = trees.filter(t => t.series === sn).sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
+      const top = revs.find(t => t.newest) || revs[0];
+      return `<li><a href="/explorer/tree/?id=${encodeURIComponent(sn)}"><strong>${esc(top.title)}</strong></a> · link <code>/explorer/tree/?id=${esc(sn)}</code> · ${revs[0].series_tips_answered} tips answered over ${revs.length} revision${revs.length > 1 ? 's' : ''}
+        <ul class="small">${revs.map(t => `<li>${t.newest ? '<strong>newest</strong> · ' : ''}${row(t)}</li>`).join('')}</ul></li>`;
+    }).join('') + '</ul>' : '';
   } catch (e) { $('treeList').textContent = e.status === 503 ? 'Apply the database schema to use reviewer trees.' : e.message; }
 }
 $('tcheck').addEventListener('click', async () => {
@@ -170,7 +179,9 @@ $('tcheck').addEventListener('click', async () => {
     if (errs.length) return say('tmsg', 'bad', '<strong>This tree file cannot be uploaded.</strong>' + list(errs.slice(0, 30)));
     tbytes = new TextEncoder().encode(text);
     tmeta = { contract: b.contract, id: b.id, genus: b.genus, title: b.title, sha256: await sha256(text), tree_sha256: b.tree_sha256, tips: b.tips.length,
-      needs_review: Object.keys(b.review).length, built: b.built, exporter: b.exporter, source: b.source, counts: b.counts };
+      needs_review: Object.keys(b.review).length, built: b.built, exporter: b.exporter, source: b.source, counts: b.counts,
+      series: b.series || undefined, content_sha256: b.content_sha256 || undefined,
+      alignment: b.alignment && b.alignment.data_gz_base64 ? { embedded: true, sha256: b.alignment.sha256, sequences: b.alignment.sequences, columns: b.alignment.columns } : undefined };
     say('tmsg', 'ok', `<strong>${esc(b.id)}</strong>: ${esc(b.title)}; ${b.tips.length} tips, ${tmeta.needs_review} need review; ${(tbytes.byteLength / 1048576).toFixed(1)} MB; SHA-256 ${tmeta.sha256.slice(0, 12)}…`);
     $('tupload').disabled = false;
   } catch (e) { say('tmsg', 'bad', esc(e.message)); }
@@ -181,7 +192,8 @@ $('tupload').addEventListener('click', async () => {
     const r = await fetch('/api/explorer/trees', { method: 'PUT', credentials: 'same-origin', body: tbytes,
       headers: { 'content-type': 'application/octet-stream', 'X-Tree-Meta': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(tmeta)))) } });
     const b = await r.json(); if (!r.ok) throw Object.assign(new Error(b.error), { detail: b.detail });
-    say('tmsg', 'ok', `Uploaded <strong>${esc(b.id)}</strong>. Send reviewers this link: <code>${esc(location.origin)}/explorer/tree/?id=${encodeURIComponent(b.id)}</code> <a href="/explorer/tree/?id=${encodeURIComponent(b.id)}">Open it</a>.`);
+    const sl = b.series || b.id;
+    say('tmsg', 'ok', `Uploaded <strong>${esc(b.id)}</strong>. Send reviewers this link (it always opens the newest revision): <code>${esc(location.origin)}/explorer/tree/?id=${encodeURIComponent(sl)}</code> <a href="/explorer/tree/?id=${encodeURIComponent(sl)}">Open it</a>.`);
     await loadTrees();
   } catch (e) { say('tmsg', 'bad', `<strong>${esc(e.message)}</strong>` + (Array.isArray(e.detail) ? list(e.detail) : '')); }
 });

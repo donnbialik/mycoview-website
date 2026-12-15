@@ -224,6 +224,7 @@ export async function onRequest(context) {
   const M = request.method;
   if (!env.DB) return err(503, 'the Explorer database is not bound (D1 binding "DB")');
   if (parts[0] === 'worker') return PJ.workerRequest(request, env, parts.slice(1), { json, err, raw, auditStmt, verifyAccessPayload, migrated });
+  if (parts[0] === 'publish') return TR.publisherRequest(request, env, parts.slice(1), { json, err, raw, auditStmt, verifyAccessPayload, migrated });
   let who;
   try { who = await identify(request, env); } catch (e) { return err(401, 'sign-in could not be verified', String(e.message || e)); }
   if (!who) return err(401, 'sign-in required (Cloudflare Access)');
