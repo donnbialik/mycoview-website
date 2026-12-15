@@ -5,6 +5,7 @@
 // Pure functions (no DOM) so the tests can run them; tree.js gathers the inputs and saves the zip.
 
 const enc = new TextEncoder();
+const esc1 = s => String(s).replace(/[\r\n]+/g, ' ');
 
 // ---------------------------------------------------------------- zip (any unzip tool opens it)
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -94,7 +95,7 @@ export function sequenceTable(bundle, tipOutcomes = {}) {
 export function methodsText(bundle) {
   const m = bundle.methods, refs = new Map();
   const cite = cs => (cs || []).map(c => { refs.set(c.doi, c.ref); return c.ref.split(',')[0]; }).join('; ');
-  const lines = [`# Methods: ${bundle.title}`, '',
+  const lines = [`# ${isFinal(bundle) ? '' : 'DRAFT '}Methods: ${bundle.title}`, '',
     '_A starting point for your methods section, written from the build\'s own record. Edit it to your journal\'s style; check every value against your analysis._', ''];
   if (m && Array.isArray(m.steps)) {
     for (const s of m.steps) lines.push(`**${s.title}.** ${s.program ? `${s.program}${s.version ? ' ' + s.version : ''}. ` : ''}${s.text}${(s.cite || []).length ? ` (${cite(s.cite)})` : ''}`, '');
@@ -106,9 +107,24 @@ export function methodsText(bundle) {
   return lines.join('\n');
 }
 
+// A package is FINAL only when the tree file says the reviewers' answers were applied and the tree rebuilt from them
+// (review_applied, written by that rebuild); until then every package is a draft, whatever has been answered.
+export const isFinal = bundle => !!(bundle.review_applied && bundle.review_applied.rebuilt);
+export function reviewCounts(bundle, tipOutcomes = {}) {
+  const ids = bundle.tips.map(t => t[0]), flagged = Object.keys(bundle.review || {});
+  const o = id => ((tipOutcomes[id] || {}).outcome || {});
+  const answered = id => ['answered', 'answered by others', 'disputed'].includes(o(id).status);
+  return { tips: ids.length, flagged: flagged.length, answered: flagged.filter(answered).length, open: flagged.filter(id => !answered(id)).length,
+    disputed: flagged.filter(id => o(id).status === 'disputed').length,
+    excluded: ids.filter(id => o(id).status === 'answered' && o(id).choice === 'exclude').length };
+}
 function readme(bundle, meta, files, counts, site) {
-  const loci = bundle.loci || [];
-  return [`# ${bundle.title}`, '',
+  const loci = bundle.loci || [], final = isFinal(bundle);
+  return [`# ${final ? '' : 'DRAFT: '}${bundle.title}`, '',
+    ...(final ? [`**Final**: built after the reviewers' answers were applied (${esc1(bundle.review_applied.note || '')}).`, '']
+      : ['> **DRAFT. Not for publication as it stands.** The tree has not yet been rebuilt with the reviewers\' answers. '
+        + `${counts.open ? `${counts.open} of the ${counts.flagged} flagged tips still have no answer${counts.disputed ? `, and ${counts.disputed} have answers that disagree` : ''}. ` : `All ${counts.flagged} flagged tips have an answer${counts.disputed ? ` (${counts.disputed} disputed)` : ''}. `}`
+        + 'When every flagged tip is answered, the owner applies the answers and the tree is rebuilt; packages downloaded from that revision are final.', '']),
     `Revision \`${bundle.id}\` of the MycoView reviewer tree \`${meta.series || bundle.id}\`, downloaded ${new Date().toISOString().slice(0, 10)} from ${site}.`, '',
     '## Status: read this first', '',
     `This tree is **computationally generated**. ${counts.flagged} of ${counts.tips} tips are flagged for expert review; reviewers have answered ${counts.answered} of those so far`
@@ -129,7 +145,7 @@ function readme(bundle, meta, files, counts, site) {
 // Everything in the package, as [{ name, data }]. alignmentRows: Map(tip -> aligned sequence) or null. svg: the drawn
 // tree as SVG text, or null. tipOutcomes: answers.tips from the page (what this reader may see).
 export async function buildPackage({ bundle, meta = {}, tipOutcomes = {}, alignmentRows = null, svg = null, site = 'https://mycoview.com' }) {
-  const dir = `${bundle.id}-publication`, ids = bundle.tips.map(t => t[0]);
+  const dir = `${bundle.id}-publication${isFinal(bundle) ? '' : '-DRAFT'}`, ids = bundle.tips.map(t => t[0]);
   const files = [], list = [];
   const add = (name, data, what) => { files.push({ name: `${dir}/${name}`, data }); list.push([name, what]); };
   add('table_sequences.csv', sequenceTable(bundle, tipOutcomes), 'one row per tip: name, the evidence for the name, type status, voucher, GenBank record(s) per locus, source paper, and its review status');
@@ -160,10 +176,7 @@ export async function buildPackage({ bundle, meta = {}, tipOutcomes = {}, alignm
   if (svg) add('figure.svg', svg, 'the tree as drawn on the page when downloaded (vector; opens in Illustrator, Inkscape or a browser, and prints to PDF)');
   add('credits.md', [`# Credits`, '', ...(bundle.credits || []).map(c => `- ${c}`), `- Package: MycoView (${site}); placement and tree pipeline: https://github.com/donnbialik/mycoview-placement`, ''].join('\n'),
     'every program, method and data source used, to cite or acknowledge');
-  const flagged = Object.keys(bundle.review || {});
-  const outcome = id => ((tipOutcomes[id] || {}).outcome || {});
-  const counts = { tips: ids.length, flagged: flagged.length, answered: flagged.filter(id => outcome(id).status === 'answered').length,
-    excluded: ids.filter(id => outcome(id).status === 'answered' && outcome(id).choice === 'exclude').length };
+  const counts = reviewCounts(bundle, tipOutcomes);
   files.unshift({ name: `${dir}/README.md`, data: readme(bundle, meta, [['README.md', 'this file'], ...list, ['checksums.sha256', 'a SHA-256 for every file']], counts, site) });
   const sums = [];
   for (const f of files) {

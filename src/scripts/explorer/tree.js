@@ -8,7 +8,7 @@ import * as T from './treetools.js';
 import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources } from '../../../explorer/contract/placement.js';
 import { graftPlacements, movedTips } from '../../../explorer/contract/treeposition.js';
 import { openAlignment, loadAlignment } from './treealign.js';
-import { buildPackage, zip } from './treeexport.js';
+import { buildPackage, zip, isFinal, reviewCounts } from './treeexport.js';
 
 const P = new URLSearchParams(location.search);
 // The link names a series ("pluteus": always the newest revision) or one revision. Once the tree is open, every call
@@ -144,7 +144,7 @@ function wireForm(tipList) {
     try {
       $('save').disabled = true;
       await post(`trees/${encodeURIComponent(treeId)}/answers`, { tips: tipList, choice, detail: needsName(choice) ? $('detail').value.trim() : '', note: $('note').value.trim(), mode: me.formal_reviews_enabled ? 'formal' : 'test', tree_sha256: meta.sha256 });
-      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`);
+      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`); pubLabel();
       paint();
       $('saveMsg').innerHTML = `<div class="xp-msg ok tv-saved">Saved${tipList.length > 1 ? ` for ${tipList.length} tips` : ''}. Thank you!</div>`;
       if (goNext) setTimeout(next, 350); else if (tipList.length === 1) openTipPanel(tipList[0], false);
@@ -220,7 +220,7 @@ function wireHistory(id) {
     if (why === null) return;
     try {
       await post(`trees/${encodeURIComponent(treeId)}/answers/retract`, { tips: [id], note: why.trim() });
-      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`); paint(); openTipPanel(id, false);
+      answers = await api(`trees/${encodeURIComponent(treeId)}/answers`); pubLabel(); paint(); openTipPanel(id, false);
     } catch (e) { showError(e); }
   });
 }
@@ -274,6 +274,7 @@ async function showViewer() {
   answers = await api(`trees/${encodeURIComponent(treeId)}/answers`);
   const by = (bundle.counts && bundle.counts.by_assessment) || {};
   $('sub').innerHTML = `${esc(bundle.genus)} · ${fmtN(bundle.tips.length)} tips · <span class="tv-red">${fmtN(Object.keys(review).length)} need review</span> (${Object.entries(by).map(([k, n]) => `${fmtN(n)} ${esc((ASSESSMENTS[k] || k).toLowerCase())}`).join(', ')}) · model ${esc(bundle.model || '')} · built ${esc(String(bundle.built).slice(0, 10))} · <a href="#" id="methodsLink">how this tree was made</a> · <a href="${esc(bundle.source)}" target="_blank" rel="noopener">files</a>${meta.withdrawn ? ` · <strong class="tv-red">withdrawn: ${esc(meta.withdrawn.reason)}</strong>` : ''}`;
+  pubLabel();
   $('methodsLink').addEventListener('click', ev => { ev.preventDefault(); openMethodsPanel(); });
   $('names').innerHTML = [...new Set(Object.values(tips).map(t => t.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
   $('tree-container').innerHTML = '';
@@ -398,6 +399,14 @@ function specimenRecords(id) {
   return `<div class="small tv-recs"><strong>This specimen's sequences:</strong> ${recs.map(([l, label, url]) =>
     `${esc(l)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join(' · ')}
     ${bundle.specimen_rule ? `<details><summary class="muted">How records are paired</summary><p class="muted">${esc(bundle.specimen_rule)}</p></details>` : ''}</div>`;
+}
+// The download says what it is: a draft until the tree has been rebuilt from the reviewers' answers.
+function pubLabel() {
+  const b = $('pubBtn'); if (!b) return;
+  const c = reviewCounts(bundle, answers.tips || {});
+  b.textContent = isFinal(bundle) ? 'Download for publication' : 'Download draft';
+  b.title = isFinal(bundle) ? 'A folder for a paper: sequence table, tree (Newick, NEXUS), alignments, methods with citations, figure'
+    : `A DRAFT folder (sequence table, trees, alignments, methods, figure). Not for publication yet: ${c.open ? `${c.open} of ${c.flagged} flagged tips still need an answer, and ` : ''}the tree has not been rebuilt with the reviewers' answers.`;
 }
 // "Download for publication": the zip treeexport.js builds (sequence table, tree files, alignments, methods, figure).
 async function downloadPublication() {
