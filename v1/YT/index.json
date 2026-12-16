@@ -1,0 +1,1 @@
+{"version":1,"province":"YT","name":"Yukon","pruid":"60","built":"2026-12-16T12:53:42.909Z","sources":{"cpcad":"CPCAD via maps-cartes.ec.gc.ca, read 2026-12-16","osm":"OpenStreetMap (ODbL) via Geofabrik YT extract of 2026-12-09T21:20:55Z"},"cds":[{"uid":"6001","name":"Yukon","type":"TER","bbox":[-141.0181,60.00004,-123.78934,69.64671],"cpcad":496,"osm":85,"bytes":1298455}]}
