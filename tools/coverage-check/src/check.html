@@ -95,6 +95,7 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
 .sub{font-size:13px;margin-top:8px}.sub th:not(:first-child){text-align:right}.sub th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:0 8px 4px 0}.sub td{padding:4px 8px 4px 0}
 .mine{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--acc-soft);margin-left:6px}
 .sortrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px}.sortrow select{min-height:32px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);padding:3px 8px}
+.howread{margin:4px 0 12px;padding-left:20px;font-size:14px;line-height:1.5}.howread li{margin:3px 0}
 .legendbar{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
 </style></head><body>
 <header class="top">
@@ -135,6 +136,11 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
 
 <section class="card" id="resSec" style="display:none">
 <h2><span class="stepn">2</span>Where to go back to</h2>
+<ul class="howread">
+<li><b>Only parks under “Rated” have a rating.</b> They had 5 or more of the chosen visits in the last 3 years. The rest are listed by visit-days and not rated: too few visits to say anything yet.</li>
+<li><b>A full bar means recent visits there turned up as much that is new to this area</b> (species, provisional names, first DNA sequences) per visit as visits to lightly visited places did. Arrows compare with the 3 years before. It is a record of what visits found, not a forecast: future finds have followed sequencing effort more than the place.</li>
+<li><b>“New to the area” means new to the area you chose here.</b> A smaller area, or a later “History from” date, makes more finds look new.</li>
+</ul>
 <p class="lede" id="resNote"></p>
 <div id="map"></div>
 <div class="sortrow"><label for="sort">Order</label><select id="sort"><option value="score">Still worth going first</option><option value="cool">Cooling first</option><option value="visits">Most visits first</option><option value="name">Name</option></select>
@@ -150,6 +156,7 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
 <label data-help="How much the bar weighs first DNA sequences against species new to the area.">Weight of sequencing finds<select id="wseq"><option value="0">none (species only)</option><option value="0.5" selected>half</option><option value="1">all (sequencing only)</option></select></label>
 <label data-help="Research grade only drops records still awaiting agreement, a check on misidentifications.">Records<select id="quality"><option value="research,needs_id" selected>Research grade and Needs ID</option><option value="research">Research grade only</option></select></label>
 <label class="cb"><input type="checkbox" id="ease"> Include private easements</label>
+<label class="cb"><input type="checkbox" id="nonsite"> Include golf courses, ski areas, stadiums and clubs</label>
 </div>
 <div class="hbtns" style="margin-top:10px"><button class="ghost" id="apply" type="button">Apply changes</button><button class="ghost" id="clearCache" type="button">Clear downloaded data</button></div>
 <p class="dim" style="font-size:12.5px;margin:8px 0 0">History, Records and easements need a new Check; the rest apply at once.</p>
@@ -157,6 +164,7 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
 <details class="drawer"><summary>Download</summary><div class="in hbtns"><button class="ghost" id="dlParks" type="button">Every park, every number (CSV)</button><button class="ghost" id="dlSeq" type="button">Species to sequence, by park (CSV)</button><button class="ghost" id="dlRun" type="button">Run details (JSON)</button></div></details>
 <details class="drawer"><summary>How it works</summary><div class="in" style="max-width:860px">
 <p><b>Parks</b> are protected areas mapped in PAD-US 4.1 (USGS), with their real boundaries, the same as in Spot Finder. <b>In Canada</b> they come from CPCAD, Canada’s protected and conserved areas database, plus named parks, nature reserves, protected areas and forests from OpenStreetMap, because CPCAD leaves out most city parks; an OpenStreetMap area that mostly overlaps one already listed is merged into it. Counties are census divisions there (Statistics Canada 2021). Access to OpenStreetMap-only parks is not known. Every iNaturalist fungus record inside a boundary counts for that park; obscured records cannot be placed and records less precise than 500 m are left out (both are counted).</p>
+<p><b>Near my observations</b> covers every spot where you have recorded fungi on two or more days (about 1 km squares), each with its own circle, so a second area you work counts as well as the one near home. <b>One park, listed once:</b> same-named pieces next to each other (parcels, two spellings) are joined into one park. Golf courses, ski areas, stadiums and shooting or sportsmen’s clubs are hidden unless you include them under Adjust.</p>
 <p><b>A visit</b> is one observer on one date at one park (a visit-day). You choose which visits count: forays (5+ species recorded that day), sequencing visits (at least one DNA Barcode ITS record) or every visit.</p>
 <p><b>A find</b> is a species or provisional name recorded for the first time anywhere in the area you chose, or a taxon’s first ITS sequence in the area. Provisional names count as species.</p>
 <p><b>The bar</b> compares finds per visit at each park, over the last 3 years, with finds per visit at lightly visited parks in the same area (fewer than 20 earlier visit-days): a full bar means recent visits there found as much as visits to a fresh place. For forays and sequencing visits, each park’s rate is pulled toward the fresh-place rate by 10 visits’ worth of evidence, so a park cools only after enough visits that came back empty, and parks with few visits stay near the top. Every visit is scored on the plain rate instead, because the backtest showed the pull made that mode useless. Half the bar is species, half first sequences (adjustable). The scale is a working one, not a published standard: still hot 80+, warm 50+, cooling 25+, cold below.</p>
