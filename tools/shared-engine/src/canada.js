@@ -68,11 +68,26 @@
   // ---------- parks ----------
   const OWNER = { 1: 'Federal', 2: 'Provincial / territorial', 3: 'Municipal', 4: 'Indigenous', 5: 'Communal', 6: 'Individual landowners', 7: 'For-profit organizations', 8: 'Non-profit organizations', 9: 'Joint ownership', 10: 'Multiple ownership', 11: 'Contested', 12: 'Not reported' };
   const GOV = { 1: 'National government', 2: 'Sub-national government', 3: 'Government-delegated management', 4: 'Transboundary governance', 5: 'Collaborative governance', 6: 'Joint governance', 7: 'Individual landowners', 8: 'Non-profit organizations', 9: 'For-profit organizations', 10: 'Indigenous peoples', 11: 'Local communities', 12: 'Not reported' };
+  /** Names some provinces report in capitals ("MOUNT SEYMOUR PARK") in normal case; mixed-case names are left
+      alone. Small joining words stay lower case except first, and Mc/Mac, O' and hyphenated parts are capitalised
+      ("MCDONALD CREEK" -> "McDonald Creek", "SAINT-JEAN" -> "Saint-Jean"). Roman numerals stay upper case. */
+  const SMALL = new Set('a an and as at by for in of on or the to de du des la le les et en sur aux au'.split(' '));
+  K.nameCase = function (name) {
+    const s = String(name || '').trim();
+    if (!/[A-Z]/.test(s) || s !== s.toUpperCase()) return s;
+    const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+    return s.toLowerCase().split(/(\s+)/).map((tok, i) => {
+      if (/^\s+$/.test(tok)) return tok;
+      if (/^(i|ii|iii|iv|v|vi|vii|viii|ix|x)$/.test(tok.replace(/[^a-z]/g, '')) && tok.replace(/[^a-z]/g, '').length) return tok.toUpperCase();
+      if (i > 0 && SMALL.has(tok)) return tok;
+      return tok.split('-').map((part, k) => (k > 0 && SMALL.has(part) ? part : part.split(/(?<=')/).map((q) => { let w = cap(q); if (/^Mc[a-z]/.test(w)) w = 'Mc' + cap(w.slice(2)); return w; }).join(''))).join('-');
+    }).join('');
+  };
   /** A CPCAD tile record as a PAD-US-like feature, so atlas.fromPadus groups it unchanged. Land owned by
       individuals or companies (mostly Quebec's private stewardship areas) is marked as an easement, so the
       page's "include private easements" switch treats it as it treats PAD-US easements. */
   K.cpcadFeature = (c) => ({
-    a: { OBJECTID: c.id, Unit_Nm: c.n || '', Mang_Name: c.m || '', Mang_Type: GOV[c.gt] || '', Own_Name: c.o || '', Own_Type: OWNER[c.ot] || '', Des_Tp: c.t || '', GIS_Acres: (Number(c.ha) || 0) * 2.471054, Pub_Access: 'UK', GAP_Sts: '?', FeatClass: c.ot === 6 || c.ot === 7 ? 'Easement' : 'Fee', Source_PAID: 'CPCAD ' + c.id },
+    a: { OBJECTID: c.id, Unit_Nm: K.nameCase(c.n), Mang_Name: K.nameCase(c.m), Mang_Type: GOV[c.gt] || '', Own_Name: K.nameCase(c.o), Own_Type: OWNER[c.ot] || '', Des_Tp: c.t || '', GIS_Acres: (Number(c.ha) || 0) * 2.471054, Pub_Access: 'UK', GAP_Sts: '?', FeatClass: c.ot === 6 || c.ot === 7 ? 'Easement' : 'Fee', Source_PAID: 'CPCAD ' + c.id },
     shape: c.r && c.r.length ? { rings: c.r } : null,
   });
 
