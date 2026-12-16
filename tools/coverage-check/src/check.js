@@ -10,7 +10,7 @@
   let run = null, controller = null;
   const store = (() => { let u = {}; try { u = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {} return u; })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
-  const FORM = ['login', 'state', 'where', 'radius', 'where2', 'effort', 'lichens', 'd1', 'years', 'minSpp', 'wseq', 'quality', 'ease', 'sort'];
+  const FORM = ['login', 'state', 'where', 'radius', 'where2', 'effort', 'lichens', 'd1', 'years', 'minSpp', 'wseq', 'quality', 'ease', 'sort', 'nonsite'];
   const restoreForm = () => { for (const id of FORM) if (store[id] != null && $(id)) { if ($(id).type === 'checkbox') $(id).checked = !!store[id]; else $(id).value = store[id]; } };
   const storeForm = () => { for (const id of FORM) store[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value; save(); };
 
@@ -32,6 +32,58 @@
   function src(id, ok, text) { const c = $('src-' + id); if (!c) return; c.classList.toggle('live', ok === true); c.classList.toggle('fail', ok === false); c.querySelector('.st').textContent = text; }
   const minutes = (sec) => (sec < 50 ? 'less than a minute' : 'about ' + Math.max(1, Math.round(sec / 60)) + ' min');
 
+  // ---------- your spots (for "Near my observations") ----------
+  /** Places you have collected at on two or more days: your public observations binned into ~1 km cells
+      (0.01°), keeping cells with 2+ distinct dates. Every such spot gets its own circle, so a second area you
+      work (West Branch, say) is covered as well as the one around home; a one-off record far away is not. */
+  function mySpots(run) {
+    const cells = new Map();
+    for (const pull of run.myPulls || []) for (const o of pull.obs) {
+      if (o.obscured) continue;
+      const [la, ln] = String(o.location || '').split(',').map(Number); if (!Number.isFinite(la) || !Number.isFinite(ln)) continue;
+      const k = Math.round(la * 100) + ':' + Math.round(ln * 100);
+      if (!cells.has(k)) cells.set(k, { lat: 0, lng: 0, n: 0, days: new Set() });
+      const c = cells.get(k); c.lat += la; c.lng += ln; c.n++; if (o.observed_on) c.days.add(String(o.observed_on).slice(0, 10));
+    }
+    return [...cells.values()].filter((c) => c.days.size >= 2).map((c) => ({ lat: c.lat / c.n, lng: c.lng / c.n, obs: c.n, days: c.days.size }));
+  }
+  const nearSpot = (run, pt) => run.spots.some((q) => FHX.km(q, pt) <= run.spotKm);
+  const spotsBbox = (run) => run.spots.map((q) => K.circleBbox(q.lat, q.lng, run.spotKm + 2)).reduce((a, b) => ({ s: Math.min(a.s, b.s), w: Math.min(a.w, b.w), n: Math.max(a.n, b.n), e: Math.max(a.e, b.e) }));
+
+  // ---------- one park listed once ----------
+  /** Same-named fragments next to each other become one park: PAD-US lists some preserves parcel by parcel
+      ("Princess Ledges Nature Preserve 29", "… 46") or under two spellings ("Silver Creek Metropark" and
+      "Silver Creek Metro Park"; "Hinckley" and "Hinckley Reservation"). Names are compared without
+      designation words and parcel numbers; parks join only if their outlines lie within linkKm of each other.
+      The largest keeps its id and name (without a parcel number), the others become aliases. */
+  function mergeFragments(props, linkKm = 1.5) {
+    const key = (p) => A.nameTokens(p.name).filter((t) => !/^\d+$/.test(t)).join(' ');
+    const groups = new Map();
+    for (const p of props) { const k = key(p); if (!k) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+    const drop = new Set();
+    const pad = (bb) => { const dy = linkKm / 110.574, dx = linkKm / (111.32 * Math.cos((((bb.s + bb.n) / 2) * Math.PI) / 180)); return { s: bb.s - dy, n: bb.n + dy, w: bb.w - dx, e: bb.e + dx }; };
+    for (const ps of groups.values()) {
+      if (ps.length < 2) continue;
+      const parent = ps.map((_, i) => i), find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+      for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) if (FHX.geo.bboxIntersects(pad(ps[i].bbox), ps[j].bbox)) parent[find(i)] = find(j);
+      const cl = new Map(); ps.forEach((p, i) => { const r = find(i); if (!cl.has(r)) cl.set(r, []); cl.get(r).push(p); });
+      for (const m of cl.values()) {
+        if (m.length < 2) continue;
+        m.sort((a, b) => b.areaKm2 - a.areaKm2);
+        const base = m[0];
+        for (const o of m.slice(1)) {
+          base.parts = base.parts.concat(o.parts); base.aliases.push(o.name, ...o.aliases); base.osmIds = base.osmIds.concat(o.osmIds); base.objectIds = base.objectIds.concat(o.objectIds);
+          if (!base.county && o.county) base.county = o.county; drop.add(o);
+        }
+        base.name = base.name.replace(/\s+\d+$/, ''); base.bbox = FHX.geo.partsBbox(base.parts); base.areaKm2 = FHX.geo.partsArea(base.parts); base.nParts = base.parts.length; base.mergedFragments = m.length;
+      }
+    }
+    return props.filter((p) => !drop.has(p));
+  }
+  /** Places that are not natural areas: shown only when "Include golf courses, ski areas…" is on. */
+  const NONSITE = /\b(golf|country club|ski (resort|area|hill)|stadium|ballpark|shooting|gun club|rod (and|&) gun|sportsm[ae]n'?s? club|speedway|raceway)\b/i;
+  const nonsite = (p) => NONSITE.test(p.name);
+
   // ---------- Canada: parks for the chosen area only ----------
   /** In Canada parks come in prebuilt tiles, one per census division (CPCAD + OpenStreetMap; see
       shared-engine/src/canada.js). Only the divisions the area touches are loaded. */
@@ -49,12 +101,15 @@
       const fungi = await S.resolveTaxon('Fungi', { signal }), bb = await K.projectBounds(st.projectId, fungi.id, { signal });
       if (!bb) throw new FHX.FetchError('That project has no fungus records with public locations, so there are no parks to check.', 'user');
       area = { bbox: bb };
-    } else { const [la, ln] = st.focusPoint.split(',').map(Number); area = { bbox: K.circleBbox(la, ln, st.focusKm + 2) }; }
+    } else if (next.spots) area = { bbox: spotsBbox(next) };
+    else { const [la, ln] = st.focusPoint.split(',').map(Number); area = { bbox: K.circleBbox(la, ln, st.focusKm + 2) }; }
     status('Loading parks and protected areas…', 0.05);
     const pk = await K.parks(f.state, area, { signal, progress: (m) => status(m, 0.05) });
     next.props = pk.props; next.parksReport = pk.report;
     if (next.counties.length) A.assignCounties(next.props, next.counties);
+    next.props = mergeFragments(next.props);
     next.idIndex = A.index(next.props); src('padus', true, 'live');
+    if (f.login) await P.loadMyVisits(next, { signal }); // your days per park need the parks, which Canada loads only now (from the saved copy)
     if (pk.report.failedTiles.length) next.parkWarning = 'Parks for ' + pk.report.failedTiles.length + ' census division(s) could not be loaded (' + esc(pk.report.failedTiles.join('; ')) + '), so parks there are missing. Press Check again to retry.';
   }
 
@@ -78,17 +133,23 @@
       if (!CA) { // US: the whole state's PAD-US parcels, as before. Canada: only the tiles the area touches, below.
         const pad = await S.padus(f.state, { signal, progress: (m) => status(m, 0.04) });
         next.props = A.fromPadus(pad.features, f.state); if (next.counties.length) A.assignCounties(next.props, next.counties);
+        next.props = mergeFragments(next.props);
         next.idIndex = A.index(next.props); src('padus', true, 'live');
       }
       if (f.login) { status('Reading your observations…', 0.06); await P.loadMyVisits(next, { signal }); }
       // the area
       const st = next.settings; st.focusPoint = ''; st.focusKm = 0; st.focusCounties = ''; st.projectId = null;
       if (f.where === 'counties') { st.focusCounties = f.where2; next.areaLabel = CA ? f.where2 + (f.where2.includes(',') ? ' (census divisions)' : ' (census division)') : f.where2 + (/count/i.test(f.where2) ? '' : f.where2.includes(',') ? ' counties' : ' County'); }
-      else if (f.where === 'near') { const c = P.myCentre(next); if (!c) throw new FHX.FetchError('No public fungus observations by ' + f.login + ' were found in ' + next.boundary.name + ', so there is nothing to search near. Choose counties or a point instead.', 'user'); st.focusPoint = c.lat.toFixed(4) + ',' + c.lng.toFixed(4); st.focusKm = f.radiusKm; next.centre = c; next.areaLabel = 'within ' + f.radiusKm + ' km of your observations'; }
+      else if (f.where === 'near') {
+        const spots = mySpots(next);
+        if (!spots.length) throw new FHX.FetchError('No public fungus observations by ' + esc(f.login) + ' were found in ' + next.boundary.name + ' on two or more days at one spot, so there is nothing to search near. Choose counties or a point instead.', 'user');
+        next.spots = spots; next.spotKm = f.radiusKm; next.centre = P.myCentre(next) || spots[0];
+        next.areaLabel = 'within ' + f.radiusKm + ' km of the ' + spots.length + (spots.length === 1 ? ' spot' : ' spots') + ' you have collected at on 2+ days';
+      }
       else if (f.where === 'point') { const [la, ln] = f.where2.split(/[,\s]+/).map(Number); st.focusPoint = la + ',' + ln; st.focusKm = f.radiusKm; next.centre = { lat: la, lng: ln }; next.areaLabel = 'within ' + f.radiusKm + ' km of ' + la.toFixed(3) + ', ' + ln.toFixed(3); }
       else { const pj = await V.resolveProject(f.where2, { signal }); st.projectId = pj.id; next.project = pj; next.areaLabel = 'the parks holding records of the project “' + pj.title + '”'; }
       if (CA) await loadCanadianParks(next, f, signal);
-      const parks = st.projectId ? null : V.selectParks(next);
+      const parks = st.projectId ? null : V.selectParks(next).filter((p) => !next.spots || nearSpot(next, p.rep));
       if (parks && !parks.length) throw new FHX.FetchError('No named parks or preserves were found in that area. Check the ' + (CA ? 'census division names (for example “Ottawa, Lanark”)' : 'county names (for example “Summit, Portage”)') + ' or widen the distance.', 'user');
       // how big is the download? one count request, then an honest estimate
       const fungi = await S.resolveTaxon('Fungi', { signal });
@@ -135,10 +196,12 @@
 
   // ---------- rendering ----------
   const COLORS = { 'still hot': '#C2410C', warm: '#D9921A', cooling: '#5F86AD', cold: '#46566A', 'no baseline': '#8A8F98' };
-  const color = (p) => COLORS[p.returns.rating.label] || '#8A8F98';
+  const GREY = '#8A8F98';
+  const color = (p) => (judged(p) ? COLORS[p.returns.rating.label] || GREY : GREY);
+  const pl = (n, one, many) => fmt(n) + ' ' + (Number(n) === 1 ? one : many);
   const EFFORT = { foray: ['foray', 'forays'], sequencing: ['sequencing visit', 'sequencing visits'], all: ['visit', 'visits'] };
   const ew = (n, mode = run.returnsInfo.mode) => EFFORT[mode][n === 1 ? 0 : 1];
-  const listed = () => run.surveyParks.filter((p) => p.survey.records > 0);
+  const listed = () => run.surveyParks.filter((p) => p.survey.records > 0 && ($('nonsite').checked || !nonsite(p)));
   const judged = (p) => !p.returns.rating.fewVisits;
 
   function render() {
@@ -146,7 +209,7 @@
     const info = run.survey, ri = run.returnsInfo, b = ri.baseline, L = listed();
     const tile = (v, l, h) => '<div class="tile"' + (h ? ' data-help="' + esc(h) + '"' : '') + '><div class="v">' + v + '</div><div class="l">' + l + '</div></div>';
     $('summary').style.display = 'grid';
-    $('summary').innerHTML = tile(fmt(info.parks.length), 'parks and preserves ' + (/^(within|the parks)/.test(run.areaLabel) ? '' : 'in ') + esc(run.areaLabel), (K.isCanada(run.settings.state) ? 'Named parks and protected areas from CPCAD and OpenStreetMap (unnamed areas' + (run.settings.includeEasements ? '' : ' and privately owned conservation land') + ' left out)' + (run.parksReport?.built ? '; park data built ' + esc(String(run.parksReport.built).slice(0, 10)) : '') + '.' : 'Named PAD-US properties in the area (unnamed parcels' + (run.settings.includeEasements ? '' : ' and private easements') + ' left out).')) +
+    $('summary').innerHTML = tile(fmt(info.parks.filter((p) => $('nonsite').checked || !nonsite(p)).length), 'parks and preserves ' + (/^(within|the parks)/.test(run.areaLabel) ? '' : 'in ') + esc(run.areaLabel), (K.isCanada(run.settings.state) ? 'Named parks and protected areas from CPCAD and OpenStreetMap (unnamed areas' + (run.settings.includeEasements ? '' : ' and privately owned conservation land') + ' left out)' + (run.parksReport?.built ? '; park data built ' + esc(String(run.parksReport.built).slice(0, 10)) : '') + '.' : 'Named PAD-US properties in the area (unnamed parcels' + (run.settings.includeEasements ? '' : ' and private easements') + ' left out).')) +
       tile(fmt(L.length), 'with fungus records', 'Parks with at least one placed record since ' + esc(run.settings.d1) + '. The rest have none: Spot Finder is the tool for those.') +
       tile(fmt(info.assignment.placed), 'records inside parks', fmt(info.download.records) + ' records downloaded; ' + fmt(info.assignment.obscured) + ' obscured (cannot be placed), ' + fmt(info.assignment.lowAccuracy) + ' less precise than 500 m.') +
       tile(b.general == null ? '—' : fmt(b.general, 2), 'new-to-area species per ' + ew(1) + ' at fresh places', 'Pooled over ' + esc(b.basis) + ': ' + fmt(b.effort) + ' ' + ew(b.effort) + ' at ' + fmt(b.parks) + ' parks in the last ' + run.settings.returnsMaxYears + ' years. First sequences: ' + (b.seq == null ? '—' : fmt(b.seq, 2)) + ' per ' + ew(1) + '.');
@@ -162,14 +225,19 @@
     return list.slice().sort(by);
   }
   function renderGroups() {
-    const L = listed(), j = order(L.filter(judged)), few = order(L.filter((p) => !judged(p)));
+    const L = listed(), j = order(L.filter(judged)), byVisits = (a, b) => b.survey.visitDays - a.survey.visitDays || a.name.localeCompare(b.name);
+    const fewAll = L.filter((p) => !judged(p)).sort($('sort').value === 'name' ? (a, b) => a.name.localeCompare(b.name) : byVisits);
+    const few = fewAll.filter((p) => p.survey.visitDays >= 3), tiny = fewAll.filter((p) => p.survey.visitDays < 3);
     $('groups').innerHTML =
       '<div class="group"><h3>Rated (' + j.length + ')</h3><p>Parks with 5 or more ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years.</p>' + (j.length ? j.map(row).join('') : '<p class="dim">None yet. Try “Every visit”, or a longer window in Adjust.</p>') + '</div>' +
-      '<div class="group"><h3>Too few ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' to judge (' + few.length + ')</h3><p>' + (run.returnsInfo.mode === 'all' ? 'Fewer than 5 visits in the period: their plain rate is shown but too thin to go on.' : 'Not enough evidence yet that they have cooled.') + ' Parks with no fungus records at all are left out: <a href="/investigate/spot-finder/">Spot Finder</a> looks for those.</p>' + (few.length ? '<details class="drawer" style="margin-top:4px"><summary>Show ' + few.length + ' parks</summary><div class="in">' + few.map(row).join('') + '</div></details>' : '') + '</div>';
+      '<div class="group"><h3>Too few ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' to judge (' + fewAll.length + ')</h3><p>' + (run.returnsInfo.mode === 'all' ? 'Fewer than 5 visits in the period: their plain rate is shown but too thin to go on.' : 'They are not rated: listed by visit-days, most first.') + ' Parks with no fungus records at all are left out: <a href="/investigate/spot-finder/">Spot Finder</a> looks for those.</p>' +
+      (few.length ? '<details class="drawer" style="margin-top:4px"><summary>Show ' + pl(few.length, 'park', 'parks') + ' with 3 or more visit-days</summary><div class="in">' + few.map(row).join('') + '</div></details>' : '') +
+      (tiny.length ? '<details class="drawer" style="margin-top:4px"><summary>Show ' + pl(tiny.length, 'park', 'parks') + ' with only 1–2 visit-days</summary><div class="in">' + tiny.map(row).join('') + '</div></details>' : '') + '</div>';
   }
   const arrowHTML = (t, what) => (!t ? '' : '<span class="arrow ' + (t.direction === 'falling' ? 'down' : t.direction === 'rising' ? 'up' : '') + '" data-help="' + esc(what + ' per visit: ' + fmt(t.was, 2) + ' in the earlier period, ' + fmt(t.now, 2) + ' now.') + '">' + (t.direction === 'falling' ? '↓ ' : t.direction === 'rising' ? '↑ ' : '→ ') + what + ' ' + t.direction + '</span>');
   function meter(p) {
     const g = p.returns.rating, sc = g.score;
+    if (!judged(p)) { const n = p.returns.effort; return '<div class="rate"><span class="rlabel" style="color:' + GREY + '" data-help="' + esc('A rating needs 5 or more ' + EFFORT[p.returns.mode][1] + ' in the period; with fewer it would only repeat the starting assumption, not what visits found.') + '">not rated: ' + esc(pl(n, ew(1, p.returns.mode), ew(2, p.returns.mode))) + ' in the last ' + run.settings.returnsMaxYears + ' years</span></div>'; }
     return '<div class="rate"><div class="meter" role="img" aria-label="Rating ' + (sc == null ? 'unknown' : Math.round(sc) + ' of 100') + '"><div style="width:' + (sc == null ? 0 : sc) + '%;background:' + color(p) + '"></div></div>' +
       '<span class="rlabel" style="color:' + color(p) + '">' + esc(g.label) + '</span><span class="rnum" data-help="' + esc('Species part ' + (g.general == null ? '—' : Math.round(g.general)) + ', sequencing part ' + (g.seq == null ? '—' : Math.round(g.seq)) + ' (each out of 100).') + '">' + (sc == null ? '' : Math.round(sc) + '/100') + '</span>' +
       arrowHTML(p.returns.trend.general, 'species') + arrowHTML(p.returns.trend.seq, 'sequencing') + '</div>';
@@ -177,24 +245,24 @@
   function foundLine(p) {
     const r = p.returns, n = r.effort;
     if (!n) return '<div class="found dim">No ' + esc(EFFORT[r.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years' + (r.previous.effort ? ' (' + r.previous.effort + ' in the ' + run.settings.returnsMaxYears + ' years before, which found ' + r.previous.newArea + ' new species).' : '.') + '</div>';
-    return '<div class="found">' + n + ' ' + esc(ew(n, r.mode)) + ' since ' + esc(r.from) + ' found <b>' + r.newArea + '</b> species new to the area' + (r.newProv ? ' (' + r.newProv + ' provisional names)' : '') + ' and <b>' + r.newSeq + '</b> first sequences.' +
+    return '<div class="found">' + n + ' ' + esc(ew(n, r.mode)) + ' since ' + esc(r.from) + ' found <b>' + r.newArea + '</b> species new to the area' + (r.newProv ? ' (' + pl(r.newProv, 'provisional name', 'provisional names') + ')' : '') + ' and <b>' + r.newSeq + '</b> ' + (r.newSeq === 1 ? 'first sequence' : 'first sequences') + '.' +
       (r.previous.effort >= 5 ? ' <span class="dim">Before: ' + fmt(r.previous.newArea / r.previous.effort, 2) + ' new species per ' + esc(ew(1, r.mode)) + '; now ' + fmt(r.newArea / n, 2) + '.</span>' : '') + '</div>';
   }
   function todo(p) {
     const s = p.survey, out = [], fr = run.survey.fruiting;
-    if (s.seasonal && fr) {
+    if (s.seasonal && fr && s.visitDays >= 5) {
       const never = s.seasonal.neverVisited, once = s.seasonal.oneYearOnly;
       if (never.length) out.push('Visit in ' + never.map((m) => MONTHS[m - 1]).join(', ') + ': fruiting ' + (never.length === 1 ? 'month' : 'months') + ' with no visits here yet.');
       else if (once.length) out.push(once.map((x) => MONTHS[x.month - 1]).join(', ') + ' only visited in one year (' + [...new Set(once.map((x) => x.year))].join(', ') + ').');
     }
-    const q = s.sequencing; if (q && q.list.length) { const none = q.noneInState; out.push('Sequence: ' + fmt(q.list.length) + ' species seen here have no ITS record here' + (run.stateITS ? '; ' + fmt(none) + ' have none in ' + esc(run.boundary.name) : '') + '.'); }
+    const q = s.sequencing; if (q && q.list.length) { const none = q.noneInState; out.push('Sequence: ' + fmt(q.list.length) + ' species seen here ' + (q.list.length === 1 ? 'has' : 'have') + ' no ITS record here' + (run.stateITS ? '; ' + fmt(none) + ' ' + (none === 1 ? 'has' : 'have') + ' none in ' + esc(run.boundary.name) : '') + '.'); }
     if (s.spread && s.spread.n >= 8 && s.spread.share < 0.6) out.push('Records reach ' + pct(s.spread.share) + ' of the park (within 250 m); the rest has none.');
     return out.length ? '<ul class="todo">' + out.slice(0, 3).map((x) => '<li>' + x + '</li>').join('') + '</ul>' : '';
   }
   function row(p) {
     const s = p.survey, mine = p.mine;
-    return '<div class="park" id="park-' + esc(p.id) + '"><div class="hd"><div><b>' + esc(p.name) + '</b>' + (mine ? '<span class="mine" data-help="' + esc('You: ' + mine.obs + ' fungus observations on ' + mine.days + ' days here.') + '">you: ' + mine.days + ' days</span>' : '') +
-      (s.incomplete ? ' <span class="tag t-warn">incomplete download</span>' : '') + '</div><div class="co">' + esc(p.county || '') + ' · ' + fmt(p.areaKm2 * 100) + ' ha · ' + fmt(s.visitDays) + ' visit-days, ' + fmt(s.records) + ' records</div></div>' +
+    return '<div class="park" id="park-' + esc(p.id) + '"><div class="hd"><div><b>' + esc(p.name) + '</b>' + (mine ? '<span class="mine" data-help="' + esc('You: ' + mine.obs + ' fungus observations on ' + mine.days + ' days here.') + '">you: ' + pl(mine.days, 'day', 'days') + '</span>' : '') +
+      (s.incomplete ? ' <span class="tag t-warn">incomplete download</span>' : '') + '</div><div class="co">' + esc(p.county || '') + ' · ' + fmt(p.areaKm2 * 100) + ' ha · ' + pl(s.visitDays, 'visit-day', 'visit-days') + ', ' + pl(s.records, 'record', 'records') + '</div></div>' +
       meter(p) + foundLine(p) + todo(p) + '<details data-park="' + esc(p.id) + '"><summary>Details</summary><div class="det"></div></details></div>';
   }
   function detail(p) {
@@ -240,11 +308,11 @@
     f.x = (lng) => MX(lng, f.z) - f.ox; f.y = (lat) => MY(lat, f.z) - f.oy;
     const keep = () => { mapView = { key, z: f.z, ox: f.ox, oy: f.oy }; }; keep();
     const dot = (p) => { const x = f.x(p.rep.lng), y = f.y(p.rep.lat), c = color(p), r = 5 + Math.min(7, Math.sqrt(p.survey.visitDays) / 3);
-      return '<g style="cursor:pointer" data-pin="' + esc(p.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (judged(p) ? c : '#fff') + '" stroke="' + c + '" stroke-width="' + (judged(p) ? 1.5 : 3) + '"/><title>' + esc(p.name + ': ' + p.returns.rating.label + (judged(p) ? '' : ' (too few visits to judge)')) + '</title></g>'; };
+      return '<g style="cursor:pointer" data-pin="' + esc(p.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (judged(p) ? c : '#fff') + '" stroke="' + c + '" stroke-width="' + (judged(p) ? 1.5 : 3) + '"/><title>' + esc(p.name + ': ' + (judged(p) ? p.returns.rating.label : 'not rated (too few visits)')) + '</title></g>'; };
     const layerHTML = () => tileImgs(f, W, H, 1) + L.slice().sort((a, c) => c.survey.visitDays - a.survey.visitDays).map(dot).join('');
     $('map').innerHTML = '<div class="map" style="position:relative"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="display:block;cursor:grab;touch-action:none;user-select:none"><g id="mapLayer">' + layerHTML() + '</g></svg>' +
       '<div class="maplegend" aria-label="Map key">' + ['still hot', 'warm', 'cooling', 'cold'].map((k) => '<div><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="' + COLORS[k] + '"/></svg>' + k + '</div>').join('') +
-      '<div><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#fff" stroke="#8A8F98" stroke-width="3"/></svg>too few visits to judge</div><div class="dim">Bigger = more visit-days · click for details</div></div>' +
+      '<div><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#fff" stroke="#8A8F98" stroke-width="3"/></svg>not rated (too few visits)</div><div class="dim">Bigger = more visit-days · click for details</div></div>' +
       '<div class="mapctl"><button type="button" data-zoom="1" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-zoom="0" aria-label="Reset view" title="Reset view">⟲</button></div>' +
       '<div class="maphint" hidden>Hold Ctrl (⌘ on a Mac) and scroll to zoom</div><div class="mappop" id="mapPop" hidden></div></div><p class="dim" style="margin:6px 0 0;font-size:12.5px">Basemap © Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS.</p>';
     const wrap = $('map').querySelector('.map'), svg = wrap.querySelector('svg'), layer = $('mapLayer'), pop = $('mapPop'), ctl = wrap.querySelector('.mapctl'), hint = wrap.querySelector('.maphint');
@@ -329,6 +397,7 @@
     const live = () => { storeForm(); if (run) { recompute(); render(); } };
     for (const id of ['effort', 'lichens', 'years', 'minSpp', 'wseq']) $(id).addEventListener('change', live);
     $('sort').addEventListener('change', () => { storeForm(); if (run) renderGroups(); });
+    $('nonsite').addEventListener('change', () => { storeForm(); if (run) render(); });
     $('apply').onclick = () => { storeForm(); if (!run) return; if (dlKey(form()) !== run.downloadKey) { check(); return; } recompute(); render(); };
     $('clearCache').onclick = async () => { await FHX.cache.clear(); run = null; warn('Downloaded data cleared. The next check downloads everything again.'); };
     document.addEventListener('toggle', (e) => { const d = e.target; if (d.dataset?.park && d.open && run) { const p = run.surveyParks.find((x) => x.id === d.dataset.park); if (p) d.querySelector('.det').innerHTML = detail(p); } }, true);
