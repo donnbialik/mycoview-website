@@ -7,5 +7,5 @@ const path = require('path');
 module.exports = {
   ENGINE_DIR: __dirname,
   ENGINE_MODULES: ['data/evt_lookup.js', 'data/presets_oh.js', 'src/core.js', 'src/geo.js', 'src/sources.js', 'src/atlas.js', 'src/analysis.js', 'src/pipeline.js'],
-  COVERAGE_MODULES: ['src/coverage.js', 'src/survey.js', 'src/returns.js'],
+  COVERAGE_MODULES: ['src/coverage.js', 'src/canada.js', 'src/survey.js', 'src/returns.js'],
 };

@@ -85,14 +85,15 @@
   };
 
   // ---------------- statewide context ----------------
-  /** iNaturalist place id of a US state (admin level 10 under place 1, United States), by name. Matching on
-      the admin level matters: "Ohio" also names counties, and a guessed id can be another state. */
+  /** iNaturalist place id of a US state or a Canadian province (admin level 10 under place 1, United States,
+      or 6712, Canada), by name. Matching on the admin level matters: "Ohio" also names counties, and a
+      guessed id can be another state. Accents are ignored, so "Quebec" finds iNaturalist's "Québec". */
   V.statePlace = async function (stateName, opts = {}) {
     const key = 'inatplace:v1:' + FHX.normName(stateName), hit = await FHX.cache.get(key, FHX.TTL_DAYS.boundary);
     if (hit) return hit.v;
     const d = await FHX.fetchJSON(S.ENDPOINTS.inatV1 + '/places/autocomplete?' + new URLSearchParams({ q: stateName, per_page: '20' }), { label: 'iNat place', signal: opts.signal });
-    const p = (d.results || []).find((r) => r.admin_level === 10 && (r.ancestor_place_ids || []).includes(1) && FHX.normName(r.name) === FHX.normName(stateName));
-    if (!p) throw new FHX.FetchError('iNaturalist has no state place named "' + stateName + '"', 'api');
+    const p = (d.results || []).find((r) => r.admin_level === 10 && ((r.ancestor_place_ids || []).includes(1) || (r.ancestor_place_ids || []).includes(6712)) && FHX.normName(r.name) === FHX.normName(stateName));
+    if (!p) throw new FHX.FetchError('iNaturalist has no state or province place named "' + stateName + '"', 'api');
     const v = { id: p.id, name: p.name }; await FHX.cache.set(key, v); return v;
   };
   /** Records per calendar month in the state, all years, verifiable records only (iNat histogram). */
