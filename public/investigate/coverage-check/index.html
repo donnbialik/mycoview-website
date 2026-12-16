@@ -2424,7 +2424,7 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
       const info = parksBy[k].length ? R.measure(sub) : null;
       const counties = new Map(); for (const p of parksBy[k]) if (p.county) counties.set(p.county, (counties.get(p.county) || 0) + (p.survey?.visitDays || 0));
       const top = [...counties.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c.replace(/ County$/, ''));
-      const label = top.length ? (top.length === 1 ? top[0] + (/(county|division)$/i.test(top[0]) ? '' : ' County') : top.slice(0, 2).join(' and ') + (top.length > 2 ? ' and nearby' : ' Counties')) : 'Region ' + (k + 1);
+      const label = top.length ? (top.length === 1 ? top[0] + (/(county|division)$/i.test(top[0]) ? '' : ' County') : (top.length > 2 ? top.slice(0, 2).join(', ') + ' and nearby' : top.join(' and ') + ' Counties')) : 'Region ' + (k + 1);
       return { k, label, info, spots: g.spots.length, days: g.days, records: recsBy[k].length, parks: parksBy[k] };
     }).sort((a, b) => b.days - a.days);
     run.returnsInfo = run.regionInfo.find((g) => g.info)?.info || R.measure(run); // mode and window are the same in every region
