@@ -12,6 +12,7 @@ import { buildPackage, zip, isFinal, reviewCounts } from './treeexport.js';
 import { normaliseState, validateState, versionNewick, MIN_REBUILD_TIPS } from '../../../explorer/contract/treeversion.js';
 import { versionBundle, rowsFromGzBase64, versionCounts } from './myversion.js';
 import * as OV from './treeoverview.js';
+import { openGuide, wireGuide } from './treeguide.js';
 
 const P = new URLSearchParams(location.search);
 // The link names a series ("pluteus": always the newest revision) or one revision. Once the tree is open, every call
@@ -1053,6 +1054,9 @@ function wire() {
   $('overview').addEventListener('click', () => viewer && overview());
   $('ovlClose').addEventListener('click', () => OV.closeOverlays());
   OV.wireCladeCard({ onGoClade: showCladeInTree });
+  wireGuide();
+  $('guide').addEventListener('click', openGuide);
+  $('ovlGuide').addEventListener('click', openGuide);
   $('ingroup').addEventListener('click', () => viewer && spreadIngroup());
   $('wide').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(1));
   $('narrow').addEventListener('click', () => viewer && viewer.stepHorizontalPercent(-1));
@@ -1091,7 +1095,8 @@ function wire() {
     else if (k === 'a') { const m = document.getElementById('modal-alignment-viewer'); if (m && !m.classList.contains('hidden')) return; ev.preventDefault(); $('alnBtn').click(); }
     else if (k === '+' || k === '=') { ev.preventDefault(); viewer.stepHorizontalPercent(1); }
     else if (k === '-' || k === '_') { ev.preventDefault(); viewer.stepHorizontalPercent(-1); }
-    else if (k === 'escape') { if (!$('cladeCard').hidden) { $('cladeClose').click(); return; } if (!$('ovl').hidden) { OV.closeOverlays(); return; } $('panel').hidden = true; openTip = null; setUrl(); }
+    else if (k === 'escape') { if (!$('guideWin').hidden) { $('guideWin').hidden = true; return; } if (!$('cladeCard').hidden) { $('cladeClose').click(); return; } if (!$('ovl').hidden) { OV.closeOverlays(); return; } $('panel').hidden = true; openTip = null; setUrl(); }
+    else if (k === 'g') { ev.preventDefault(); if ($('guideWin').hidden) openGuide(); else $('guideWin').hidden = true; }
     else if (k === 'o') { ev.preventDefault(); if ($('ovl').hidden) overview(); else OV.closeOverlays(); }
     else if (pick && !$('panel').hidden && ({ u: 'use', r: 'rename', x: 'exclude' })[k]) { ev.preventDefault(); pick(({ u: 'use', r: 'rename', x: 'exclude' })[k]); }
   });

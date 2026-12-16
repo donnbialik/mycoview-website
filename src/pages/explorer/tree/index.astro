@@ -40,6 +40,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <button type="button" class="secondary" id="ingroup" title="Stretch the branches so the genus fills the screen">Spread out the genus</button>
       <button type="button" class="secondary" id="fit" title="Back to the width that fits the screen, scrolled to the root">Reset width</button>
       <button type="button" class="secondary" id="overview" title="The whole tree in a window you can move, resize and scroll; click a tip for its clade (O)">Whole tree window</button>
+      <button type="button" class="secondary" id="guide" title="How to read a tree: branching, branch lengths, support, for newcomers (G)">How to read a tree</button>
       <button type="button" class="secondary" id="share" title="Copy a link to this tree (and the open tip)">Copy link</button>
       <button type="button" id="addSeqs" title="Paste sequences (or iNaturalist / GenBank numbers) and see where they land on this tree">+ Add sequences</button>
       <button type="button" class="secondary" id="pubBtn" title="A folder for a paper: sequence table, tree (Newick, NEXUS), alignments, methods with citations, figure. A draft until the tree is rebuilt with the reviewers' answers">Download draft</button>
@@ -78,12 +79,19 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
     <div class="tv-ovl tv-win" id="ovl" hidden role="dialog" aria-label="Whole tree">
       <div class="tv-ovl-head" title="Drag to move; drag the lower right corner to resize">
         <strong>Whole tree</strong> <span class="small muted" id="ovlNote"></span>
-        <span class="tv-ovl-tools"><button type="button" class="secondary" id="ovlLess" title="Shorter rows (more of the tree at once)">−</button><span class="small muted" id="ovlRow"></span><button type="button" class="secondary" id="ovlMore" title="Taller rows (easier to read)">+</button><button type="button" class="secondary" id="ovlFit" title="Squeeze every row into the window">All on screen</button></span>
+        <span class="tv-ovl-tools"><button type="button" class="secondary" id="ovlLess" title="Shorter rows (more of the tree at once)">−</button><span class="small muted" id="ovlRow"></span><button type="button" class="secondary" id="ovlMore" title="Taller rows (easier to read)">+</button><button type="button" class="secondary" id="ovlFit" title="Squeeze every row into the window">All on screen</button><button type="button" class="secondary" id="ovlGuide" title="How to read a tree, for newcomers">How to read a tree</button></span>
         <button type="button" class="secondary tv-ovl-x" id="ovlClose" aria-label="Close">Close ×</button>
       </div>
       <div class="tv-ovl-legend small" id="ovlLegend"></div>
       <div class="tv-ovl-scroll" id="ovlScroll"><div id="ovlSpace"><canvas id="ovlCanvas"></canvas></div><div class="tv-ovl-tip small" id="ovlTip" hidden></div></div>
       <p class="tv-ovl-foot small muted">Hover a row for its details. Click a tip or triangle for its clade; double-click to go to it in the tree.</p>
+    </div>
+    <div class="tv-ovl tv-win tv-card" id="guideWin" hidden role="dialog" aria-label="How to read a tree">
+      <div class="tv-ovl-head" title="Drag to move; drag the lower right corner to resize">
+        <strong>How to read a tree</strong>
+        <button type="button" class="secondary tv-ovl-x" id="guideClose" aria-label="Close">Close ×</button>
+      </div>
+      <div class="tv-card-body tv-guide" id="guideBody"></div>
     </div>
     <div class="tv-ovl tv-win tv-card" id="cladeCard" hidden role="dialog" aria-label="Clade">
       <div class="tv-ovl-head" title="Drag to move; drag the lower right corner to resize">
@@ -93,7 +101,7 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       </div>
       <div class="tv-card-body" id="cladeBody"></div>
     </div>
-    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Alignment view: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya Alignment Viewer</a> by Alan Rockefeller (MIT). Added sequences are placed by the MycoView placement engine (MAFFT, EPA-ng, gappa; credits with each result). Keys: <kbd>A</kbd> alignment of the selected tips, <kbd>N</kbd> next, <kbd>O</kbd> whole tree, <kbd>+</kbd>/<kbd>−</kbd> wider/narrower, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
+    <p class="small muted tv-credit">Tree drawing: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya tree viewer</a> by Alan Rockefeller (MIT licence), built on <a href="https://github.com/veg/phylotree.js" target="_blank" rel="noopener">phylotree.js</a> (MIT) and D3 (ISC). <a href="/vendor/dikarya/README.md">Credits and licences</a>. Alignment view: <a href="https://github.com/AlanRockefeller/dikarya-phylogenetic-tree-generator" target="_blank" rel="noopener">Dikarya Alignment Viewer</a> by Alan Rockefeller (MIT). Added sequences are placed by the MycoView placement engine (MAFFT, EPA-ng, gappa; credits with each result). Keys: <kbd>A</kbd> alignment of the selected tips, <kbd>N</kbd> next, <kbd>O</kbd> whole tree, <kbd>G</kbd> how to read a tree, <kbd>+</kbd>/<kbd>−</kbd> wider/narrower, <kbd>U</kbd> use it, <kbd>R</kbd> rename, <kbd>X</kbd> don't use, <kbd>Esc</kbd> close.</p>
   </section>
 
   <!-- Alignment view (Dikarya Alignment Viewer, Alan Rockefeller, MIT). The ids are the ones alignment_viewer.js expects. -->
@@ -187,7 +195,7 @@ import '../../../scripts/explorer/tree.js';
   html[data-tier] .xp .tv-swatch.on { box-shadow: 0 0 0 2px #222; }
   .tv-advice li { margin-bottom: 6px; }
   /* Floating windows: drag by the title bar, resize from the lower right corner (treeoverview.js keeps size and place). */
-  .tv-ovl { position: fixed; left: 24px; top: 24px; width: 900px; height: 600px; min-width: 320px; min-height: 220px; z-index: 50; background: #fff; border: 1px solid #bbb; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.25); display: flex; flex-direction: column; resize: both; overflow: hidden; }
+  .tv-ovl { position: fixed; left: 24px; top: 24px; width: 900px; height: 600px; min-width: 320px; min-height: 220px; z-index: 1300; background: #fff; border: 1px solid #bbb; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.25); display: flex; flex-direction: column; resize: both; overflow: hidden; }
   .tv-ovl[hidden] { display: none; }
   .tv-ovl-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #eee; cursor: move; user-select: none; background: #f6f7f9; }
   .tv-ovl-tools { display: inline-flex; gap: 6px; align-items: center; }
@@ -215,6 +223,11 @@ import '../../../scripts/explorer/tree.js';
   .tv-card-sup { font-size: 9px; fill: #444; }
   .tv-card-sup.weak { fill: #c46a00; }
   .tv-card-svg a text:hover { text-decoration: underline; }
+  .tv-guide { max-width: 760px; line-height: 1.5; font-size: .92rem; }
+  .tv-guide h3 { margin: 16px 0 4px; font-size: 1rem; }
+  .tv-guide p, .tv-guide li { margin: 4px 0; }
+  .tv-guide-lead { font-size: 1rem; }
+  .tv-guide-svg { width: 100%; max-width: 520px; height: auto; display: block; margin: 8px 0; font-family: system-ui, sans-serif; }
   table.tv-where { border-collapse: collapse; font-size: .82rem; margin: 2px 0 6px; }
   table.tv-where td { padding: 1px 8px 1px 0; vertical-align: middle; border: 0; }
   .tv-barc { display: inline-block; height: 9px; border-radius: 2px; vertical-align: 0; }
