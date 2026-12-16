@@ -59,6 +59,22 @@ function simplify(ring, tol) {
   const out = ring.filter((_, k) => keep[k]);
   return out.length >= 4 ? out : ring;
 }
+// Split a multipart record into its parts (each outer ring with the holes inside it). Some CPCAD records
+// are one record for hundreds of scattered areas across a province (British Columbia's "Old Growth
+// Management Areas" has 1.8 million vertices), so filing them whole by bounding box put the entire record
+// into every census division. Parts keep the record's name and manager, so the page regroups adjacent
+// parts exactly as it groups adjacent PAD-US parcels.
+const signedArea = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a / 2; };
+const inRing = (x, y, r) => { let ins = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ins = !ins; } return ins; };
+export function splitParts(rings) {
+  if (rings.length < 2) return [rings];
+  // ESRI: outer rings clockwise, holes counter-clockwise. If none look clockwise, treat all as outers.
+  let outers = rings.filter((r) => signedArea(r) < 0), holes = rings.filter((r) => signedArea(r) >= 0); // this sum is negative for clockwise rings
+  if (!outers.length) { outers = rings; holes = []; }
+  const parts = outers.map((o) => [o]);
+  for (const h of holes) { const k = outers.findIndex((o) => inRing(h[0][0], h[0][1], o)); if (k >= 0) parts[k].push(h); else parts.push([h]); }
+  return parts;
+}
 const clean = (rings) => rings.map((r) => simplify(r, 0.00003).map(([x, y]) => [r5(x), r5(y)])).filter((r) => r.length >= 4);
 
 async function buildProvince([code, name, pruid, loc]) {
@@ -74,10 +90,14 @@ async function buildProvince([code, name, pruid, loc]) {
   for (const f of cp) {
     if (!f.geometry?.rings?.length) continue;
     const rings = clean(f.geometry.rings); if (!rings.length) continue;
-    const a = f.attributes, v = { id: a.OBJECTID, n: a.NAME_E || '', m: a.MGMT_E || '', o: a.OWNER_E || '', ot: a.OWNER_TYPE, gt: a.GOV_TYPE, t: a.TYPE_E || '', d: a.PA_OECM_DF, ha: a.O_AREA_HA, r: rings };
-    if (place({ kind: 'cpcad', b: bboxOf(rings), v })) cpN++; else cpOut++;
+    const a = f.attributes, parts = splitParts(rings);
+    for (let k = 0; k < parts.length; k++) {
+      // one part keeps the plain id; split parts get id-k, and the record's area is not divided (ha is shown as reported)
+      const v = { id: parts.length > 1 ? a.OBJECTID + '-' + k : a.OBJECTID, n: a.NAME_E || '', m: a.MGMT_E || '', o: a.OWNER_E || '', ot: a.OWNER_TYPE, gt: a.GOV_TYPE, t: a.TYPE_E || '', d: a.PA_OECM_DF, ha: parts.length > 1 ? null : a.O_AREA_HA, r: parts[k] };
+      if (place({ kind: 'cpcad', b: bboxOf(parts[k]), v })) cpN++; else cpOut++;
+    }
   }
-  console.log('  CPCAD: ' + cp.length + ' records, ' + cpN + ' placed, ' + cpOut + ' outside every division bbox');
+  console.log('  CPCAD: ' + cp.length + ' records, ' + cpN + ' parts placed, ' + cpOut + ' outside every division bbox');
 
   // OpenStreetMap (osmium export, GeoJSON text sequence)
   const file = path.join(OSM_DIR, code + '.geojsonseq');
