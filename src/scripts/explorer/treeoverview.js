@@ -40,7 +40,7 @@ export const originText = t => {
 // ------------------------------------------------------------------ floating windows
 const GEOM_KEY = id => `tv-win:${id}`;
 // Make el (position: fixed) draggable by its handle and remember its size and place. CSS gives it resize: both.
-function floating(el, handle, defaults) {
+export function floating(el, handle, defaults) {
   let g = null; try { g = JSON.parse(localStorage.getItem(GEOM_KEY(el.id)) || 'null'); } catch { /* private mode */ }
   const vw = window.innerWidth, vh = window.innerHeight;
   const d = defaults();
@@ -62,7 +62,8 @@ function floating(el, handle, defaults) {
     new ResizeObserver(() => { if (!el.hidden) save(); }).observe(el);
   }
 }
-const front = el => { document.querySelectorAll('.tv-win').forEach(w => { w.style.zIndex = 50; }); el.style.zIndex = 51; };
+// Above the site header (z-index 1200) and the shortcut bar (1100), which otherwise cover the window's title bar.
+export const front = el => { document.querySelectorAll('.tv-win').forEach(w => { w.style.zIndex = 1300; }); el.style.zIndex = 1301; };
 
 // ------------------------------------------------------------------ the whole-tree window
 let O = null;          // state of the open window
@@ -287,7 +288,7 @@ function rowHtml(r) {
 
 // ------------------------------------------------------------------ the clade card
 let C = null;          // { node, from (tip id), history }
-export function closeOverlays() { ['ovl', 'cladeCard'].forEach(id => { const e = document.getElementById(id); if (e) e.hidden = true; }); if (O) { O.sel = null; } }
+export function closeOverlays() { ['ovl', 'cladeCard', 'guideWin'].forEach(id => { const e = document.getElementById(id); if (e) e.hidden = true; }); if (O) { O.sel = null; } }
 
 function openClade(node, fromTip, keepHistory = false) {
   const card = document.getElementById('cladeCard');
