@@ -276,7 +276,7 @@ const padF = (id, name, mgr, shape, extra = {}) => ({ a: Object.assign({ OBJECTI
       eq((await V.statePlace('Ohio')).id, 31); const h = await V.monthHistogram(31, 47170); eq(h.length, 12); eq(h[9], 300);
       const c = await V.stateITSCounts(31, 47170); eq(c.species, 1203); ok(c.complete); eq(c.counts.get(1005), 5);
       const sc = fake.calls.filter((x) => x.path.endsWith('species_counts')); eq(sc.length, 3); ok(sc.every((x) => 'field:DNA Barcode ITS' in x.q && x.q.place_id === '31'));
-      let threw = false; try { await V.statePlace('Atlantis'); } catch (e) { threw = /no state place/.test(e.message); } ok(threw);
+      let threw = false; try { await V.statePlace('Atlantis'); } catch (e) { threw = /no state or province place/.test(e.message); } ok(threw);
     });
   });
   await t('project from URL, slug, id or name; unknown project is a clear error', async () => {
@@ -373,6 +373,49 @@ const padF = (id, name, mgr, shape, extra = {}) => ({ a: Object.assign({ OBJECTI
   });
 
   await t('helpers: lgamma and normal quantile', () => { near(CV.lgamma(10), Math.log(362880), 1e-12); near(CV.lgamma(1001), 5912.128178488163, 1e-8); near(CV.qnorm(0.975), 1.959963984540054, 1e-8); near(CV.qnorm(0.005), -2.5758293035489, 1e-8); });
+
+  console.log('Canada (CPCAD + OpenStreetMap parks, census divisions)');
+  {
+    const K = FHX.canada, ring = (x, y, d) => sq(x, y, d);
+    await t('provinces: codes do not collide with US states; PRUID kept apart from FIPS', () => { const us = new Set(S.STATES.map((s) => s[0])); for (const [c] of K.PROVINCES) ok(!us.has(c), c + ' collides'); eq(K.PROVINCES.length, 13); ok(K.isCanada('ON') && !K.isCanada('OH')); eq(K.province('QC').pruid, '24'); eq(K.province('ON').loc, 9); });
+    await t('CPCAD record -> PAD-US-like feature; private land counts as an easement', () => {
+      const f = K.cpcadFeature({ id: 7, n: 'Rattray Marsh Conservation Area', m: 'Credit Valley Conservation Authority', ot: 8, gt: 2, t: 'Conservation Area', ha: 38.4, r: [ring(-79.6, 43.5, 0.01)] });
+      eq(f.a.Unit_Nm, 'Rattray Marsh Conservation Area'); eq(f.a.FeatClass, 'Fee'); near(f.a.GIS_Acres, 94.89, 0.01); eq(f.a.Own_Type, 'Non-profit organizations');
+      eq(K.cpcadFeature({ id: 8, n: 'X Natural Area Under Private Stewardship', ot: 6, r: [ring(-73, 45, 0.01)] }).a.FeatClass, 'Easement');
+      eq(K.cpcadFeature({ id: 9, n: 'No shape', r: [] }).shape, null);
+    });
+    await t('OSM merge: inside CPCAD -> alias; same park tagged twice -> one; separate park -> added; unnamed and generic skipped', () => {
+      const props = A.fromPadus([K.cpcadFeature({ id: 1, n: 'Dundas Valley Conservation Area', m: 'Hamilton CA', ot: 8, r: [ring(-80.0, 43.2, 0.04)] })], 'ON');
+      const osm = [
+        { id: 'w1', n: 'Dundas Valley', k: 'nature_reserve', r: [ring(-79.995, 43.205, 0.03)] },   // inside CPCAD
+        { id: 'r2', n: 'High Park', k: 'park', r: [ring(-79.47, 43.64, 0.012)] },                  // new
+        { id: 'w3', n: 'High Park', k: 'protected_area', r: [ring(-79.4699, 43.6401, 0.0118)] },   // same park, smaller polygon
+        { id: 'w4', n: '', k: 'park', r: [ring(-79.3, 43.7, 0.01)] },                               // unnamed
+        { id: 'w5', n: 'Parc', k: 'park', r: [ring(-73.6, 45.5, 0.01)] },                           // generic French name
+      ];
+      const { props: out, report } = K.mergeOsm(props, osm, 'ON');
+      eq(out.length, 2, 'CPCAD park + High Park'); eq(report.aliased, 2); eq(report.added, 1); eq(report.unnamed, 2);
+      ok(out[0].aliases.includes('Dundas Valley')); const hp = out.find((p) => p.name === 'High Park'); eq(hp.source, 'OSM'); ok(hp.osmIds.includes('r2') && hp.osmIds.includes('w3'), 'larger kept, smaller aliased');
+    });
+    await t('OSM merge is order-independent (largest first)', () => {
+      const a = [{ id: 'w3', n: 'High Park', k: 'protected_area', r: [ring(-79.4699, 43.6401, 0.0118)] }, { id: 'r2', n: 'High Park', k: 'park', r: [ring(-79.47, 43.64, 0.012)] }];
+      const x = K.mergeOsm([], a, 'ON').props, y = K.mergeOsm([], a.slice().reverse(), 'ON').props; eq(x.length, 1); eq(x[0].id, y[0].id); eq(x[0].id, 'O-ON-r2');
+    });
+    await t('tile choice: named divisions, or divisions whose bbox meets the area', () => {
+      const index = { cds: [{ uid: '3506', name: 'Ottawa', bbox: [-76.36, 44.96, -75.24, 45.54] }, { uid: '3509', name: 'Lanark', bbox: [-76.7, 44.7, -75.9, 45.3] }, { uid: '3520', name: 'Toronto', bbox: [-79.64, 43.58, -79.11, 43.86] }] };
+      eq(K.pickTiles(index, { divisions: ['3509'] }).map((c) => c.name).join(), 'Lanark');
+      eq(K.pickTiles(index, { bbox: K.circleBbox(45.42, -75.5, 20) }).map((c) => c.name).join(), 'Ottawa');
+      eq(K.pickTiles(index, { bbox: K.circleBbox(45.2, -75.95, 20) }).map((c) => c.name).join(), 'Ottawa,Lanark');
+    });
+    await t('parks(): tiles deduplicated across divisions; a failed tile is reported, not fatal', async () => {
+      const cp = { id: 11, n: 'Gatineau Park', m: 'NCC', ot: 1, r: [ring(-75.9, 45.5, 0.05)] };
+      const files = { 'index.json': { built: '2026-12-15T00:00:00Z', cds: [{ uid: 'A', name: 'A', bbox: [-76, 45, -75, 46] }, { uid: 'B', name: 'B', bbox: [-76, 45, -75, 46] }, { uid: 'C', name: 'C', bbox: [-76, 45, -75, 46] }] }, 'A.json': { cpcad: [cp], osm: [] }, 'B.json': { cpcad: [cp], osm: [{ id: 'w9', n: 'Mud Lake', k: 'nature_reserve', r: [ring(-75.6, 45.3, 0.01)] }] } };
+      const saved = FHX.fetchJSON; FHX.fetchJSON = async (url) => { const f = url.split('/').pop(); if (!files[f]) throw new FHX.FetchError('HTTP 404', 'http', 404); return JSON.parse(JSON.stringify(files[f])); };
+      try { await FHX.cache.clear(); const r = await K.parks('ON', { bbox: { s: 45.1, w: -75.9, n: 45.6, e: -75.5 } });
+        eq(r.props.length, 2); eq(r.report.cpcadRecords, 1); eq(r.report.failedTiles.length, 1); eq(r.props.find((p) => p.name === 'Gatineau Park').source, 'CPCAD');
+      } finally { FHX.fetchJSON = saved; }
+    });
+  }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed' + (fail ? ': ' + failures.join('; ') : ''));
   process.exit(fail ? 1 : 0);

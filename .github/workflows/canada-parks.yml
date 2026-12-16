@@ -1,0 +1,52 @@
+name: Canadian park tiles (Coverage Check)
+# Builds one park file per census division (CPCAD + named OpenStreetMap areas) for Coverage Check's
+# Canadian provinces and publishes them to the canada-parks branch, read by tools/shared-engine/src/canada.js.
+on:
+  schedule:
+    - cron: '41 7 3 * *' # monthly
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Province codes to build, comma-separated (blank = all)'
+        required: false
+        default: ''
+  push:
+    branches: [claude/coverage-check-canada]
+    paths: ['.github/workflows/canada-parks.yml', 'scripts/canada-parks/**']
+permissions:
+  contents: write
+concurrency: { group: canada-parks, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: OpenStreetMap areas per province (Geofabrik extract -> named park/reserve/protected/forest polygons)
+        env: { ONLY: '${{ github.event.inputs.only }}' }
+        run: |
+          mkdir -p osm
+          node -e "import('./scripts/canada-parks/build.mjs').then(m=>{const only=(process.env.ONLY||'').split(',').filter(Boolean);for(const p of m.PROVINCES) if(!only.length||only.includes(p[0])) console.log(p[0]+' '+p[4])})" > provinces.txt
+          while read code gf; do
+            echo "== $code ($gf)"
+            curl -sfL --retry 5 --retry-delay 20 -o in.pbf "https://download.geofabrik.de/north-america/canada/${gf}-latest.osm.pbf"
+            osmium fileinfo -g header.option.osmosis_replication_timestamp in.pbf > "osm/${code}.timestamp" || true
+            osmium tags-filter in.pbf a/leisure=park,nature_reserve a/boundary=protected_area,national_park a/landuse=forest --overwrite -o f.pbf
+            osmium export f.pbf --geometry-types=polygon -a type,id -f geojsonseq --overwrite -o "osm/${code}.geojsonseq"
+            ls -la "osm/${code}.geojsonseq"
+            rm -f in.pbf f.pbf
+          done < provinces.txt
+      - name: Build tiles
+        env: { ONLY: '${{ github.event.inputs.only }}' }
+        run: node scripts/canada-parks/build.mjs --osm-dir osm --out out ${ONLY:+--only $ONLY}
+      - name: Publish to the canada-parks branch (replaced each run; a partial run keeps the other provinces)
+        run: |
+          git fetch origin canada-parks --depth=1 && git worktree add pub origin/canada-parks || mkdir -p pub
+          mkdir -p pub/v1 && cp -r out/v1/* pub/v1/
+          cd pub && rm -rf .git
+          printf 'Canadian park tiles for MycoView Coverage Check: CPCAD (Environment and Climate Change Canada, Open Government Licence - Canada) and OpenStreetMap (© OpenStreetMap contributors, ODbL), one file per 2021 census division.\nThis branch is overwritten by the "Canadian park tiles" workflow.\n' > README.md
+          git init -q -b canada-parks && git add -A && git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "canada parks $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" canada-parks

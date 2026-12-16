@@ -1,7 +1,7 @@
 /* Coverage Check UI: where to look, one button, a map and a list of parks with rating bars.
    All analysis lives in the shared engine (survey, returns, coverage); this file orchestrates and renders. */
 (function (root) {
-  const FHX = root.FHX, P = FHX.pipeline, A = FHX.atlas, S = FHX.sources, V = FHX.survey, R = FHX.returns, C = FHX.coverage;
+  const FHX = root.FHX, P = FHX.pipeline, A = FHX.atlas, S = FHX.sources, V = FHX.survey, R = FHX.returns, C = FHX.coverage, K = FHX.canada;
   const $ = (id) => document.getElementById(id), esc = FHX.esc;
   const fmt = (x, d = 0) => (x == null || !Number.isFinite(Number(x)) ? '—' : Number(x).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }));
   const pct = (x) => (x == null ? '—' : Math.round(100 * x) + '%');
@@ -32,11 +32,38 @@
   function src(id, ok, text) { const c = $('src-' + id); if (!c) return; c.classList.toggle('live', ok === true); c.classList.toggle('fail', ok === false); c.querySelector('.st').textContent = text; }
   const minutes = (sec) => (sec < 50 ? 'less than a minute' : 'about ' + Math.max(1, Math.round(sec / 60)) + ' min');
 
+  // ---------- Canada: parks for the chosen area only ----------
+  /** In Canada parks come in prebuilt tiles, one per census division (CPCAD + OpenStreetMap; see
+      shared-engine/src/canada.js). Only the divisions the area touches are loaded. */
+  async function loadCanadianParks(next, f, signal) {
+    const st = next.settings, bare = (c) => FHX.normName(String(c || '').replace(/\b(county|counties|census division|division|regional municipality|regional district|united counties|district|municipality)\b/gi, ''));
+    let area;
+    if (f.where === 'counties') {
+      const want = f.where2.split(/[,;]+/).map(bare).filter(Boolean);
+      if (!next.counties.length) throw new FHX.FetchError('Census divisions for ' + next.boundary.name + ' could not be loaded from Statistics Canada, so names cannot be matched. Try again, or choose a point instead.', 'network');
+      const hit = next.counties.filter((c) => want.includes(bare(c.name)));
+      const missing = want.filter((w) => !next.counties.some((c) => bare(c.name) === w));
+      if (missing.length) throw new FHX.FetchError('No census division in ' + next.boundary.name + ' is called ' + missing.map((m) => '“' + m + '”').join(', ') + '. Some names there: ' + next.counties.slice(0, 12).map((c) => c.name).join(', ') + '.', 'user');
+      area = { divisions: hit.map((c) => c.geoid) };
+    } else if (st.projectId) {
+      const fungi = await S.resolveTaxon('Fungi', { signal }), bb = await K.projectBounds(st.projectId, fungi.id, { signal });
+      if (!bb) throw new FHX.FetchError('That project has no fungus records with public locations, so there are no parks to check.', 'user');
+      area = { bbox: bb };
+    } else { const [la, ln] = st.focusPoint.split(',').map(Number); area = { bbox: K.circleBbox(la, ln, st.focusKm + 2) }; }
+    status('Loading parks and protected areas…', 0.05);
+    const pk = await K.parks(f.state, area, { signal, progress: (m) => status(m, 0.05) });
+    next.props = pk.props; next.parksReport = pk.report;
+    if (next.counties.length) A.assignCounties(next.props, next.counties);
+    next.idIndex = A.index(next.props); src('padus', true, 'live');
+    if (pk.report.failedTiles.length) next.parkWarning = 'Parks for ' + pk.report.failedTiles.length + ' census division(s) could not be loaded (' + esc(pk.report.failedTiles.join('; ')) + '), so parks there are missing. Press Check again to retry.';
+  }
+
   // ---------- the one button ----------
   async function check() {
     storeForm(); warn('');
     const f = form();
-    if (f.where === 'counties' && !f.where2) { warn('Type one or more county names, for example “Summit, Portage”.'); return; }
+    const CA = K.isCanada(f.state);
+    if (f.where === 'counties' && !f.where2) { warn(CA ? 'Type one or more census division names, for example “Ottawa, Lanark”.' : 'Type one or more county names, for example “Summit, Portage”.'); return; }
     if (f.where === 'near' && !f.login) { warn('Enter your iNaturalist username to search near your observations, or choose another option.'); return; }
     if (f.where === 'point' && !/^-?\d+(\.\d+)?[,\s]+-?\d+(\.\d+)?$/.test(f.where2)) { warn('Type a point as latitude, longitude, for example “41.13, -81.57”.'); return; }
     if (f.where === 'project' && !f.where2) { warn('Paste an iNaturalist project link, or type its name.'); return; }
@@ -46,20 +73,23 @@
       status('Mapping parks and preserves…', 0.02);
       const s = Object.assign(P.defaultSettings(), { state: f.state, d1: f.d1, d2: FHX.todayISO(), quality: f.quality, includeEasements: f.includeEasements, myLogins: f.login, coverageTaxon: 'Fungi' }, liveSettings());
       const next = P.newRun(s);
-      next.boundary = await S.stateBoundary(f.state, { signal });
-      try { next.counties = await S.counties(next.boundary.fips, { signal }); } catch (e) { next.counties = []; }
-      const pad = await S.padus(f.state, { signal, progress: (m) => status(m, 0.04) });
-      next.props = A.fromPadus(pad.features, f.state); if (next.counties.length) A.assignCounties(next.props, next.counties);
-      next.idIndex = A.index(next.props); src('padus', true, 'live');
+      next.boundary = CA ? await K.boundary(f.state, { signal }) : await S.stateBoundary(f.state, { signal });
+      try { next.counties = CA ? await K.divisions(next.boundary.fips, { signal }) : await S.counties(next.boundary.fips, { signal }); } catch (e) { next.counties = []; }
+      if (!CA) { // US: the whole state's PAD-US parcels, as before. Canada: only the tiles the area touches, below.
+        const pad = await S.padus(f.state, { signal, progress: (m) => status(m, 0.04) });
+        next.props = A.fromPadus(pad.features, f.state); if (next.counties.length) A.assignCounties(next.props, next.counties);
+        next.idIndex = A.index(next.props); src('padus', true, 'live');
+      }
       if (f.login) { status('Reading your observations…', 0.06); await P.loadMyVisits(next, { signal }); }
       // the area
       const st = next.settings; st.focusPoint = ''; st.focusKm = 0; st.focusCounties = ''; st.projectId = null;
-      if (f.where === 'counties') { st.focusCounties = f.where2; next.areaLabel = f.where2 + (/count/i.test(f.where2) ? '' : f.where2.includes(',') ? ' counties' : ' County'); }
+      if (f.where === 'counties') { st.focusCounties = f.where2; next.areaLabel = CA ? f.where2 + (f.where2.includes(',') ? ' (census divisions)' : ' (census division)') : f.where2 + (/count/i.test(f.where2) ? '' : f.where2.includes(',') ? ' counties' : ' County'); }
       else if (f.where === 'near') { const c = P.myCentre(next); if (!c) throw new FHX.FetchError('No public fungus observations by ' + f.login + ' were found in ' + next.boundary.name + ', so there is nothing to search near. Choose counties or a point instead.', 'user'); st.focusPoint = c.lat.toFixed(4) + ',' + c.lng.toFixed(4); st.focusKm = f.radiusKm; next.centre = c; next.areaLabel = 'within ' + f.radiusKm + ' km of your observations'; }
       else if (f.where === 'point') { const [la, ln] = f.where2.split(/[,\s]+/).map(Number); st.focusPoint = la + ',' + ln; st.focusKm = f.radiusKm; next.centre = { lat: la, lng: ln }; next.areaLabel = 'within ' + f.radiusKm + ' km of ' + la.toFixed(3) + ', ' + ln.toFixed(3); }
       else { const pj = await V.resolveProject(f.where2, { signal }); st.projectId = pj.id; next.project = pj; next.areaLabel = 'the parks holding records of the project “' + pj.title + '”'; }
+      if (CA) await loadCanadianParks(next, f, signal);
       const parks = st.projectId ? null : V.selectParks(next);
-      if (parks && !parks.length) throw new FHX.FetchError('No named parks or preserves were found in that area. Check the county names (for example “Summit, Portage”) or widen the distance.', 'user');
+      if (parks && !parks.length) throw new FHX.FetchError('No named parks or preserves were found in that area. Check the ' + (CA ? 'census division names (for example “Ottawa, Lanark”)' : 'county names (for example “Summit, Portage”)') + ' or widen the distance.', 'user');
       // how big is the download? one count request, then an honest estimate
       const fungi = await S.resolveTaxon('Fungi', { signal });
       const bb = st.projectId ? FHX.geo.bbox(next.boundary.shape) : parks.reduce((b, p) => ({ s: Math.min(b.s, p.bbox.s), w: Math.min(b.w, p.bbox.w), n: Math.max(b.n, p.bbox.n), e: Math.max(b.e, p.bbox.e) }), { s: 90, w: 180, n: -90, e: -180 });
@@ -81,9 +111,10 @@
       const info = run.survey;
       if (info.download.truncated) warn('The download stopped at its safety limit of ' + fmt(info.download.records) + ' records, so some parks are incomplete (marked). Choose a smaller area.');
       else if (info.download.failedBoxes.length) warn('Part of the area could not be downloaded (' + info.download.failedBoxes.length + ' map squares); parks touching it are marked incomplete. Press Check again to retry just those.');
+      else if (run.parkWarning) warn(run.parkWarning);
       else if (info.errors.length) warn('Some statewide context could not be loaded: ' + esc(info.errors.join('; ')) + '. Fruiting-month and statewide sequencing steps are left out; the ratings are unaffected.');
     } catch (e) {
-      if (/inaturalist/i.test(e.message)) src('inat', false, 'error'); if (/PAD-US|arcgis/i.test(e.message)) src('padus', false, 'error');
+      if (/inaturalist/i.test(e.message)) src('inat', false, 'error'); if (/PAD-US|arcgis|statcan|Canadian park|census division/i.test(e.message)) src('padus', false, 'error');
       if (e.kind === 'aborted') warn('Stopped. Everything downloaded so far is kept; press Check to continue.');
       else if (e.kind === 'user') warn(esc(e.message));
       else warn('Something went wrong: ' + esc(e.message) + '. Nothing unverified is shown; press Check to retry (downloaded data is kept).');
@@ -115,7 +146,7 @@
     const info = run.survey, ri = run.returnsInfo, b = ri.baseline, L = listed();
     const tile = (v, l, h) => '<div class="tile"' + (h ? ' data-help="' + esc(h) + '"' : '') + '><div class="v">' + v + '</div><div class="l">' + l + '</div></div>';
     $('summary').style.display = 'grid';
-    $('summary').innerHTML = tile(fmt(info.parks.length), 'parks and preserves ' + (/^(within|the parks)/.test(run.areaLabel) ? '' : 'in ') + esc(run.areaLabel), 'Named PAD-US properties in the area (unnamed parcels' + (run.settings.includeEasements ? '' : ' and private easements') + ' left out).') +
+    $('summary').innerHTML = tile(fmt(info.parks.length), 'parks and preserves ' + (/^(within|the parks)/.test(run.areaLabel) ? '' : 'in ') + esc(run.areaLabel), (K.isCanada(run.settings.state) ? 'Named parks and protected areas from CPCAD and OpenStreetMap (unnamed areas' + (run.settings.includeEasements ? '' : ' and privately owned conservation land') + ' left out)' + (run.parksReport?.built ? '; park data built ' + esc(String(run.parksReport.built).slice(0, 10)) : '') + '.' : 'Named PAD-US properties in the area (unnamed parcels' + (run.settings.includeEasements ? '' : ' and private easements') + ' left out).')) +
       tile(fmt(L.length), 'with fungus records', 'Parks with at least one placed record since ' + esc(run.settings.d1) + '. The rest have none: Spot Finder is the tool for those.') +
       tile(fmt(info.assignment.placed), 'records inside parks', fmt(info.download.records) + ' records downloaded; ' + fmt(info.assignment.obscured) + ' obscured (cannot be placed), ' + fmt(info.assignment.lowAccuracy) + ' less precise than 500 m.') +
       tile(b.general == null ? '—' : fmt(b.general, 2), 'new-to-area species per ' + ew(1) + ' at fresh places', 'Pooled over ' + esc(b.basis) + ': ' + fmt(b.effort) + ' ' + ew(b.effort) + ' at ' + fmt(b.parks) + ' parks in the last ' + run.settings.returnsMaxYears + ' years. First sequences: ' + (b.seq == null ? '—' : fmt(b.seq, 2)) + ' per ' + ew(1) + '.');
@@ -285,12 +316,14 @@
   // ---------- wiring ----------
   FHX.onRateLimit = (_host, ms) => { $('stageText').textContent = 'iNaturalist asked us to slow down: waiting ' + Math.round(ms / 1000) + ' seconds, then continuing…'; };
   function init() {
-    $('state').innerHTML = S.STATES.filter(([c]) => S.CONUS(c)).map(([c, n]) => '<option value="' + c + '"' + (c === 'OH' ? ' selected' : '') + '>' + n + '</option>').join('');
+    const opt = ([c, n]) => '<option value="' + c + '"' + (c === 'OH' ? ' selected' : '') + '>' + n + '</option>';
+    $('state').innerHTML = '<optgroup label="United States">' + S.STATES.filter(([c]) => S.CONUS(c)).map(opt).join('') + '</optgroup><optgroup label="Canada">' + K.PROVINCES.map(opt).join('') + '</optgroup>';
     $('d1').value = '2008-01-01';
     restoreForm();
-    const syncWhere = () => { const w = $('where').value; $('radius').style.display = w === 'near' || w === 'point' ? '' : 'none'; $('where2').style.display = w === 'near' ? 'none' : '';
-      $('where2').placeholder = { counties: 'Summit, Portage', point: '41.13, -81.57', project: 'Project link or name' }[w] || ''; };
-    $('where').onchange = syncWhere; syncWhere();
+    const syncWhere = () => { const w = $('where').value, ca = K.isCanada($('state').value); $('radius').style.display = w === 'near' || w === 'point' ? '' : 'none'; $('where2').style.display = w === 'near' ? 'none' : '';
+      $('where').options[0].textContent = ca ? 'Choose census divisions' : 'Choose counties';
+      $('where2').placeholder = { counties: ca ? 'Ottawa, Lanark' : 'Summit, Portage', point: ca ? '45.42, -75.70' : '41.13, -81.57', project: 'Project link or name' }[w] || ''; };
+    $('where').onchange = syncWhere; $('state').addEventListener('change', syncWhere); syncWhere();
     $('go').onclick = check; $('stop').onclick = () => controller?.abort();
     for (const id of ['login', 'where2']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
     const live = () => { storeForm(); if (run) { recompute(); render(); } };
@@ -305,7 +338,7 @@
     $('dlParks').onclick = () => needRun() && download('coverage_check_parks_' + stamp() + '.csv', toCsv(PARK_COLS, order(listed())), 'text/csv;charset=utf-8');
     $('dlSeq').onclick = () => { if (!needRun()) return; const rows = []; for (const p of order(listed())) for (const t of p.survey.sequencing?.list || []) rows.push({ p, t });
       download('coverage_check_to_sequence_' + stamp() + '.csv', toCsv([['park', (r) => r.p.name], ['taxon', (r) => r.t.name], ['kind', (r) => r.t.kind], ['inat_taxon_id', (r) => r.t.taxonId ?? ''], ['visit_days_here', (r) => r.t.visitDays], ['records_here', (r) => r.t.records], ['its_records_in_state', (r) => r.t.stateITS ?? ''], ['already_well_sequenced', (r) => (r.t.wellSequenced ? 'yes' : '')]], rows), 'text/csv;charset=utf-8'); };
-    $('dlRun').onclick = () => needRun() && download('coverage_check_run_' + stamp() + '.json', JSON.stringify({ tool: 'Coverage Check', engine: FHX.VERSION, generated: new Date().toISOString(), area: run.areaLabel, project: run.project || null, settings: run.settings, download: run.survey.download, assignment: run.survey.assignment, statePlace: run.survey.statePlace, fruiting: run.survey.fruiting, stateITS: run.survey.stateITS, errors: run.survey.errors, returns: run.returnsInfo, lichenTaxa: V.LICHEN_TAXA, sources: ['USGS PAD-US 4.1', 'iNaturalist API v1/v2'] }, null, 2), 'application/json');
+    $('dlRun').onclick = () => needRun() && download('coverage_check_run_' + stamp() + '.json', JSON.stringify({ tool: 'Coverage Check', engine: FHX.VERSION, generated: new Date().toISOString(), area: run.areaLabel, project: run.project || null, settings: run.settings, download: run.survey.download, assignment: run.survey.assignment, statePlace: run.survey.statePlace, fruiting: run.survey.fruiting, stateITS: run.survey.stateITS, errors: run.survey.errors, returns: run.returnsInfo, lichenTaxa: V.LICHEN_TAXA, parks: run.parksReport || null, sources: K.isCanada(run.settings.state) ? ['Statistics Canada 2021 boundary files', 'CPCAD (ECCC)', 'OpenStreetMap (ODbL), via Geofabrik', 'iNaturalist API v1/v2'] : ['USGS PAD-US 4.1', 'iNaturalist API v1/v2'] }, null, 2), 'application/json');
     // night mode and hover help, shared with the rest of MycoView
     const r = document.documentElement, themeLabel = () => { $('themeBtn').textContent = r.dataset.theme === 'dark' ? 'Day mode' : 'Night mode'; };
     themeLabel(); $('themeBtn').onclick = () => { r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('mv.labTheme', r.dataset.theme === 'dark' ? 'night' : 'day'); } catch (e) {} themeLabel(); };
