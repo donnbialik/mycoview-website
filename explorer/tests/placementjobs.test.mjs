@@ -246,3 +246,41 @@ test('a tree excerpt is checked and becomes an iNaturalist comment', async () =>
   assert.equal(errs.length, 1);
   void base;
 });
+
+test('title and iNaturalist observations: set at submission or edited afterwards; the job itself never changes', async () => {
+  const { parseObservations } = await import('../contract/placement.js');
+  assert.deepEqual(parseObservations('401480266, https://www.inaturalist.org/observations/254321161 iNat 12; 401480266').ids, [401480266, 254321161, 12]);
+  assert.ok(parseObservations('OR238881.1').errors.length);
+  // given with the job: stored as observations, and the job does not read as edited
+  const a = await as(R1, 'POST', 'placement/jobs', { genus: 'Clitocybula', title: 'plate 4', observations: '401480266', sequences_text: fasta(1) });
+  assert.equal(a.status, 201);
+  let one = await as(R1, 'GET', `placement/jobs/${a.body.id}`);
+  assert.deepEqual(one.body.observations, [401480266]); assert.equal(one.body.title, 'plate 4'); assert.equal(one.body.edited, false);
+  assert.equal((await as(R1, 'POST', 'placement/jobs', { genus: 'Clitocybula', observations: 'not-a-number', sequences_text: fasta(1) })).status, 400);
+  // an ended (done) job can be renamed by its submitter; its fingerprint and job record stay the same
+  const done = (await as(R1, 'GET', 'placement/jobs')).body.jobs.find(j => j.status === 'done');
+  assert.ok(done, 'an earlier test leaves a done job');
+  const before = await as(R1, 'GET', `placement/jobs/${done.id}`);
+  const e = await as(R1, 'POST', `placement/jobs/${done.id}/label`, { title: '  Akron, plate 4  ', observations: 'https://www.inaturalist.org/observations/254321161' });
+  assert.equal(e.status, 200, JSON.stringify(e.body)); assert.equal(e.body.saved, true);
+  const after = await as(R1, 'GET', `placement/jobs/${done.id}`);
+  assert.equal(after.body.title, 'Akron, plate 4'); assert.deepEqual(after.body.observations, [254321161]); assert.equal(after.body.edited, true);
+  assert.equal(after.body.sha256, before.body.sha256); assert.deepEqual(after.body.job, before.body.job); assert.equal(after.body.result.sha256, before.body.result.sha256);
+  assert.equal(after.body.label_history.at(-1).by, 'you');
+  const listed = (await as(R1, 'GET', 'placement/jobs')).body.jobs.find(j => j.id === done.id);
+  assert.equal(listed.title, 'Akron, plate 4'); assert.deepEqual(listed.observations, [254321161]);
+  // saving the same thing again adds nothing; clearing the title works; bad input is refused
+  assert.equal((await as(R1, 'POST', `placement/jobs/${done.id}/label`, { title: 'Akron, plate 4', observations: '254321161' })).body.unchanged, true);
+  assert.equal((await as(R1, 'POST', `placement/jobs/${done.id}/label`, { title: 'x'.repeat(201) })).status, 400);
+  assert.equal((await as(R1, 'POST', `placement/jobs/${done.id}/label`, { observations: 'hello' })).status, 400);
+  assert.equal((await as(R1, 'POST', `placement/jobs/${done.id}/label`, { title: '', observations: '' })).status, 200);
+  assert.equal((await as(R1, 'GET', `placement/jobs/${done.id}`)).body.title, null);
+  // only the submitter or the owner; the owner's change is shown to the submitter as the owner's
+  assert.equal((await as(R2, 'POST', `placement/jobs/${done.id}/label`, { title: 'mine now' })).status, 404);
+  assert.equal((await as(OWNER, 'POST', `placement/jobs/${done.id}/label`, { title: 'owner named it' })).status, 200);
+  const h = (await as(R1, 'GET', `placement/jobs/${done.id}`)).body.label_history;
+  assert.equal(h.at(-1).by, 'the owner'); assert.equal(h.length, 3);
+  // the list of changes is append-only in the database itself
+  await assert.rejects(db.prepare('UPDATE placement_job_labels SET title = ?').bind('sneaky').run());
+  await assert.rejects(db.prepare('DELETE FROM placement_job_labels').run());
+});

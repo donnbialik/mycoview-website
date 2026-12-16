@@ -26,6 +26,13 @@ on the analysis computer (Donn's Mac Studio for now). Code: `explorer/server/pla
 Progress is an append-only list of events; once a job is done, failed or cancelled, the database refuses further
 events. Results are immutable: to change options, submit the job again.
 
+A job's **title and iNaturalist observations** can be set when it is submitted or added and changed at any time
+afterwards (`POST /api/explorer/placement/jobs/<id>/label` with `{ title, observations }`, by the person who submitted
+it or the owner). They are bookkeeping, not part of what was run, so the job row, its fingerprint and its result do
+not change: each change is a new row in `placement_job_labels` (append-only, newest wins, audited), and the job page
+lists the changes. Needs the `0013_placement_job_labels` database update; without it, jobs show their submitted title
+and saving a change says the update is needed.
+
 ## Security
 
 * People: same as the rest of the Explorer (Access JWT verified in the Function, reviewer roles in D1, same-origin

@@ -14,7 +14,7 @@
 // citation; the bytes go to R2 (binding FILES), the citation and SHA-256 to D1. Reviewers can list and download them;
 // the engine downloads them for the genus of each job. Files are never edited or deleted, only withdrawn with a reason.
 import { JOB_CONTRACT, jobGenus, RESULT_CONTRACT, SOURCE_KINDS, MAX_SOURCE_BYTES, parseQueries, validateJobRequest, validateResult,
-  validateSourceMeta, inspectSource } from '../contract/placement.js';
+  validateSourceMeta, inspectSource, parseObservations, validateLabelRequest } from '../contract/placement.js';
 import { canonical, sha256 } from '../contract/release.js';
 
 const now = () => new Date().toISOString();
@@ -24,6 +24,14 @@ const ENDED = ['done', 'failed', 'cancelled'];
 
 const STATUS_SQL = `(SELECT status FROM placement_job_events e WHERE e.job_id = j.id ORDER BY e.id DESC LIMIT 1)`;
 const statusOf = s => s || 'waiting';
+
+// The current title and iNaturalist observations of a job: the newest row of placement_job_labels (0013 update), else
+// the title it was submitted with and no observations. Without the 0013 update only the submitted title exists.
+const LABEL = f => `(SELECT l.${f} FROM placement_job_labels l WHERE l.job_id = j.id ORDER BY l.id DESC LIMIT 1)`;
+const labelCols = h => h.labelsReady ? `, ${LABEL('id')} AS label_id, ${LABEL('title')} AS label_title, ${LABEL('observations_json')} AS label_obs, ${LABEL('at')} AS label_at` : '';
+const labelOf = r => r.label_id != null
+  ? { title: r.label_title, observations: JSON.parse(r.label_obs || '[]'), edited: r.label_at !== r.submitted_at }
+  : { title: r.title, observations: [], edited: false };
 
 async function activeSources(env, genus) {
   return (await env.DB.prepare(`SELECT id, kind, filename, bytes, sha256, citation, doi, source_url FROM source_files s
@@ -39,9 +47,10 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
   if (parts[0] === 'placement' && parts[1] === 'jobs') {
     if (M === 'GET' && parts.length === 2) {
       const all = owner && url.searchParams.get('all') === '1';
-      const rows = (await env.DB.prepare(`SELECT j.id, j.genus, j.title, j.queries, j.submitted_by, j.submitted_at, ${STATUS_SQL} AS status
+      const rows = (await env.DB.prepare(`SELECT j.id, j.genus, j.title, j.queries, j.submitted_by, j.submitted_at, ${STATUS_SQL} AS status${labelCols(h)}
         FROM placement_jobs j ${all ? '' : 'WHERE j.submitted_by = ?'} ORDER BY j.id DESC LIMIT 200`).bind(...(all ? [] : [me.email])).all()).results;
-      return h.json({ jobs: rows.map(r => ({ ...r, status: statusOf(r.status), submitted_by: all ? r.submitted_by : undefined })) });
+      return h.json({ jobs: rows.map(({ label_id, label_title, label_obs, label_at, ...r }) => ({ ...r, ...labelOf({ ...r, label_id, label_title, label_obs, label_at }),
+        status: statusOf(r.status), submitted_by: all ? r.submitted_by : undefined })) });
     }
     if (M === 'POST' && parts.length === 2) {
       if (me.role === 'observer') return h.err(403, 'observers can look but not submit jobs');
@@ -61,8 +70,15 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
         job.review_tree = { id: t.id, title: t.title, tree_sha256: t.tree_sha256, file_sha256: t.sha256 };
       }
       const text = canonical(job); const digest = await sha256(text);
+      const at = now();
+      const observations = parseObservations(b.observations).ids;
+      if (observations.length && !h.labelsReady) return h.err(503, 'the database needs the job-titles update before observations can be saved; the owner applies it on the set-up page');
       const res = await env.DB.prepare('INSERT INTO placement_jobs (genus, title, contract, job_json, sha256, queries, submitted_by, submitted_at) VALUES (?,?,?,?,?,?,?,?) RETURNING id')
-        .bind(job.genus, job.title, JOB_CONTRACT, text, digest, job.queries.length, me.email, now()).first();
+        .bind(job.genus, job.title, JOB_CONTRACT, text, digest, job.queries.length, me.email, at).first();
+      // Observations given with the job are bookkeeping, not part of what is run: they go in the labels list (same time
+      // as the submission, so the job does not read as edited).
+      if (observations.length) await env.DB.prepare('INSERT INTO placement_job_labels (job_id, title, observations_json, actor, at) VALUES (?,?,?,?,?)')
+        .bind(res.id, job.title, JSON.stringify(observations), me.email, at).run();
       await h.audit(env, me.email, 'submit placement job', String(res.id), { sha256: digest, genus: job.genus, queries: job.queries.length, review_tree: job.review_tree ? job.review_tree.id : undefined });
       return h.json({ submitted: true, id: res.id, sha256: digest, queries: job.queries.length }, 201);
     }
@@ -74,9 +90,33 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
     const status = statusOf(events.length ? events[events.length - 1].status : null);
     if (M === 'GET' && parts.length === 3) {
       const r = await env.DB.prepare('SELECT contract, result_json, sha256, worker, created_at FROM placement_results WHERE job_id = ?').bind(id).first();
+      const labels = h.labelsReady ? (await env.DB.prepare('SELECT id, title, observations_json, actor, at FROM placement_job_labels WHERE job_id = ? ORDER BY id').bind(id).all()).results : [];
+      const last = labels[labels.length - 1];
       return h.json({ id, status, job: JSON.parse(j.job_json), sha256: j.sha256, submitted_at: j.submitted_at, submitted_by: owner ? j.submitted_by : undefined,
+        ...labelOf(last ? { ...j, label_id: last.id, label_title: last.title, label_obs: last.observations_json, label_at: last.at } : j),
+        labels_ready: !!h.labelsReady,
+        label_history: labels.map(l => ({ title: l.title, observations: JSON.parse(l.observations_json), at: l.at,
+          by: l.actor === me.email ? 'you' : (owner ? l.actor : 'the owner') })),
         events: events.map(e => ({ status: e.status, detail: e.detail && JSON.parse(e.detail), at: e.at, by: e.actor === 'analysis computer' ? e.actor : (owner ? e.actor : undefined) })),
         result: r ? { contract: r.contract, sha256: r.sha256, created_at: r.created_at, ...JSON.parse(r.result_json) } : null });
+    }
+    // Rename a job or set its iNaturalist observations, at any time (before or after it runs). The job and its result
+    // do not change; a new row in placement_job_labels does, and the newest row wins. Body: { title, observations }
+    // with observations as text (numbers or links, separated by commas or spaces); an empty title clears it.
+    if (M === 'POST' && parts.length === 4 && parts[3] === 'label') {
+      if (!h.labelsReady) return h.err(503, 'the database needs the job-titles update; the owner applies it on the set-up page');
+      const b = await request.json().catch(() => null);
+      const errors = validateLabelRequest(b);
+      if (errors.length) return h.err(400, 'the title was not saved', errors);
+      const title = String(b.title ?? '').trim() || null;
+      const observations = parseObservations(b.observations).ids;
+      const cur = await env.DB.prepare('SELECT title, observations_json FROM placement_job_labels WHERE job_id = ? ORDER BY id DESC LIMIT 1').bind(id).first();
+      const before = cur ? { title: cur.title, observations: JSON.parse(cur.observations_json) } : { title: j.title, observations: [] };
+      if (before.title === title && JSON.stringify(before.observations) === JSON.stringify(observations)) return h.json({ saved: false, unchanged: true, title, observations });
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO placement_job_labels (job_id, title, observations_json, actor, at) VALUES (?,?,?,?,?)').bind(id, title, JSON.stringify(observations), me.email, now()),
+        await h.auditStmt(env, me.email, 'edit placement job title', String(id), { title, observations, before })]);
+      return h.json({ saved: true, title, observations });
     }
     if (M === 'POST' && parts.length === 4 && parts[3] === 'cancel') {
       if (ENDED.includes(status)) return h.err(409, `this job has already ended (${status})`);
@@ -130,14 +170,15 @@ export async function reviewerRequest(request, env, me, parts, url, h) {
 export async function jobsForTree(env, me, treeIds, h) {
   const owner = me.role === 'owner';
   const ids = Array.isArray(treeIds) ? treeIds : [treeIds];
-  const rows = (await env.DB.prepare(`SELECT j.id, j.title, j.job_json, j.submitted_by, j.submitted_at, ${STATUS_SQL} AS status,
+  const rows = (await env.DB.prepare(`SELECT j.id, j.title, j.job_json, j.submitted_by, j.submitted_at, ${STATUS_SQL} AS status${labelCols(h)},
       r.result_json, r.sha256 AS result_sha256, r.created_at AS result_at
       FROM placement_jobs j LEFT JOIN placement_results r ON r.job_id = j.id
       WHERE json_extract(j.job_json, '$.review_tree.id') IN (${ids.map(() => '?').join(',')}) ${owner ? '' : 'AND j.submitted_by = ?'} ORDER BY j.id DESC LIMIT 100`)
     .bind(...ids, ...(owner ? [] : [me.email])).all()).results;
   return h.json({ jobs: rows.map(r => {
     const job = JSON.parse(r.job_json);
-    return { id: r.id, title: r.title, status: statusOf(r.status), submitted_at: r.submitted_at, submitted_by: owner ? r.submitted_by : undefined,
+    const lab = labelOf(r);
+    return { id: r.id, title: lab.title, observations: lab.observations, status: statusOf(r.status), submitted_at: r.submitted_at, submitted_by: owner ? r.submitted_by : undefined,
       mine: r.submitted_by === me.email, labels: job.queries.map(q => q.label), review_tree: job.review_tree,
       result: r.result_json ? { sha256: r.result_sha256, created_at: r.result_at, ...JSON.parse(r.result_json) } : null };
   }) });

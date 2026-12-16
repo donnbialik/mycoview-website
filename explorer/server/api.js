@@ -342,7 +342,7 @@ export async function onRequest(context) {
     }
 
     // ---- genus review questions and decisions (bre-questions/1)
-    const H = { json, err, audit, auditStmt };
+    const H = { json, err, audit, auditStmt, labelsReady: applied.some(m => m.id === '0013_placement_job_labels') };
     const genusReady = applied.some(m => m.id === '0003_genus_decisions') && applied.some(m => m.id === '0004_question_set_withdrawals');
     if (!genusReady && (parts[0] === 'question-sets' || parts[0] === 'decisions' || (parts[0] === 'admin' && parts[1] === 'question-sets') || (parts[0] === 'reviewers' && (parts.length === 1 && M === 'GET' || parts[2] === 'genera'))))
       return err(503, 'the database needs the genus-decisions update; the owner applies it on the set-up page');

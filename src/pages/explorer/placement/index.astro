@@ -13,6 +13,8 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
       <div><label for="genus">Genus (optional)</label><input style="width:100%" id="genus" list="genera" value="" placeholder="Automatic: let the tool decide" autocomplete="off" /><datalist id="genera"></datalist></div>
       <div class="wide"><label for="title">Title (optional)</label><input style="width:100%" id="title" maxlength="200" placeholder="for example: Akron 2026 plate 4" /></div>
     </div>
+    <p><label for="obs">iNaturalist observation (optional)</label><input style="width:100%" id="obs" autocomplete="off" placeholder="number or link; several separated by commas" /></p>
+    <p class="small muted">Forgot the title or observation? You can add or change both later, from the job list or the job's page.</p>
     <label for="seqs">Sequences: FASTA, one plain sequence, iNaturalist observation numbers or links, or GenBank accession numbers or links, in any mix (up to 50)</label>
     <textarea id="seqs" rows="8" spellcheck="false" autocomplete="off" style="width:100%;font-family:monospace" placeholder=">MG-365930723&#10;ACGT...&#10;&#10;or, one per line or separated by commas:&#10;401480266&#10;https://www.inaturalist.org/observations/254321161&#10;OR238881.1"></textarea>
     <div id="lookup-notes" aria-live="polite"></div>

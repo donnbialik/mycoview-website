@@ -70,6 +70,7 @@ export function validateJobRequest(b) {
   if (!b || typeof b !== 'object') return ['the request is empty'];
   if (jobGenus(b.genus) !== AUTO_GENUS && !GENUS.test(jobGenus(b.genus))) e.push('give a genus as one word (for example Clitocybula), or leave it empty to let the tool decide');
   if (b.title != null && !str(b.title, 200)) e.push('the title is too long');
+  if (b.observations != null) e.push(...validateLabelRequest({ observations: b.observations }));
   const { errors } = parseQueries(b.sequences_text);
   e.push(...errors);
   // Sequences added from the reviewer tree viewer name the tree they should be drawn on (the server fills in its
@@ -198,6 +199,31 @@ export function classifyToken(tok) {
   for (const r of RE_INAT) { const m = t.match(r); if (m) return { kind: 'inat', id: m[1] }; }
   for (const r of RE_GB) { const m = t.match(r); if (m) return { kind: 'genbank', acc: m[1].toUpperCase() }; }
   return null;
+}
+
+// ---- A job's title and iNaturalist observations, set at submission or edited afterwards (added 2026-12-16)
+// The job itself stays immutable (its fingerprint covers what was run); the name a person gives it and the observations
+// it belongs to are bookkeeping, kept as an append-only list where the newest entry wins (placement_job_labels).
+export const MAX_OBSERVATIONS = 20;
+export function parseObservations(text) {
+  const ids = [], errors = [];
+  for (const tok of String(text ?? '').split(/[\s,;]+/).filter(Boolean)) {
+    const c = classifyToken(tok);
+    // a bare number of any length is taken as an observation number here (the sequences box needs 5+ digits)
+    const id = c?.kind === 'inat' ? c.id : (/^\d{1,10}$/.test(tok) ? tok : null);
+    if (!id) { errors.push(`"${tok.slice(0, 40)}" is not an iNaturalist observation number or link`); continue; }
+    if (!ids.includes(Number(id))) ids.push(Number(id));
+  }
+  if (ids.length > MAX_OBSERVATIONS) errors.push(`at most ${MAX_OBSERVATIONS} observations per job`);
+  return { ids, errors };
+}
+export function validateLabelRequest(b) {
+  if (!b || typeof b !== 'object') return ['the request is empty'];
+  const e = [];
+  if (b.title != null && (typeof b.title !== 'string' || b.title.length > 200)) e.push('the title is too long (200 characters at most)');
+  if (b.observations != null && typeof b.observations !== 'string') e.push('give observations as text: numbers or links');
+  else e.push(...parseObservations(b.observations).errors);
+  return e;
 }
 
 // Splits the box into FASTA blocks and look-up items, in the order given. Text with no '>' and nothing but DNA
