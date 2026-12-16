@@ -8,12 +8,19 @@ const pillFor = s => `<span class="pill ${STATUS[s]?.[0] ?? ''}" title="${esc(ST
 const PROV = { type_material: 'type specimen', published: 'published study', expert_vouchered: 'expert, with voucher', expert_unvouchered: 'expert, no voucher',
   sequence_derived: 'name came from the sequence itself', unknown: 'unknown' };
 const when = t => new Date(t).toLocaleString();
-let me = null, timer = null, detailTimer = null;
+let me = null, timer = null, detailTimer = null, editing = false;
+const INAT_OBS = 'https://www.inaturalist.org/observations/';
+const obsLinks = ids => (ids || []).map(n => `<a href="${INAT_OBS}${encodeURIComponent(n)}" rel="noopener">iNat ${esc(n)}</a>`).join(', ');
+// iNaturalist observation numbers in a job's sequence labels (iNat_401480266_Hydropus_praedecurrens), to suggest them
+const inatInLabels = job => [...new Set((job.queries || []).map(q => (/^iNat_(\d+)/i.exec(q.label) || [])[1]).filter(Boolean))];
 
 async function loadJobs() {
   const all = $('all').checked;
   const { jobs } = await api('placement/jobs' + (all ? '?all=1' : ''));
-  $('jobs').innerHTML = jobs.map(j => `<tr><td><a href="#job-${j.id}">#${j.id}</a> ${esc(j.title || '')}${all ? `<div class="muted small">${esc(j.submitted_by)}</div>` : ''}</td>
+  $('jobs').innerHTML = jobs.map(j => `<tr><td><a href="#job-${j.id}">#${j.id}</a> ${esc(j.title || '')}
+    ${j.observations?.length ? `<div class="small">${obsLinks(j.observations)}</div>` : ''}
+    <div class="small"><a href="#job-${j.id}" data-edit="${j.id}">${j.title || j.observations?.length ? 'Edit title or observation' : 'Add a title or observation'}</a></div>
+    ${all ? `<div class="muted small">${esc(j.submitted_by)}</div>` : ''}</td>
     <td>${j.genus === 'Auto' ? 'Automatic' : `<em>${esc(j.genus)}</em>`}</td><td>${j.queries}</td><td>${esc(when(j.submitted_at))}</td><td>${pillFor(j.status)}</td></tr>`).join('')
     || '<tr><td colspan="5" class="muted">No jobs yet.</td></tr>';
   // keep the list fresh while anything is still waiting or running
@@ -53,13 +60,40 @@ async function showJob(id) {
   if (!id) { box.hidden = true; return; }
   const j = await api('placement/jobs/' + id);
   const canCancel = ['waiting', 'claimed', 'running'].includes(j.status);
-  box.innerHTML = `<h2>Job #${j.id} ${esc(j.job.title || '')} ${pillFor(j.status)}</h2>
+  const history = (j.label_history || []).filter(l => l.at !== j.submitted_at);
+  box.innerHTML = `<h2>Job #${j.id} ${esc(j.title || '')} ${pillFor(j.status)}</h2>
+    <p class="small">${j.observations?.length ? `iNaturalist: ${obsLinks(j.observations)} · ` : ''}<button type="button" class="secondary" id="edit-label">${j.title || j.observations?.length ? 'Edit title or observation' : 'Add a title or observation'}</button></p>
+    <div id="label-form" class="xp-card" hidden>
+      ${j.labels_ready ? '' : '<p class="xp-msg bad small">Saving needs the job-titles database update: the owner applies it on the set-up page.</p>'}
+      <p><label for="label-title">Title</label><input style="width:100%" id="label-title" maxlength="200" /></p>
+      <p><label for="label-obs">iNaturalist observations (numbers or links, separated by commas)</label><input style="width:100%" id="label-obs" autocomplete="off" /></p>
+      <p class="small muted">This changes only the name and the observations shown with the job. The job and its result stay exactly as they were run${j.job.title && j.job.title !== j.title ? ` (it was submitted as “${esc(j.job.title)}”)` : ''}.</p>
+      <p><button type="button" id="label-save">Save</button> <button type="button" class="secondary" id="label-cancel">Cancel</button> <span id="label-msg" class="small" aria-live="polite"></span></p>
+    </div>
+    ${history.length ? `<details class="small"><summary>Title changes (${history.length})</summary><ul>${history.map(l => `<li>${esc(when(l.at))}, by ${esc(l.by)}: ${l.title ? `“${esc(l.title)}”` : 'no title'}${l.observations.length ? `; iNat ${l.observations.map(esc).join(', ')}` : ''}</li>`).join('')}</ul></details>` : ''}
     <p class="small">${j.job.genus === 'Auto' ? 'Automatic (the tool chooses the tree for each sequence)' : `<em>${esc(j.job.genus)}</em>`} · ${j.job.queries.length} sequence${j.job.queries.length === 1 ? '' : 's'} (${j.job.queries.map(q => esc(q.label)).join(', ')}) · submitted ${esc(when(j.submitted_at))}
     · options: repeat substitutions ${j.job.options.count_boundary_substitutions ? 'counted' : 'forgiven (MycoBLAST default)'}${j.job.options.learn_mode ? ', learn mode' : ''}</p>
     <ul class="small">${j.events.map(e => `<li>${esc(when(e.at))}: ${esc(e.status)}${e.detail?.reason ? ` (${esc(e.detail.reason)})` : ''}${e.detail?.note ? ` (${esc(e.detail.note)})` : ''}</li>`).join('') || '<li>Waiting for the analysis computer to collect it.</li>'}</ul>
     ${canCancel ? '<p><button type="button" class="secondary" id="cancel">Cancel this job</button></p>' : ''}
     ${j.result ? resultHtml(j.result) : ''}`;
   box.hidden = false;
+  const form = $('label-form');
+  const openEditor = () => {
+    $('label-title').value = j.title || '';
+    $('label-obs').value = (j.observations?.length ? j.observations : inatInLabels(j.job)).join(', ');
+    form.hidden = false; editing = true; $('label-title').focus();
+  };
+  $('edit-label').addEventListener('click', openEditor);
+  $('label-cancel').addEventListener('click', () => { form.hidden = true; editing = false; });
+  $('label-save').addEventListener('click', async () => {
+    $('label-save').disabled = true; $('label-msg').textContent = 'Saving…';
+    try {
+      await post(`placement/jobs/${j.id}/label`, { title: $('label-title').value, observations: $('label-obs').value });
+      editing = false; await Promise.all([showJob(j.id), loadJobs()]);
+    } catch (e) { $('label-msg').textContent = e.message + (Array.isArray(e.detail) ? ': ' + e.detail.join('; ') : ''); }
+    finally { $('label-save').disabled = false; }
+  });
+  if (openEditorNext === j.id) { openEditorNext = null; openEditor(); }
   box.querySelectorAll('.xp-copy-inat').forEach(b => b.addEventListener('click', async () => {
     const text = inatComment(j.result.queries[+b.dataset.q], j.result, location.origin + '/investigate/placement-check/');
     const say = b.nextElementSibling;
@@ -67,12 +101,20 @@ async function showJob(id) {
     catch { say.textContent = 'Your browser blocked copying; select the text below instead.'; b.insertAdjacentHTML('afterend', `<textarea rows="12" style="width:100%">${esc(text)}</textarea>`); }
   }));
   clearTimeout(detailTimer);
-  if (canCancel) detailTimer = setTimeout(() => showJob(id).catch(showError), 15000);
+  // refresh while it runs, but never under an open title editor
+  if (canCancel) detailTimer = setTimeout(function again() { if (editing) { detailTimer = setTimeout(again, 15000); return; } showJob(id).catch(showError); }, 15000);
   if (canCancel) $('cancel').addEventListener('click', async () => {
     try { await post(`placement/jobs/${j.id}/cancel`, {}); await Promise.all([showJob(j.id), loadJobs()]); } catch (e) { showError(e); }
   });
 }
-const route = () => showJob((location.hash.match(/^#job-(\d+)$/) || [])[1]).catch(showError);
+let openEditorNext = null;
+$('jobs').addEventListener('click', ev => {
+  const a = ev.target.closest('[data-edit]'); if (!a) return;
+  ev.preventDefault(); openEditorNext = +a.dataset.edit; editing = false;
+  if (location.hash === '#job-' + a.dataset.edit) route(); else location.hash = 'job-' + a.dataset.edit;
+  $('detail').scrollIntoView({ behavior: 'smooth' });
+});
+const route = () => { editing = false; return showJob((location.hash.match(/^#job-(\d+)$/) || [])[1]).catch(showError); };
 
 $('seqs').addEventListener('input', () => {
   const t = $('seqs').value.trim(); if (!t) { $('smsg').textContent = ''; $('lookup-notes').innerHTML = ''; return; }
@@ -103,6 +145,7 @@ async function lookUp() {
     const ids = parseSources(t).items.filter(i => i.kind !== 'fasta').map(i => i.kind === 'inat' ? `iNat ${i.id}` : i.acc);
     $('title').value = (ids.slice(0, 4).join(', ') + (ids.length > 4 ? ` and ${ids.length - 4} more` : '')).slice(0, 200);
   }
+  if (!$('obs').value.trim()) $('obs').value = parseSources(t).items.filter(i => i.kind === 'inat').map(i => i.id).join(', ');
   if (r.problems.length) { $('smsg').textContent = `${r.notes.length} found; ${r.problems.length} could not be used (listed below). Check, then submit.`; return false; }
   $('smsg').textContent = `${r.notes.length} sequence${r.notes.length === 1 ? '' : 's'} looked up and shown above; check them, then submit`;
   return true;
@@ -117,8 +160,9 @@ $('submit').addEventListener('click', async () => {
   try {
     if (needsLookup($('seqs').value) && !(await lookUp())) return;   // stop so the person can see what could not be used
     const r = await post('placement/jobs', { genus: $('genus').value.trim(), title: $('title').value.trim() || null, sequences_text: $('seqs').value,
+      ...($('obs').value.trim() ? { observations: $('obs').value } : {}),
       options: { count_boundary_substitutions: $('opt-boundary').checked, learn_mode: $('opt-learn').checked } });
-    $('smsg').textContent = `Submitted as job #${r.id}.`; $('seqs').value = ''; $('lookup-notes').innerHTML = '';
+    $('smsg').textContent = `Submitted as job #${r.id}.`; $('seqs').value = ''; $('obs').value = ''; $('lookup-notes').innerHTML = '';
     await loadJobs(); location.hash = 'job-' + r.id;
   } catch (e) { $('smsg').textContent = e.message + (Array.isArray(e.detail) ? ': ' + e.detail.join('; ') : ''); }
   finally { $('submit').disabled = false; }

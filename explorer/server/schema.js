@@ -499,4 +499,22 @@ export const MIGRATIONS = [
          BEGIN SELECT RAISE(ABORT, 'this rebuild has already ended'); END`,
     ],
   },
+  {
+    // A placement job's title and iNaturalist observations, set when it is submitted or edited afterwards (people
+    // often remember the observation only once the result is in). The job row stays immutable, since its fingerprint
+    // covers what was run; this is an append-only list per job and the newest row is the current title and
+    // observations. observations_json is a JSON array of observation numbers.
+    id: '0013_placement_job_labels',
+    statements: [
+      `CREATE TABLE placement_job_labels (
+         id INTEGER PRIMARY KEY,
+         job_id INTEGER NOT NULL REFERENCES placement_jobs(id),
+         title TEXT,
+         observations_json TEXT NOT NULL DEFAULT '[]',
+         actor TEXT NOT NULL,
+         at TEXT NOT NULL)`,
+      `CREATE INDEX placement_job_labels_job ON placement_job_labels(job_id, id)`,
+      ...noChange('placement_job_labels', 'title changes are append-only; save a new title instead'),
+    ],
+  },
 ];
