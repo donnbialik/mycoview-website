@@ -113,6 +113,7 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
 .sub{font-size:13px;margin-top:8px}.sub th:not(:first-child){text-align:right}.sub th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:0 8px 4px 0}.sub td{padding:4px 8px 4px 0}
 .mine{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--acc-soft);margin-left:6px}
 .sortrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px}.sortrow select{min-height:32px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);padding:3px 8px}
+.meter.early{opacity:.5}
 .region{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}.rgh{font-size:17px;margin:4px 0}
 .howread{margin:4px 0 12px;padding-left:20px;font-size:14px;line-height:1.5}.howread li{margin:3px 0}
 .legendbar{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
@@ -156,7 +157,7 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
 <section class="card" id="resSec" style="display:none">
 <h2><span class="stepn">2</span>Where to go back to</h2>
 <ul class="howread">
-<li><b>Only parks under “Rated” have a rating.</b> They had 5 or more of the chosen visits in the last 3 years. The rest are listed by visit-days and not rated: too few visits to say anything yet.</li>
+<li><b>Optimistic until visits say otherwise.</b> <i>Rated</i> parks had 5 or more of the chosen visits in the last 3 years. <i>Early</i> parks had 1–4: their lighter bar starts full and only cools as visits come back with nothing new. <i>Untried</i> parks had none lately and are presumed worth a try. With your username, your own places come first and other places are listed as alternatives.</li>
 <li><b>A full bar means recent visits there turned up as much that is new to this area</b> (species, provisional names, first DNA sequences) per visit as visits to lightly visited places did. Arrows compare with the 3 years before. It is a record of what visits found, not a forecast: future finds have followed sequencing effort more than the place.</li>
 <li><b>“New to the area” means new to the area you chose here</b> (with “Near my observations”, to each region of your spots). A smaller area, or a later “History from” date, makes more finds look new.</li>
 </ul>
@@ -2579,12 +2580,17 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
   // ---------- rendering ----------
   const COLORS = { 'still hot': '#C2410C', warm: '#D9921A', cooling: '#5F86AD', cold: '#46566A', 'no baseline': '#8A8F98' };
   const GREY = '#8A8F98';
-  const color = (p) => (judged(p) ? COLORS[p.returns.rating.label] || GREY : GREY);
+  const color = (p) => (stateOf(p) !== 'untried' ? COLORS[p.returns.rating.label] || GREY : GREY);
   const pl = (n, one, many) => fmt(n) + ' ' + (Number(n) === 1 ? one : many);
   const EFFORT = { foray: ['foray', 'forays'], sequencing: ['sequencing visit', 'sequencing visits'], all: ['visit', 'visits'] };
   const ew = (n, mode = run.returnsInfo.mode) => EFFORT[mode][n === 1 ? 0 : 1];
   const listed = () => run.surveyParks.filter((p) => p.survey.records > 0 && ($('nonsite').checked || !nonsite(p)));
   const judged = (p) => !p.returns.rating.fewVisits;
+  /** rated: 5+ chosen visits in the window. early: 1-4, shown with a lighter bar that starts optimistic and
+      cools only as visits come back empty (the rating's prior). untried: none in the window, presumed worth a try. */
+  const stateOf = (p) => (judged(p) ? 'rated' : p.returns.effort > 0 ? 'early' : 'untried');
+  const foundSomething = (p) => p.returns.newArea + p.returns.newSeq > 0;
+  const hasMine = () => !!(run.settings.myLogins && run.myVisits);
 
   function render() {
     $('resSec').style.display = 'block';
@@ -2617,23 +2623,46 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
         '<p class="dim" style="margin:0 0 6px">Fresh places here: ' + (b && b.general != null ? fmt(b.general, 2) + ' new species per ' + esc(ew(1)) + ' (' + esc(b.basis) + ')' : 'too few visits to set a comparison, so parks here cannot be rated') + '.</p>' + groupsHTML(ps) + '</section>';
     }).join('');
   }
-  function groupsHTML(Lin) {
-    const L = Lin, j = order(L.filter(judged)), byVisits = (a, b) => b.survey.visitDays - a.survey.visitDays || a.name.localeCompare(b.name);
-    const fewAll = L.filter((p) => !judged(p)).sort($('sort').value === 'name' ? (a, b) => a.name.localeCompare(b.name) : byVisits);
-    const few = fewAll.filter((p) => p.survey.visitDays >= 3), tiny = fewAll.filter((p) => p.survey.visitDays < 3);
-    return '<div class="group"><h3>Rated (' + j.length + ')</h3><p>Parks with 5 or more ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years.</p>' + (j.length ? j.map(row).join('') : '<p class="dim">None yet. Try “Every visit”, or a longer window in Adjust.</p>') + '</div>' +
-      '<div class="group"><h3>Too few ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' to judge (' + fewAll.length + ')</h3><p>' + (run.returnsInfo.mode === 'all' ? 'Fewer than 5 visits in the period: their plain rate is shown but too thin to go on.' : 'They are not rated: listed by visit-days, most first.') + ' Parks with no fungus records at all are left out: <a href="/investigate/spot-finder/">Spot Finder</a> looks for those.</p>' +
-      (few.length ? '<details class="drawer" style="margin-top:4px"><summary>Show ' + pl(few.length, 'park', 'parks') + ' with 3 or more visit-days</summary><div class="in">' + few.map(row).join('') + '</div></details>' : '') +
-      (tiny.length ? '<details class="drawer" style="margin-top:4px"><summary>Show ' + pl(tiny.length, 'park', 'parks') + ' with only 1–2 visit-days</summary><div class="in">' + tiny.map(row).join('') + '</div></details>' : '') + '</div>';
+  function groupsHTML(L) {
+    const byVisits = (a, b) => b.survey.visitDays - a.survey.visitDays || a.name.localeCompare(b.name);
+    const byName = (a, b) => a.name.localeCompare(b.name), sortU = (list) => list.slice().sort($('sort').value === 'name' ? byName : byVisits);
+    const scored = (list) => order(list.filter((p) => stateOf(p) !== 'untried'));
+    const drawer = (list, label) => (list.length ? '<details class="drawer" style="margin-top:4px"><summary>' + label + '</summary><div class="in">' + list.map(row).join('') + '</div></details>' : '');
+    const W = esc(EFFORT[run.returnsInfo.mode][1]), Y = run.settings.returnsMaxYears;
+    if (hasMine()) {
+      const mine = L.filter((p) => p.mine), other = L.filter((p) => !p.mine);
+      const mineTop = scored(mine), mineUntried = sortU(mine.filter((p) => stateOf(p) === 'untried'));
+      const promising = order(other.filter((p) => stateOf(p) === 'rated' || (stateOf(p) === 'early' && foundSomething(p))));
+      const rest = sortU(other.filter((p) => !promising.includes(p))), restBig = rest.filter((p) => p.survey.visitDays >= 3), restSmall = rest.filter((p) => p.survey.visitDays < 3);
+      return '<div class="group"><h3>Your places (' + mine.length + ')</h3><p>Parks where you have recorded fungi. Rated ones have 5+ ' + W + ' in the last ' + Y + ' years; early ones 1–4, read as a first impression.</p>' +
+          (mineTop.length ? mineTop.map(row).join('') : '<p class="dim">None of your places has ' + W + ' in the last ' + Y + ' years.</p>') + drawer(mineUntried, 'Show ' + pl(mineUntried.length, 'of your places', 'of your places') + ' with no ' + W + ' in the last ' + Y + ' years') + '</div>' +
+        '<div class="group"><h3>Other places nearby (' + other.length + ')</h3><p>Alternatives to going back. First: those whose recent ' + W + ' are still turning up new things. The rest have no ' + W + ' lately, or recent ones found nothing new; untried places are presumed worth a try.</p>' +
+          (promising.length ? promising.map(row).join('') : '<p class="dim">None with recent finds.</p>') +
+          drawer(restBig, 'Show ' + pl(restBig.length, 'other park', 'other parks') + ' with 3 or more visit-days') + drawer(restSmall, 'Show ' + pl(restSmall.length, 'park', 'parks') + ' with only 1–2 visit-days') +
+          '<p class="dim" style="margin-top:6px">Parks with no fungus records at all are left out: <a href="/investigate/spot-finder/">Spot Finder</a> looks for those.</p></div>';
+    }
+    const rated = order(L.filter((p) => stateOf(p) === 'rated')), early = order(L.filter((p) => stateOf(p) === 'early')), untried = sortU(L.filter((p) => stateOf(p) === 'untried'));
+    const uBig = untried.filter((p) => p.survey.visitDays >= 3), uSmall = untried.filter((p) => p.survey.visitDays < 3);
+    return '<div class="group"><h3>Rated (' + rated.length + ')</h3><p>Parks with 5 or more ' + W + ' in the last ' + Y + ' years.</p>' + (rated.length ? rated.map(row).join('') : '<p class="dim">None yet. Try “Every visit”, or a longer window in Adjust.</p>') + '</div>' +
+      '<div class="group"><h3>Early (' + early.length + ')</h3><p>1–4 ' + W + ' in the last ' + Y + ' years: the bar starts full and cools only as visits come back empty, so read it as a first impression.</p>' + early.map(row).join('') + '</div>' +
+      '<div class="group"><h3>Untried lately (' + untried.length + ')</h3><p>No ' + W + ' in the last ' + Y + ' years: presumed worth a try. Listed by visit-days. Parks with no fungus records at all are left out: <a href="/investigate/spot-finder/">Spot Finder</a> looks for those.</p>' +
+        drawer(uBig, 'Show ' + pl(uBig.length, 'park', 'parks') + ' with 3 or more visit-days') + drawer(uSmall, 'Show ' + pl(uSmall.length, 'park', 'parks') + ' with only 1–2 visit-days') + '</div>';
   }
+
   const arrowHTML = (t, what) => (!t ? '' : '<span class="arrow ' + (t.direction === 'falling' ? 'down' : t.direction === 'rising' ? 'up' : '') + '" data-help="' + esc(what + ' per visit: ' + fmt(t.was, 2) + ' in the earlier period, ' + fmt(t.now, 2) + ' now.') + '">' + (t.direction === 'falling' ? '↓ ' : t.direction === 'rising' ? '↑ ' : '→ ') + what + ' ' + t.direction + '</span>');
   function meter(p) {
-    const g = p.returns.rating, sc = g.score;
-    if (!judged(p)) { const n = p.returns.effort; return '<div class="rate"><span class="rlabel" style="color:' + GREY + '" data-help="' + esc('A rating needs 5 or more ' + EFFORT[p.returns.mode][1] + ' in the period; with fewer it would only repeat the starting assumption, not what visits found.') + '">not rated: ' + esc(pl(n, ew(1, p.returns.mode), ew(2, p.returns.mode))) + ' in the last ' + run.settings.returnsMaxYears + ' years</span></div>'; }
-    return '<div class="rate"><div class="meter" role="img" aria-label="Rating ' + (sc == null ? 'unknown' : Math.round(sc) + ' of 100') + '"><div style="width:' + (sc == null ? 0 : sc) + '%;background:' + color(p) + '"></div></div>' +
+    const g = p.returns.rating, sc = g.score, st = stateOf(p), r = p.returns, n = r.effort, mode = r.mode;
+    if (st === 'untried') return '<div class="rate"><span class="rlabel" style="color:' + GREY + '" data-help="' + esc('No ' + EFFORT[mode][1] + ' here in the last ' + run.settings.returnsMaxYears + ' years, so nothing says it has cooled.') + '">untried: no ' + esc(EFFORT[mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years, presumed worth a try</span></div>';
+    const bar = '<div class="meter' + (st === 'early' ? ' early' : '') + '" role="img" aria-label="Rating ' + (sc == null ? 'unknown' : Math.round(sc) + ' of 100') + (st === 'early' ? ', early' : '') + '"><div style="width:' + (sc == null ? 0 : sc) + '%;background:' + color(p) + '"></div></div>';
+    if (st === 'early') {
+      const what = foundSomething(p) ? 'found ' + pl(r.newArea, 'new species', 'new species') + (r.newSeq ? ' and ' + pl(r.newSeq, 'first sequence', 'first sequences') : '') + ': promising' : n >= 3 ? 'nothing new yet: first signs of cooling' : 'nothing new yet';
+      return '<div class="rate">' + bar + '<span class="rlabel" style="color:' + color(p) + '" data-help="' + esc('Fewer than 5 ' + EFFORT[mode][1] + ' in the period. The bar starts full and only cools as visits come back empty (about 10 empty ' + EFFORT[mode][1] + ' bring it to warm), so read it as a first impression.') + '">early: ' + esc(pl(n, ew(1, mode), ew(2, mode))) + ', ' + esc(what) + '</span></div>';
+    }
+    return '<div class="rate">' + bar +
       '<span class="rlabel" style="color:' + color(p) + '">' + esc(g.label) + '</span><span class="rnum" data-help="' + esc('Species part ' + (g.general == null ? '—' : Math.round(g.general)) + ', sequencing part ' + (g.seq == null ? '—' : Math.round(g.seq)) + ' (each out of 100).') + '">' + (sc == null ? '' : Math.round(sc) + '/100') + '</span>' +
       arrowHTML(p.returns.trend.general, 'species') + arrowHTML(p.returns.trend.seq, 'sequencing') + '</div>';
   }
+
   function foundLine(p) {
     const r = p.returns, n = r.effort;
     if (!n) return '<div class="found dim">No ' + esc(EFFORT[r.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years' + (r.previous.effort ? ' (' + r.previous.effort + ' in the ' + run.settings.returnsMaxYears + ' years before, which found ' + r.previous.newArea + ' new species).' : '.') + '</div>';
@@ -2699,12 +2728,13 @@ button[data-help],.srcchip[data-help],label[data-help]{text-decoration:none}
     const f = mapView?.key === key ? { z: mapView.z, ox: mapView.ox, oy: mapView.oy } : { z: f0.z, ox: f0.ox, oy: f0.oy };
     f.x = (lng) => MX(lng, f.z) - f.ox; f.y = (lat) => MY(lat, f.z) - f.oy;
     const keep = () => { mapView = { key, z: f.z, ox: f.ox, oy: f.oy }; }; keep();
-    const dot = (p) => { const x = f.x(p.rep.lng), y = f.y(p.rep.lat), c = color(p), r = 5 + Math.min(7, Math.sqrt(p.survey.visitDays) / 3);
-      return '<g style="cursor:pointer" data-pin="' + esc(p.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (judged(p) ? c : '#fff') + '" stroke="' + c + '" stroke-width="' + (judged(p) ? 1.5 : 3) + '"/><title>' + esc(p.name + ': ' + (judged(p) ? p.returns.rating.label : 'not rated (too few visits)')) + '</title></g>'; };
+    const dot = (p) => { const x = f.x(p.rep.lng), y = f.y(p.rep.lat), c = color(p), st = stateOf(p), faint = hasMine() && !p.mine && !(st === 'rated' || (st === 'early' && foundSomething(p)));
+      const r = faint ? 3.5 : 5 + Math.min(7, Math.sqrt(p.survey.visitDays) / 3), solid = st === 'rated';
+      return '<g style="cursor:pointer' + (faint ? ';opacity:.45' : '') + '" data-pin="' + esc(p.id) + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (solid ? c : '#fff') + '" stroke="' + c + '" stroke-width="' + (solid ? 1.5 : faint ? 1.5 : 3) + '"/><title>' + esc(p.name + ': ' + (st === 'rated' ? p.returns.rating.label : st === 'early' ? 'early (' + p.returns.effort + ' recent)' : 'untried lately') + (p.mine ? ' · your place' : '')) + '</title></g>'; };
     const layerHTML = () => tileImgs(f, W, H, 1) + L.slice().sort((a, c) => c.survey.visitDays - a.survey.visitDays).map(dot).join('');
     $('map').innerHTML = '<div class="map" style="position:relative"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="display:block;cursor:grab;touch-action:none;user-select:none"><g id="mapLayer">' + layerHTML() + '</g></svg>' +
       '<div class="maplegend" aria-label="Map key">' + ['still hot', 'warm', 'cooling', 'cold'].map((k) => '<div><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="' + COLORS[k] + '"/></svg>' + k + '</div>').join('') +
-      '<div><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#fff" stroke="#8A8F98" stroke-width="3"/></svg>not rated (too few visits)</div><div class="dim">Bigger = more visit-days · click for details</div></div>' +
+      '<div><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#fff" stroke="#C2410C" stroke-width="3"/></svg>early (1–4 recent visits)</div><div><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#fff" stroke="#8A8F98" stroke-width="3"/></svg>untried lately</div>' + (hasMine() ? '<div class="dim">Small faint dots: other places, nothing new lately</div>' : '') + '<div class="dim">Bigger = more visit-days · click for details</div></div>' +
       '<div class="mapctl"><button type="button" data-zoom="1" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-zoom="0" aria-label="Reset view" title="Reset view">⟲</button></div>' +
       '<div class="maphint" hidden>Hold Ctrl (⌘ on a Mac) and scroll to zoom</div><div class="mappop" id="mapPop" hidden></div></div><p class="dim" style="margin:6px 0 0;font-size:12.5px">Basemap © Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS.</p>';
     const wrap = $('map').querySelector('.map'), svg = wrap.querySelector('svg'), layer = $('mapLayer'), pop = $('mapPop'), ctl = wrap.querySelector('.mapctl'), hint = wrap.querySelector('.maphint');
