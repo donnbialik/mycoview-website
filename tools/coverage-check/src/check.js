@@ -48,6 +48,44 @@
     return [...cells.values()].filter((c) => c.days.size >= 2).map((c) => ({ lat: c.lat / c.n, lng: c.lng / c.n, obs: c.n, days: c.days.size }));
   }
   const nearSpot = (run, pt) => run.spots.some((q) => FHX.km(q, pt) <= run.spotKm);
+
+  // ---------- regions (for "Near my observations") ----------
+  /** Your spots grouped into regions: spots whose circles touch (centres within twice the distance) are one
+      region, so home turf and a far-off area you visit (Hocking from Akron, say) are rated separately. "New to
+      the area" and the fresh-place rate are worked out within each region, because the choice the rating
+      informs is "go back here or try another place near here". Works for any username: one region for
+      someone who collects in one area, several for someone who travels. */
+  function makeRegions(run) {
+    const sp = run.spots, n = sp.length, parent = sp.map((_, i) => i), find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (FHX.km(sp[i], sp[j]) <= 2 * run.spotKm) parent[find(i)] = find(j);
+    const by = new Map(); sp.forEach((q, i) => { const r = find(i); if (!by.has(r)) by.set(r, []); by.get(r).push(i); });
+    run.spotRegion = new Array(n);
+    const regions = [...by.values()].map((idx, k) => { idx.forEach((i) => (run.spotRegion[i] = k)); return { k, spots: idx.map((i) => sp[i]), days: idx.reduce((a, i) => a + sp[i].days, 0) }; });
+    return regions;
+  }
+  /** Index of the region whose nearest spot is closest to a point (local flat-earth distance: fine at this scale). */
+  function regionOf(run, lat, lng) {
+    let best = Infinity, k = 0; const kx = Math.cos((lat * Math.PI) / 180);
+    for (let i = 0; i < run.spots.length; i++) { const q = run.spots[i], dy = q.lat - lat, dx = (q.lng - lng) * kx, d = dx * dx + dy * dy; if (d < best) { best = d; k = run.spotRegion[i]; } }
+    return k;
+  }
+  /** Rate each region on its own records and parks; one region = the plain whole-area rating. */
+  function measureByRegion(run) {
+    if (!run.spots || !run.regions || run.regions.length < 2) { run.regionInfo = null; R.measure(run); for (const p of run.surveyParks) p.regionK = null; return; }
+    const recsBy = run.regions.map(() => []), parksBy = run.regions.map(() => []);
+    for (const r of run.surveyAll || []) if (r.lat != null && r.lng != null) recsBy[regionOf(run, r.lat, r.lng)].push(r);
+    for (const p of run.surveyParks) { p.regionK = regionOf(run, p.rep.lat, p.rep.lng); parksBy[p.regionK].push(p); }
+    run.regionInfo = run.regions.map((g, k) => {
+      const sub = { settings: run.settings, surveyAll: recsBy[k], surveyParks: parksBy[k], surveyRecs: run.surveyRecs };
+      const info = parksBy[k].length ? R.measure(sub) : null;
+      const counties = new Map(); for (const p of parksBy[k]) if (p.county) counties.set(p.county, (counties.get(p.county) || 0) + (p.survey?.visitDays || 0));
+      const top = [...counties.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c.replace(/ County$/, ''));
+      const label = top.length ? (top.length === 1 ? top[0] + (/(county|division)$/i.test(top[0]) ? '' : ' County') : (top.length > 2 ? top.slice(0, 2).join(', ') + ' and nearby' : top.join(' and ') + ' Counties')) : 'Region ' + (k + 1);
+      return { k, label, info, spots: g.spots.length, days: g.days, records: recsBy[k].length, parks: parksBy[k] };
+    }).sort((a, b) => b.days - a.days);
+    run.returnsInfo = run.regionInfo.find((g) => g.info)?.info || R.measure(run); // mode and window are the same in every region
+  }
+  const infoOf = (p) => (p.regionK != null && run.regionInfo ? run.regionInfo.find((g) => g.k === p.regionK)?.info : null) || run.returnsInfo;
   const spotsBbox = (run) => run.spots.map((q) => K.circleBbox(q.lat, q.lng, run.spotKm + 2)).reduce((a, b) => ({ s: Math.min(a.s, b.s), w: Math.min(a.w, b.w), n: Math.max(a.n, b.n), e: Math.max(a.e, b.e) }));
 
   // ---------- one park listed once ----------
@@ -143,8 +181,8 @@
       else if (f.where === 'near') {
         const spots = mySpots(next);
         if (!spots.length) throw new FHX.FetchError('No public fungus observations by ' + esc(f.login) + ' were found in ' + next.boundary.name + ' on two or more days at one spot, so there is nothing to search near. Choose counties or a point instead.', 'user');
-        next.spots = spots; next.spotKm = f.radiusKm; next.centre = P.myCentre(next) || spots[0];
-        next.areaLabel = 'within ' + f.radiusKm + ' km of the ' + spots.length + (spots.length === 1 ? ' spot' : ' spots') + ' you have collected at on 2+ days';
+        next.spots = spots; next.spotKm = f.radiusKm; next.centre = P.myCentre(next) || spots[0]; next.regions = makeRegions(next);
+        next.areaLabel = 'within ' + f.radiusKm + ' km of the ' + spots.length + (spots.length === 1 ? ' spot' : ' spots') + ' you have collected at on 2+ days' + (next.regions.length > 1 ? ' (' + next.regions.length + ' regions, each rated on its own)' : '');
       }
       else if (f.where === 'point') { const [la, ln] = f.where2.split(/[,\s]+/).map(Number); st.focusPoint = la + ',' + ln; st.focusKm = f.radiusKm; next.centre = { lat: la, lng: ln }; next.areaLabel = 'within ' + f.radiusKm + ' km of ' + la.toFixed(3) + ', ' + ln.toFixed(3); }
       else { const pj = await V.resolveProject(f.where2, { signal }); st.projectId = pj.id; next.project = pj; next.areaLabel = 'the parks holding records of the project “' + pj.title + '”'; }
@@ -186,7 +224,7 @@
   /** Re-read the downloaded records with the live settings (effort kind, lichens, window, weights). */
   function recompute() {
     Object.assign(run.settings, liveSettings());
-    V.tabulate(run); R.measure(run);
+    V.tabulate(run); measureByRegion(run);
     for (const p of run.surveyParks) {
       const s = p.survey;
       p.cov = s.inc.T >= 10 && s.taxa.length >= 30 ? Object.assign(C.summarize(s.inc, { B: 0 }), { per10: C.richnessAt(C.stats(s.inc), s.inc.T + 10) - s.taxa.length }) : null;
@@ -212,10 +250,11 @@
     $('summary').innerHTML = tile(fmt(info.parks.filter((p) => $('nonsite').checked || !nonsite(p)).length), 'parks and preserves ' + (/^(within|the parks)/.test(run.areaLabel) ? '' : 'in ') + esc(run.areaLabel), (K.isCanada(run.settings.state) ? 'Named parks and protected areas from CPCAD and OpenStreetMap (unnamed areas' + (run.settings.includeEasements ? '' : ' and privately owned conservation land') + ' left out)' + (run.parksReport?.built ? '; park data built ' + esc(String(run.parksReport.built).slice(0, 10)) : '') + '.' : 'Named PAD-US properties in the area (unnamed parcels' + (run.settings.includeEasements ? '' : ' and private easements') + ' left out).')) +
       tile(fmt(L.length), 'with fungus records', 'Parks with at least one placed record since ' + esc(run.settings.d1) + '. The rest have none: Spot Finder is the tool for those.') +
       tile(fmt(info.assignment.placed), 'records inside parks', fmt(info.download.records) + ' records downloaded; ' + fmt(info.assignment.obscured) + ' obscured (cannot be placed), ' + fmt(info.assignment.lowAccuracy) + ' less precise than 500 m.') +
-      tile(b.general == null ? '—' : fmt(b.general, 2), 'new-to-area species per ' + ew(1) + ' at fresh places', 'Pooled over ' + esc(b.basis) + ': ' + fmt(b.effort) + ' ' + ew(b.effort) + ' at ' + fmt(b.parks) + ' parks in the last ' + run.settings.returnsMaxYears + ' years. First sequences: ' + (b.seq == null ? '—' : fmt(b.seq, 2)) + ' per ' + ew(1) + '.');
-    $('summaryNote').innerHTML = 'Area history from ' + esc(ri.historyFrom || '—') + ': ' + fmt(ri.areaTaxa) + ' species and provisional names, ' + fmt(ri.areaSequencedTaxa) + ' with an ITS sequence.' + (ri.historyShort ? ' <span style="color:var(--warn)">The history starts late, so more finds will look new than really are (Adjust → History from).</span>' : '') +
+      (run.regionInfo ? tile(fmt(run.regionInfo.length), 'regions, each rated on its own', 'Your spots fall into ' + run.regionInfo.length + ' separate areas (circles that do not touch). Each is rated against fresh places in that region, and “new” means new to that region.') :
+      tile(b.general == null ? '—' : fmt(b.general, 2), 'new-to-area species per ' + ew(1) + ' at fresh places', 'Pooled over ' + esc(b.basis) + ': ' + fmt(b.effort) + ' ' + ew(b.effort) + ' at ' + fmt(b.parks) + ' parks in the last ' + run.settings.returnsMaxYears + ' years. First sequences: ' + (b.seq == null ? '—' : fmt(b.seq, 2)) + ' per ' + ew(1) + '.'));
+    $('summaryNote').innerHTML = run.regionInfo ? 'History from ' + esc(ri.historyFrom || '—') + '. ' + run.regionInfo.filter((g) => g.info).map((g) => esc(g.label) + ': ' + fmt(g.info.areaTaxa) + ' species and provisional names, ' + fmt(g.info.areaSequencedTaxa) + ' sequenced').join(' · ') + '.' + (run.took ? ' · Took ' + minutes(run.took) + '.' : '') : 'Area history from ' + esc(ri.historyFrom || '—') + ': ' + fmt(ri.areaTaxa) + ' species and provisional names, ' + fmt(ri.areaSequencedTaxa) + ' with an ITS sequence.' + (ri.historyShort ? ' <span style="color:var(--warn)">The history starts late, so more finds will look new than really are (Adjust → History from).</span>' : '') +
       (run.took ? ' · Took ' + minutes(run.took) + (info.download.cachedLeaves === info.download.leaves ? ' (all from the saved copy).' : '.') : '');
-    $('resNote').innerHTML = 'Counting ' + esc(EFFORT[ri.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years' + (run.settings.includeLichens ? '' : ', lichens left out') + '. A full bar means recent visits there found as much new as visits to a fresh place' + (b.basis.startsWith('all') ? ' (here measured over all parks, because lightly visited ones had too few ' + esc(EFFORT[ri.mode][1]) + ')' : '') + '.';
+    $('resNote').innerHTML = 'Counting ' + esc(EFFORT[ri.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years' + (run.settings.includeLichens ? '' : ', lichens left out') + '. A full bar means recent visits there found as much new as visits to a fresh place' + (run.regionInfo ? ' in the same region' : b.basis.startsWith('all') ? ' (here measured over all parks, because lightly visited ones had too few ' + esc(EFFORT[ri.mode][1]) + ')' : '') + '.';
     $('legendbar').innerHTML = Object.entries(COLORS).filter(([k]) => k !== 'no baseline').map(([k, c]) => '<span style="display:inline-flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:' + c + '"></span>' + k + '</span>').join(' ');
     renderGroups(); renderMap(L);
   }
@@ -225,11 +264,20 @@
     return list.slice().sort(by);
   }
   function renderGroups() {
-    const L = listed(), j = order(L.filter(judged)), byVisits = (a, b) => b.survey.visitDays - a.survey.visitDays || a.name.localeCompare(b.name);
+    if (!run.regionInfo) { $('groups').innerHTML = groupsHTML(listed()); return; }
+    const L = new Set(listed());
+    $('groups').innerHTML = run.regionInfo.map((g) => {
+      const ps = g.parks.filter((p) => L.has(p)); if (!ps.length) return '';
+      const b = g.info?.baseline;
+      return '<section class="region"><h3 class="rgh">' + esc(g.label) + ' <span class="dim">· ' + pl(g.spots, 'of your spots', 'of your spots') + ' · ' + pl(ps.length, 'park', 'parks') + ' with records</span></h3>' +
+        '<p class="dim" style="margin:0 0 6px">Fresh places here: ' + (b && b.general != null ? fmt(b.general, 2) + ' new species per ' + esc(ew(1)) + ' (' + esc(b.basis) + ')' : 'too few visits to set a comparison, so parks here cannot be rated') + '.</p>' + groupsHTML(ps) + '</section>';
+    }).join('');
+  }
+  function groupsHTML(Lin) {
+    const L = Lin, j = order(L.filter(judged)), byVisits = (a, b) => b.survey.visitDays - a.survey.visitDays || a.name.localeCompare(b.name);
     const fewAll = L.filter((p) => !judged(p)).sort($('sort').value === 'name' ? (a, b) => a.name.localeCompare(b.name) : byVisits);
     const few = fewAll.filter((p) => p.survey.visitDays >= 3), tiny = fewAll.filter((p) => p.survey.visitDays < 3);
-    $('groups').innerHTML =
-      '<div class="group"><h3>Rated (' + j.length + ')</h3><p>Parks with 5 or more ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years.</p>' + (j.length ? j.map(row).join('') : '<p class="dim">None yet. Try “Every visit”, or a longer window in Adjust.</p>') + '</div>' +
+    return '<div class="group"><h3>Rated (' + j.length + ')</h3><p>Parks with 5 or more ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' in the last ' + run.settings.returnsMaxYears + ' years.</p>' + (j.length ? j.map(row).join('') : '<p class="dim">None yet. Try “Every visit”, or a longer window in Adjust.</p>') + '</div>' +
       '<div class="group"><h3>Too few ' + esc(EFFORT[run.returnsInfo.mode][1]) + ' to judge (' + fewAll.length + ')</h3><p>' + (run.returnsInfo.mode === 'all' ? 'Fewer than 5 visits in the period: their plain rate is shown but too thin to go on.' : 'They are not rated: listed by visit-days, most first.') + ' Parks with no fungus records at all are left out: <a href="/investigate/spot-finder/">Spot Finder</a> looks for those.</p>' +
       (few.length ? '<details class="drawer" style="margin-top:4px"><summary>Show ' + pl(few.length, 'park', 'parks') + ' with 3 or more visit-days</summary><div class="in">' + few.map(row).join('') + '</div></details>' : '') +
       (tiny.length ? '<details class="drawer" style="margin-top:4px"><summary>Show ' + pl(tiny.length, 'park', 'parks') + ' with only 1–2 visit-days</summary><div class="in">' + tiny.map(row).join('') + '</div></details>' : '') + '</div>';
@@ -266,12 +314,12 @@
       meter(p) + foundLine(p) + todo(p) + '<details data-park="' + esc(p.id) + '"><summary>Details</summary><div class="det"></div></details></div>';
   }
   function detail(p) {
-    const s = p.survey, r = p.returns, cov = p.cov, q = s.sequencing, ri = run.returnsInfo;
+    const s = p.survey, r = p.returns, cov = p.cov, q = s.sequencing, ri = infoOf(p);
     const rr = (x) => (x.effort ? fmt(x.newArea / x.effort, 2) + ' / ' + fmt(x.newSeq / x.effort, 2) : '—');
     let h = '<table class="sub" style="max-width:720px"><thead><tr><th></th><th>' + esc(EFFORT[r.mode][1]) + '</th><th>new species</th><th>provisional</th><th>first sequences</th><th>per visit (species / sequences)</th></tr></thead><tbody>' +
       '<tr><td>Last ' + run.settings.returnsMaxYears + ' years</td><td class="n">' + r.effort + '</td><td class="n">' + r.newArea + '</td><td class="n">' + r.newProv + '</td><td class="n">' + r.newSeq + '</td><td class="n">' + rr(r) + '</td></tr>' +
       '<tr><td>' + run.settings.returnsMaxYears + ' years before</td><td class="n">' + r.previous.effort + '</td><td class="n">' + r.previous.newArea + '</td><td class="n">' + r.previous.newProv + '</td><td class="n">' + r.previous.newSeq + '</td><td class="n">' + rr(r.previous) + '</td></tr>' +
-      '<tr><td>Fresh places</td><td class="n">' + fmt(ri.baseline.effort) + '</td><td></td><td></td><td></td><td class="n">' + fmt(ri.baseline.general, 2) + ' / ' + fmt(ri.baseline.seq, 2) + '</td></tr></tbody></table>';
+      '<tr><td>Fresh places' + (run.regionInfo ? ' in this region' : '') + '</td><td class="n">' + fmt(ri.baseline.effort) + '</td><td></td><td></td><td></td><td class="n">' + fmt(ri.baseline.general, 2) + ' / ' + fmt(ri.baseline.seq, 2) + '</td></tr></tbody></table>';
     h += '<div class="facts">' +
       '<div><b>All records here</b>' + fmt(s.records) + ' records, ' + fmt(s.visitDays) + ' visit-days by ' + fmt(s.observers) + ' observers, ' + esc(s.firstDate || '—') + ' to ' + esc(s.lastDate || '—') + '. ' + fmt(s.taxa.length) + ' species and provisional names; ' + pct(s.keyedShare) + ' of records identified that far.' + (s.lichenRecords ? ' ' + fmt(s.lichenRecords) + ' lichen records' + (s.lichensIncluded ? ' included.' : ' left out.') : '') + '</div>' +
       '<div><b>Left out</b>' + fmt(s.obscuredNear) + ' obscured records near the park (cannot be placed), ' + fmt(s.lowAccuracyExcluded) + ' less precise than 500 m' + (s.noDate ? ', ' + fmt(s.noDate) + ' without a date' : '') + '.</div>' +
@@ -366,7 +414,7 @@
   const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+@-]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const num = (x, d = 3) => (x == null || !Number.isFinite(x) ? '' : +x.toFixed(d));
   const PARK_COLS = [
-    ['park', (p) => p.name], ['county', (p) => p.county], ['latitude', (p) => p.rep.lat.toFixed(5)], ['longitude', (p) => p.rep.lng.toFixed(5)], ['area_ha', (p) => Math.round(p.areaKm2 * 100)],
+    ['park', (p) => p.name], ['region', (p) => (run.regionInfo ? run.regionInfo.find((g) => g.k === p.regionK)?.label || '' : '')], ['county', (p) => p.county], ['latitude', (p) => p.rep.lat.toFixed(5)], ['longitude', (p) => p.rep.lng.toFixed(5)], ['area_ha', (p) => Math.round(p.areaKm2 * 100)],
     ['rating', (p) => num(p.returns.rating.score, 1)], ['rating_label', (p) => p.returns.rating.label], ['rated', (p) => (judged(p) ? 'yes' : 'too few visits')], ['species_part', (p) => num(p.returns.rating.general, 1)], ['sequencing_part', (p) => num(p.returns.rating.seq, 1)],
     ['visit_kind', (p) => p.returns.mode], ['visits_last_period', (p) => p.returns.effort], ['new_to_area', (p) => p.returns.newArea], ['new_provisional', (p) => p.returns.newProv], ['first_sequences', (p) => p.returns.newSeq],
     ['visits_before', (p) => p.returns.previous.effort], ['new_to_area_before', (p) => p.returns.previous.newArea], ['first_sequences_before', (p) => p.returns.previous.newSeq], ['trend_species', (p) => p.returns.trend.general?.direction || ''], ['trend_sequencing', (p) => p.returns.trend.seq?.direction || ''],
