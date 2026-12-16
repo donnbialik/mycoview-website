@@ -118,15 +118,16 @@
   };
 
   /** Merge OpenStreetMap areas into properties. Largest first, an OSM area whose sample points fall mostly
-      (>= overlapThreshold) inside a property already listed, CPCAD or OSM, becomes an alias of it, so the
-      same park tagged twice (leisure=park and boundary=protected_area) or already in CPCAD is listed once.
+      (>= overlapThreshold) inside a property already listed, CPCAD or OSM, and which is at least half that
+      property's size, becomes an alias of it, so the same park tagged twice (leisure=park and
+      boundary=protected_area) or already in CPCAD is listed once; smaller parks inside it stay listed.
       Otherwise it becomes an OSM-only property (access unknown). Same rule as atlas.mergeOsm, plus the
       OSM-to-OSM check, which atlas.mergeOsm (used by Spot Finder) does not make. */
   // Names that say nothing, in French or English, beyond atlas.isGenericName's list (which the page also applies).
   K.GENERIC_NAME = /^(parc|parcs|parc municipal|parc de quartier|espace vert|espaces verts|terrain de jeux|aire de jeux|boisé|bois|square|playground|green space|greenspace|parkette|tot lot)$/i;
   K.mergeOsm = function (props, osm, st, opts = {}) {
     const thr = opts.overlapThreshold ?? 0.5, minHa = opts.minHa ?? 0;
-    const report = { areas: osm.length, aliased: 0, added: 0, skippedNoArea: 0, skippedSmall: 0, unnamed: 0 };
+    const report = { areas: osm.length, aliased: 0, nested: 0, added: 0, skippedNoArea: 0, skippedSmall: 0, unnamed: 0 };
     const list = props.slice(), idx = A.index(props), extra = [];
     const items = [];
     for (const o of osm) {
@@ -145,7 +146,11 @@
       const added = extra.filter((p) => G.bboxIntersects(p.bbox, shape._bb));
       for (const q of pts) for (const p of idx.near(q.lng, q.lat, 0).concat(added)) if (G.partsContains(p.parts, q.lng, q.lat)) hits.set(p, (hits.get(p) || 0) + 1);
       const best = [...hits.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (best && pts.length && best[1] / pts.length >= thr) { best[0].aliases.push(o.n); best[0].osmIds.push(o.id); report.aliased++; continue; }
+      // Alias only a near-duplicate: mostly inside AND the listed park is not much bigger. A smaller named park
+      // inside a bigger one (Bruce Pit inside the NCC Greenbelt, Lime Kiln inside Stony Swamp) is a place of its
+      // own and stays listed; records in both count for both, as with overlapping PAD-US parcels.
+      if (best && pts.length && best[1] / pts.length >= thr && best[0].areaKm2 <= (opts.maxSizeRatio ?? 2) * area) { best[0].aliases.push(o.n); best[0].osmIds.push(o.id); report.aliased++; continue; }
+      if (best && pts.length && best[1] / pts.length >= thr) report.nested++;
       const rep = G.interiorPoint(shape);
       const p = {
         id: 'O-' + st + '-' + o.id, name: String(o.n).trim(), source: 'OSM', state: st, manager: o.op || '', managerType: '', owner: '', ownerType: '',

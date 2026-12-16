@@ -387,14 +387,15 @@ const padF = (id, name, mgr, shape, extra = {}) => ({ a: Object.assign({ OBJECTI
     await t('OSM merge: inside CPCAD -> alias; same park tagged twice -> one; separate park -> added; unnamed and generic skipped', () => {
       const props = A.fromPadus([K.cpcadFeature({ id: 1, n: 'Dundas Valley Conservation Area', m: 'Hamilton CA', ot: 8, r: [ring(-80.0, 43.2, 0.04)] })], 'ON');
       const osm = [
-        { id: 'w1', n: 'Dundas Valley', k: 'nature_reserve', r: [ring(-79.995, 43.205, 0.03)] },   // inside CPCAD
+        { id: 'w1', n: 'Dundas Valley', k: 'nature_reserve', r: [ring(-79.995, 43.205, 0.035)] },  // inside CPCAD, similar size
+        { id: 'w6', n: 'Sulphur Springs', k: 'park', r: [ring(-79.99, 43.21, 0.005)] },          // small park inside CPCAD: its own place
         { id: 'r2', n: 'High Park', k: 'park', r: [ring(-79.47, 43.64, 0.012)] },                  // new
         { id: 'w3', n: 'High Park', k: 'protected_area', r: [ring(-79.4699, 43.6401, 0.0118)] },   // same park, smaller polygon
         { id: 'w4', n: '', k: 'park', r: [ring(-79.3, 43.7, 0.01)] },                               // unnamed
         { id: 'w5', n: 'Parc', k: 'park', r: [ring(-73.6, 45.5, 0.01)] },                           // generic French name
       ];
       const { props: out, report } = K.mergeOsm(props, osm, 'ON');
-      eq(out.length, 2, 'CPCAD park + High Park'); eq(report.aliased, 2); eq(report.added, 1); eq(report.unnamed, 2);
+      eq(out.length, 3, 'CPCAD park + High Park + nested Sulphur Springs'); eq(report.aliased, 2); eq(report.added, 2); eq(report.nested, 1); eq(report.unnamed, 2);
       ok(out[0].aliases.includes('Dundas Valley')); const hp = out.find((p) => p.name === 'High Park'); eq(hp.source, 'OSM'); ok(hp.osmIds.includes('r2') && hp.osmIds.includes('w3'), 'larger kept, smaller aliased');
     });
     await t('OSM merge is order-independent (largest first)', () => {
