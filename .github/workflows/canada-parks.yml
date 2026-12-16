@@ -1,15 +1,12 @@
 name: Canadian park tiles (Coverage Check)
 # Builds one park file per census division (CPCAD + named OpenStreetMap areas) for Coverage Check's
 # Canadian provinces and publishes them to the canada-parks branch, read by tools/shared-engine/src/canada.js.
+# One job per province, so each shows its own log and time, and a failure costs only that province:
+# the publish step keeps the last good files for any province that did not build.
 on:
   schedule:
     - cron: '41 7 3 * *' # monthly
-  workflow_dispatch:
-    inputs:
-      only:
-        description: 'Province codes to build, comma-separated (blank = all)'
-        required: false
-        default: ''
+  workflow_dispatch: {}
   push:
     branches: [claude/coverage-check-canada]
     paths: ['.github/workflows/canada-parks.yml', 'scripts/canada-parks/**']
@@ -17,36 +14,64 @@ permissions:
   contents: write
 concurrency: { group: canada-parks, cancel-in-progress: false }
 jobs:
-  build:
+  province:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 150 # British Columbia took 64 min to download and filter in the first run
+    strategy:
+      fail-fast: false
+      max-parallel: 4 # be gentle with Geofabrik's download server
+      matrix:
+        p:
+          - { code: PE, gf: prince-edward-island }
+          - { code: YT, gf: yukon }
+          - { code: NB, gf: new-brunswick }
+          - { code: NS, gf: nova-scotia }
+          - { code: SK, gf: saskatchewan }
+          - { code: MB, gf: manitoba }
+          - { code: NL, gf: newfoundland-and-labrador }
+          - { code: AB, gf: alberta }
+          - { code: NT, gf: northwest-territories }
+          - { code: ON, gf: ontario }
+          - { code: QC, gf: quebec }
+          - { code: BC, gf: british-columbia }
+          - { code: NU, gf: nunavut }
+    name: ${{ matrix.p.code }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
-      - name: OpenStreetMap areas per province (Geofabrik extract -> named park/reserve/protected/forest polygons)
-        env: { ONLY: '${{ github.event.inputs.only }}' }
+      - name: Download the Geofabrik extract (fails on a stalled transfer instead of hanging)
         run: |
           mkdir -p osm
-          node -e "import('./scripts/canada-parks/build.mjs').then(m=>{const only=(process.env.ONLY||'').split(',').filter(Boolean);for(const p of m.PROVINCES) if(!only.length||only.includes(p[0])) console.log(p[0]+' '+p[4])})" > provinces.txt
-          while read code gf; do
-            echo "== $code ($gf)"
-            curl -sfL --retry 5 --retry-delay 20 -o in.pbf "https://download.geofabrik.de/north-america/canada/${gf}-latest.osm.pbf"
-            osmium fileinfo -g header.option.osmosis_replication_timestamp in.pbf > "osm/${code}.timestamp" || true
-            osmium tags-filter in.pbf a/leisure=park,nature_reserve a/boundary=protected_area,national_park a/landuse=forest --overwrite -o f.pbf
-            osmium export f.pbf --geometry-types=polygon -a type,id -f geojsonseq --overwrite -o "osm/${code}.geojsonseq"
-            ls -la "osm/${code}.geojsonseq"
-            rm -f in.pbf f.pbf
-          done < provinces.txt
-      - name: Build tiles
-        env: { ONLY: '${{ github.event.inputs.only }}' }
-        run: node scripts/canada-parks/build.mjs --osm-dir osm --out out ${ONLY:+--only $ONLY}
-      - name: Publish to the canada-parks branch (replaced each run; a partial run keeps the other provinces)
+          time curl -fL --retry 4 --retry-delay 30 --connect-timeout 60 --speed-limit 30000 --speed-time 180 --max-time 7200 \
+            -o in.pbf "https://download.geofabrik.de/north-america/canada/${{ matrix.p.gf }}-latest.osm.pbf"
+          ls -la in.pbf
+          osmium fileinfo -g header.option.osmosis_replication_timestamp in.pbf > "osm/${{ matrix.p.code }}.timestamp" || true
+      - name: Named parks, reserves, protected areas and forests as polygons
         run: |
-          git fetch origin canada-parks --depth=1 && git worktree add pub origin/canada-parks || mkdir -p pub
-          mkdir -p pub/v1 && cp -r out/v1/* pub/v1/
+          time osmium tags-filter in.pbf a/leisure=park,nature_reserve a/boundary=protected_area,national_park a/landuse=forest --overwrite -o f.pbf
+          ls -la f.pbf && rm -f in.pbf
+          time osmium export f.pbf --geometry-types=polygon -a type,id -f geojsonseq --overwrite -o "osm/${{ matrix.p.code }}.geojsonseq"
+          ls -la osm/
+      - name: Build tiles (CPCAD + OpenStreetMap, per census division)
+        run: time node scripts/canada-parks/build.mjs --osm-dir osm --out out --only ${{ matrix.p.code }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'tiles-${{ matrix.p.code }}', path: out/v1, retention-days: 7 }
+  publish:
+    needs: province
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'tiles-*', path: new, merge-multiple: true }
+      - name: Publish to the canada-parks branch (provinces that failed keep their last good files)
+        run: |
+          ls new || { echo "no province built"; exit 1; }
+          git clone -q --depth 1 --branch canada-parks "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pub || mkdir -p pub
+          mkdir -p pub/v1 && for d in new/*/; do c=$(basename "$d"); rm -rf "pub/v1/$c"; cp -r "$d" "pub/v1/$c"; echo "updated $c"; done
           cd pub && rm -rf .git
           printf 'Canadian park tiles for MycoView Coverage Check: CPCAD (Environment and Climate Change Canada, Open Government Licence - Canada) and OpenStreetMap (© OpenStreetMap contributors, ODbL), one file per 2021 census division.\nThis branch is overwritten by the "Canadian park tiles" workflow.\n' > README.md
           git init -q -b canada-parks && git add -A && git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "canada parks $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" canada-parks
+          du -sh v1/* | sort -h
