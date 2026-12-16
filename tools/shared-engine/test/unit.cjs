@@ -384,6 +384,13 @@ const padF = (id, name, mgr, shape, extra = {}) => ({ a: Object.assign({ OBJECTI
       eq(K.cpcadFeature({ id: 8, n: 'X Natural Area Under Private Stewardship', ot: 6, r: [ring(-73, 45, 0.01)] }).a.FeatClass, 'Easement');
       eq(K.cpcadFeature({ id: 9, n: 'No shape', r: [] }).shape, null);
     });
+    await t('CPCAD names in capitals shown in normal case; mixed case untouched', () => {
+      eq(K.nameCase('MOUNT SEYMOUR PARK'), 'Mount Seymour Park'); eq(K.nameCase('CYPRESS PARK'), 'Cypress Park'); eq(K.nameCase('PINECONE BURKE PARK'), 'Pinecone Burke Park');
+      eq(K.nameCase('MCDONALD CREEK PARK'), 'McDonald Creek Park'); eq(K.nameCase("O'HARA LAKE"), "O'Hara Lake"); eq(K.nameCase('SAINT-JEAN-DE-MATHA RESERVE'), 'Saint-Jean-de-Matha Reserve');
+      eq(K.nameCase('LAKE OF THE WOODS'), 'Lake of the Woods'); eq(K.nameCase('THE PINES'), 'The Pines'); eq(K.nameCase('CATHEDRAL PARK II'), 'Cathedral Park II');
+      eq(K.nameCase('Rattray Marsh Conservation Area'), 'Rattray Marsh Conservation Area'); eq(K.nameCase('Parc du Mont-Royal'), 'Parc du Mont-Royal'); eq(K.nameCase(''), ''); eq(K.nameCase(null), '');
+      eq(K.cpcadFeature({ id: 1, n: 'MOUNT SEYMOUR PARK', m: 'BC PARKS', r: [ring(-123, 49.3, 0.01)] }).a.Unit_Nm, 'Mount Seymour Park');
+    });
     await t('OSM merge: inside CPCAD -> alias; same park tagged twice -> one; separate park -> added; unnamed and generic skipped', () => {
       const props = A.fromPadus([K.cpcadFeature({ id: 1, n: 'Dundas Valley Conservation Area', m: 'Hamilton CA', ot: 8, r: [ring(-80.0, 43.2, 0.04)] })], 'ON');
       const osm = [
