@@ -240,6 +240,18 @@ test('a tree excerpt is checked and becomes an iNaturalist comment', async () =>
   assert.match(typed, /seifertii\* \[type\] · 93\.9%/);
   assert.match(typed, /neighbouring genus on this tree; not counted for this verdict/);
   assert.doesNotMatch(typed, /not independently documented/);
+  // closest documented species get their own list, even behind five identical undocumented records (rules 0.16.0)
+  const crowd = Array.from({ length: 6 }, (_, i) => ({ name: 'Pluteus sp. AJ-2015l', accession: `KR02201${i}.1`,
+    provenance: 'unknown', counts_as_support: false, identity: 1, why_listed: 'closest by identity' }));
+  const anchored = inatComment({ ...q, nearest: [...crowd.slice(0, 5),
+    { name: 'Pluteus longistriatus', accession: 'ON006965.1', provenance: 'expert_unvouchered', counts_as_support: true,
+      identity: 0.9641, query_covered: 0.98, why_listed: 'closest documented species' },
+    { name: 'Pluteus spaniophyllus', accession: 'PP516619.1', provenance: 'type_material', counts_as_support: true,
+      identity: 0.9547, why_listed: 'closest documented species' }] }, { engine: {} }, 'https://mycoview.com/m');
+  assert.match(anchored, /\*\*Closest documented species\*\*[^\n]*\n\n\* ON006965\.1 · \*Pluteus longistriatus\* · 96\.4%/);
+  assert.match(anchored, /spaniophyllus\* \[type\] · 95\.5%/);
+  assert.equal((anchored.match(/KR02201/g) || []).length, 5);
+  assert.doesNotMatch(text, /Closest documented species/);
   assert.match(text, /\[how this reading was made\]\(https:\/\/mycoview\.com\/m\)/);
   const bad = { ...q, tree_excerpt: { text: 'x' } };
   const errs = validateResult({ queries: [bad] }, null).filter(e => e.includes('tree_excerpt'));
