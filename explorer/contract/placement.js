@@ -337,10 +337,21 @@ export function inatComment(q, r, methodsUrl = 'https://mycoview.com/investigate
   // links. The comment box itself is plain text, so pasted rich text (blue links, bold) can't survive; Markdown does.
   const lines = [`**[MycoView Placement Check](${methodsUrl}): ${VERDICTS[q.verdict] || q.verdict}**${q.tree ? ` (tree: *${q.tree}*)` : ''}`, '',
     q.verdict_reason, ''];
-  const near = (q.nearest || []).slice(0, 5);
+  // Engine rules 0.16.0 (Donn Bialik, 17 Dec 2026): the closest documented species are listed apart, so a list of
+  // identical provisional or undocumented records can't push them out of the comment (Pluteus 'plautus-PNW09').
+  const isDoc = n => n.why_listed === 'closest documented species';
+  const item = n => `* ${link(n)} · *${n.name}*${n.provenance === 'type_material' ? ' [type]' : ''} · ${pct(n.identity)}${typeof n.query_covered === 'number' ? ' · ' + pct(n.query_covered).replace('.0%', '%') + ' cov.' : ''}${supportNote(n)}`;
+  const near = (q.nearest || []).filter(n => !isDoc(n)).slice(0, 5);
+  const shownAcc = new Set(near.map(n => n.accession));
+  const docs = (q.nearest || []).filter(n => isDoc(n) && !shownAcc.has(n.accession)).slice(0, 3);
   if (near.length) {
     lines.push('**Closest references**', '');
-    for (const n of near) lines.push(`* ${link(n)} · *${n.name}*${n.provenance === 'type_material' ? ' [type]' : ''} · ${pct(n.identity)}${typeof n.query_covered === 'number' ? ' · ' + pct(n.query_covered).replace('.0%', '%') + ' cov.' : ''}${supportNote(n)}`);
+    for (const n of near) lines.push(item(n));
+    lines.push('');
+  }
+  if (docs.length) {
+    lines.push('**Closest documented species** (a type, publication or expert identification backs the name)', '');
+    for (const n of docs) lines.push(item(n));
     lines.push('');
   }
   if (q.tree_excerpt?.text) lines.push('**Where it sits on the tree**', '', '```', q.tree_excerpt.text, '```', '', q.tree_excerpt.caption, '');
