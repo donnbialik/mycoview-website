@@ -30,7 +30,8 @@ import ExplorerLayout from '../../../layouts/ExplorerLayout.astro';
   <div class="xp-panel">
     <h2>Jobs</h2>
     <p class="small" id="all-wrap" hidden><label><input type="checkbox" id="all" /> Show everyone's jobs (owner)</label></p>
-    <div class="xp-scroll"><table><thead><tr><th>Job</th><th>Genus</th><th>Sequences</th><th>Submitted</th><th>Status</th></tr></thead><tbody id="jobs"><tr><td colspan="5" class="muted">Loading.</td></tr></tbody></table></div>
+    <p class="small muted">Click a column heading to sort; click it again to reverse. Your choice is remembered in this browser.</p>
+    <div class="xp-box"><table data-sort="placement-jobs" data-sort-default="0:desc" data-filter="Filter by title, genus, observation or status"><thead><tr><th data-first-dir="desc">Job</th><th>Genus</th><th data-first-dir="desc">Sequences</th><th data-first-dir="desc">Submitted</th><th>Status</th></tr></thead><tbody id="jobs"><tr><td colspan="5" class="muted">Loading.</td></tr></tbody></table></div>
   </div>
 
   <div class="xp-panel" id="detail" hidden></div>

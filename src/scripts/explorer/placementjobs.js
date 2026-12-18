@@ -1,5 +1,6 @@
 // Client code of the placement page (a data-free shell; jobs and results come only from the authenticated API).
 import { api, post, esc, $, whoami, showError } from './common.js';
+import { sortableTables } from './tablesort.js';
 import { VERDICTS, parseQueries, parseSources, needsLookup, resolveSources, inatComment } from '../../../explorer/contract/placement.js';
 
 const STATUS = { waiting: ['', 'Waiting for the analysis computer'], claimed: ['test', 'Collected by the analysis computer'], running: ['test', 'Running'],
@@ -17,11 +18,11 @@ const inatInLabels = job => [...new Set((job.queries || []).map(q => (/^iNat_(\d
 async function loadJobs() {
   const all = $('all').checked;
   const { jobs } = await api('placement/jobs' + (all ? '?all=1' : ''));
-  $('jobs').innerHTML = jobs.map(j => `<tr><td><a href="#job-${j.id}">#${j.id}</a> ${esc(j.title || '')}
+  $('jobs').innerHTML = jobs.map(j => `<tr><td data-v="${j.id}"><a href="#job-${j.id}">#${j.id}</a> ${esc(j.title || '')}
     ${j.observations?.length ? `<div class="small">${obsLinks(j.observations)}</div>` : ''}
     <div class="small"><a href="#job-${j.id}" data-edit="${j.id}">${j.title || j.observations?.length ? 'Edit title or observation' : 'Add a title or observation'}</a></div>
     ${all ? `<div class="muted small">${esc(j.submitted_by)}</div>` : ''}</td>
-    <td>${j.genus === 'Auto' ? 'Automatic' : `<em>${esc(j.genus)}</em>`}</td><td>${j.queries}</td><td>${esc(when(j.submitted_at))}</td><td>${pillFor(j.status)}</td></tr>`).join('')
+    <td>${j.genus === 'Auto' ? 'Automatic' : `<em>${esc(j.genus)}</em>`}</td><td>${j.queries}</td><td data-v="${esc(j.submitted_at)}">${esc(when(j.submitted_at))}</td><td>${pillFor(j.status)}</td></tr>`).join('')
     || '<tr><td colspan="5" class="muted">No jobs yet.</td></tr>';
   // keep the list fresh while anything is still waiting or running
   clearTimeout(timer);
@@ -30,7 +31,7 @@ async function loadJobs() {
 
 function resultHtml(r) {
   const credits = r.methods.map(m => `<li>${esc(m.name)} ${esc(m.version)}: ${esc(m.citation)}</li>`).join('');
-  const q = r.queries.map(x => `<div class="xp-card">
+  const q = r.queries.map((x, i) => `<div class="xp-card" id="res-q-${i}">
       <h3>${esc(x.label)}: ${esc(VERDICTS[x.verdict] || x.verdict)}</h3>
       ${'tree' in x ? `<p class="small muted">${x.tree ? `Placed on the <em>${esc(x.tree)}</em> tree` : 'No curated tree used'}${x.wanted_genus ? ` · <em>${esc(x.wanted_genus)}</em> has no tree yet` : ''}</p>` : ''}
       <p>${esc(x.verdict_reason)}</p>
@@ -51,8 +52,16 @@ function resultHtml(r) {
     </div>`).join('');
   const notes = Array.isArray(r.notes) && r.notes.length ? `<p class="small"><strong>Notes:</strong></p><ul class="small">${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
   const papers = Array.isArray(r.paper_files) && r.paper_files.length ? `<p class="small"><strong>Paper files:</strong> ${r.paper_files.map(f => `${esc(f.filename)} (${esc(f.note || '')})`).join('; ')}</p>` : '';
+  // Several sequences: a sortable overview in a scroll box, then the full cards in their own scroll box.
+  const many = r.queries.length > 1;
+  const top = x => (x.nearest || []).filter(n => typeof n.identity === 'number').sort((m, n) => n.identity - m.identity)[0];
+  const overview = many ? `<p class="small"><strong>${r.queries.length} sequences</strong> · click a heading to sort, a sequence to jump to its full result</p>
+    <div class="xp-box short"><table data-sort="placement-result" data-sort-default="0:asc" data-filter="Filter by sequence, verdict, tree or name"><thead><tr><th>Sequence</th><th>Verdict</th><th>Tree</th><th>Closest reference name</th><th data-first-dir="desc">Identity</th></tr></thead><tbody>
+    ${r.queries.map((x, i) => { const n = top(x); return `<tr><td data-v="${esc(x.label)}"><a href="#" data-goto="res-q-${i}">${esc(x.label)}</a></td><td>${esc(VERDICTS[x.verdict] || x.verdict)}</td>
+      <td>${x.tree ? `<em>${esc(x.tree)}</em>` : ''}</td><td>${n ? `<em>${esc(n.name)}</em>` : ''}</td><td data-v="${n ? (100 * n.identity).toFixed(2) : ''}">${n ? (100 * n.identity).toFixed(2) + '%' : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="small"><strong>Full results</strong></p>` : '';
   return `<p class="small">Engine ${esc(r.engine.name)} ${esc(r.engine.version)} · reference set ${esc(r.reference_set.genus)} ${esc(r.reference_set.version)} · result fingerprint <code>${esc(r.sha256.slice(0, 16))}</code></p>
-    ${notes}${q}${papers}<details class="small"><summary><strong>Methods and programs used</strong></summary><ul>${credits}</ul></details>`;
+    ${notes}${overview}${many ? `<div class="xp-box tall"><div class="xp-box-pad">${q}</div></div>` : q}${papers}<details class="small"><summary><strong>Methods and programs used</strong></summary><ul>${credits}</ul></details>`;
 }
 
 async function showJob(id) {
@@ -71,12 +80,17 @@ async function showJob(id) {
       <p><button type="button" id="label-save">Save</button> <button type="button" class="secondary" id="label-cancel">Cancel</button> <span id="label-msg" class="small" aria-live="polite"></span></p>
     </div>
     ${history.length ? `<details class="small"><summary>Title changes (${history.length})</summary><ul>${history.map(l => `<li>${esc(when(l.at))}, by ${esc(l.by)}: ${l.title ? `“${esc(l.title)}”` : 'no title'}${l.observations.length ? `; iNat ${l.observations.map(esc).join(', ')}` : ''}</li>`).join('')}</ul></details>` : ''}
-    <p class="small">${j.job.genus === 'Auto' ? 'Automatic (the tool chooses the tree for each sequence)' : `<em>${esc(j.job.genus)}</em>`} · ${j.job.queries.length} sequence${j.job.queries.length === 1 ? '' : 's'} (${j.job.queries.map(q => esc(q.label)).join(', ')}) · submitted ${esc(when(j.submitted_at))}
+    <p class="small">${j.job.genus === 'Auto' ? 'Automatic (the tool chooses the tree for each sequence)' : `<em>${esc(j.job.genus)}</em>`} · ${j.job.queries.length} sequence${j.job.queries.length === 1 ? '' : 's'} (${j.job.queries.slice(0, 5).map(q => esc(q.label)).join(', ')}${j.job.queries.length > 5 ? `, and ${j.job.queries.length - 5} more` : ''}) · submitted ${esc(when(j.submitted_at))}
     · options: repeat substitutions ${j.job.options.count_boundary_substitutions ? 'counted' : 'forgiven (MycoBLAST default)'}${j.job.options.learn_mode ? ', learn mode' : ''}</p>
     <ul class="small">${j.events.map(e => `<li>${esc(when(e.at))}: ${esc(e.status)}${e.detail?.reason ? ` (${esc(e.detail.reason)})` : ''}${e.detail?.note ? ` (${esc(e.detail.note)})` : ''}</li>`).join('') || '<li>Waiting for the analysis computer to collect it.</li>'}</ul>
     ${canCancel ? '<p><button type="button" class="secondary" id="cancel">Cancel this job</button></p>' : ''}
     ${j.result ? resultHtml(j.result) : ''}`;
   box.hidden = false;
+  sortableTables(box);
+  box.querySelectorAll('[data-goto]').forEach(g => g.addEventListener('click', ev => {
+    ev.preventDefault(); const c = document.getElementById(g.dataset.goto); if (!c) return;
+    c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); c.classList.add('cited'); setTimeout(() => c.classList.remove('cited'), 1600);
+  }));
   const form = $('label-form');
   const openEditor = () => {
     $('label-title').value = j.title || '';
@@ -170,6 +184,7 @@ $('submit').addEventListener('click', async () => {
 $('all').addEventListener('change', () => loadJobs().catch(showError));
 window.addEventListener('hashchange', route);
 
+sortableTables();
 try {
   me = await api('me'); whoami(me);
   if (me.role === 'owner') $('all-wrap').hidden = false;
