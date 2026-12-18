@@ -139,6 +139,9 @@ html[data-tier="lab"] .xp-status { background: var(--ds-panel) !important; color
 html[data-tier="lab"] .xp-status :is(strong, a, span, p) { color: var(--ds-ink) !important; }
 html[data-tier="lab"] :is(.xp-card, .xp-viewer, .xp-seq) { background: var(--ds-panel) !important; color: var(--ds-ink) !important; }
 html[data-tier="lab"] .xp .xp-thumbs button { background: var(--ds-panel) !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-line-subtle) !important; }
+html[data-tier="lab"] .xp th .xp-sort { background: transparent !important; color: inherit !important; border: 0 !important; border-radius: 0 !important; padding: 0; margin: 0; }
+html[data-tier="lab"] .xp-box { background: var(--ds-panel) !important; border-color: var(--ds-line-subtle) !important; }
+html[data-tier="lab"] .xp-box thead th { background: var(--ds-panel) !important; box-shadow: inset 0 -1px 0 var(--ds-line-strong); }
 /* Outcome pills and messages: status tint + border + the word that is already in them. */
 html[data-tier="lab"] .pill { background: transparent !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-pill) !important; }
 html[data-tier="lab"] :is(.pill.agree, .pill.formal, .pill.rg, .xp-msg.ok) { background: var(--ds-good-bg) !important; border-color: var(--ds-good-line) !important; color: var(--ds-ink) !important; }

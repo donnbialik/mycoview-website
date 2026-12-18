@@ -6,6 +6,8 @@ import { validateQuestionSet } from '../../../explorer/contract/questions.js';
 import { validateWorkingSet } from '../../../explorer/contract/workingset.js';
 import { validateTreeBundle } from '../../../explorer/contract/treereview.js';
 import { parseFasta } from '../../../explorer/contract/treeposition.js';
+import { sortableTables } from './tablesort.js';
+sortableTables();
 const say = (id, cls, html) => { $(id).className = 'xp-msg ' + cls; $(id).innerHTML = html; };
 const list = xs => '<ul>' + xs.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
 let files = null;
@@ -44,8 +46,11 @@ $('accessSync').addEventListener('click', async () => {
 });
 async function status() {
   const s = await api('admin/status');
-  $('mig').innerHTML = s.migrations.map(m => `<p>${esc(m.id)}: <strong>${m.applied ? (m.changed_since_applied ? 'CHANGED AFTER BEING APPLIED' : 'applied') : 'not applied'}</strong></p>`).join('')
-    + `<p class="muted small">Releases: ${s.releases.length ? s.releases.map(r => esc(r.id)).join(', ') : 'none yet'}</p>`;
+  // problems first in the status text so they are easy to spot when sorted by status
+  $('mig').innerHTML = s.migrations.map(m => { const st = m.applied ? (m.changed_since_applied ? 'CHANGED AFTER BEING APPLIED' : 'applied') : 'not applied';
+    return `<tr><td>${esc(m.id)}</td><td data-v="${m.applied && !m.changed_since_applied ? '1' : '0'} ${st}">${m.applied && !m.changed_since_applied ? st : `<strong>${st}</strong>`}</td></tr>`; }).join('')
+    || '<tr><td colspan="2" class="muted">No database updates listed.</td></tr>';
+  $('rels').textContent = `Releases: ${s.releases.length ? s.releases.map(r => r.id).join(', ') : 'none yet'}`;
   $('migrate').hidden = s.migrations.every(m => m.applied);
   return s;
 }
@@ -63,10 +68,12 @@ async function loadAll() {
   await loadMembers();
   await accessStatus();
   const { sets } = await api('question-sets?withdrawn=1');
-  $('ledgers').innerHTML = sets.length ? '<ul>' + sets.map(x => `<li>${esc(x.genus)} · ${esc(x.id)} · ${x.withdrawn ? `<strong>withdrawn</strong>${x.withdrawn.replaced_by ? ' (replaced by ' + esc(x.withdrawn.replaced_by) + ')' : ''}` : Object.entries(x.status_counts).map(([k, n]) => `${n} ${esc(k)}`).join(', ')}
-    <button class="secondary" type="button" data-ledger="${esc(x.id)}">Download the ledger</button>${x.withdrawn ? '' : ` <button class="secondary" type="button" data-withdraw="${esc(x.id)}">Withdraw</button>`}</li>`).join('') + '</ul>' : 'No question sets yet.';
+  const sbtn = (k, id, label) => `<button class="secondary" type="button" data-${k}="${esc(id)}" style="margin:0 4px 4px 0;padding:3px 8px">${label}</button>`;
+  $('ledgers').innerHTML = sets.length ? sets.map(x => `<tr><td><em>${esc(x.genus)}</em></td><td class="small">${esc(x.id)}</td>
+    <td class="small" data-v="${x.withdrawn ? 'z withdrawn' : 'a ' + Object.entries(x.status_counts).map(([k, n]) => `${n} ${k}`).join(', ')}">${x.withdrawn ? `<strong>withdrawn</strong>${x.withdrawn.replaced_by ? ' (replaced by ' + esc(x.withdrawn.replaced_by) + ')' : ''}` : Object.entries(x.status_counts).map(([k, n]) => `${n} ${esc(k)}`).join(', ')}</td>
+    <td>${sbtn('ledger', x.id, 'Download the ledger')}${x.withdrawn ? '' : sbtn('withdraw', x.id, 'Withdraw')}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">No question sets yet.</td></tr>';
   const { events } = await api('audit');
-  $('audit').innerHTML = events.slice(0, 100).map(e => `<tr><td class="small">${esc(e.at)}</td><td class="small">${esc(e.actor)}</td><td>${esc(e.action)}</td><td class="small">${esc(e.object)}</td></tr>`).join('');
+  $('audit').innerHTML = events.map(e => `<tr><td class="small">${esc(e.at)}</td><td class="small">${esc(e.actor)}</td><td style="white-space:nowrap">${esc(e.action)}</td><td class="small">${esc(e.object)}</td></tr>`).join('');
 }
 $('migrate').addEventListener('click', async () => {
   try { const r = await post('admin/migrate', {}); say('migmsg', 'ok', `Applied: ${esc(r.applied.join(', ') || 'nothing new')}`); await loadAll(); }
@@ -162,14 +169,17 @@ async function loadTrees() {
     // Newest revision of each series first, with its permanent link; older revisions under it.
     const btn = (k, id, label) => `<button type="button" class="secondary" data-${k}="${esc(id)}" style="margin:0;padding:3px 8px">${label}</button>`;
     const row = t => `<a href="/explorer/tree/?id=${encodeURIComponent(t.id)}">${esc(t.id)}</a> · ${esc(t.uploaded_at.slice(0, 10))}${t.header && t.header.uploaded_via === 'publisher' ? ' · published by GitHub' : ''} · ${t.needs_review} need review · ${t.tips_answered} answered on it${t.withdrawn ? ` · <strong>withdrawn</strong> (${esc(t.withdrawn.reason)})` : ` · ${btn('tledger', t.id, 'answers (JSON)')}${t.header && t.header.alignment && t.header.alignment.embedded ? ' · alignment inside' : ' ' + btn('taln', t.id, 'add alignment')} ${btn('twithdraw', t.id, 'withdraw')}`}`;
+    // One row per tree (its newest revision); every revision, with its buttons, under "revisions" in the first cell.
     const series = [...new Set(trees.map(t => t.series))];
-    $('treeList').innerHTML = trees.length ? '<ul>' + series.map(sn => {
+    $('treeList').innerHTML = trees.length ? series.map(sn => {
       const revs = trees.filter(t => t.series === sn).sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
       const top = revs.find(t => t.newest) || revs[0];
-      return `<li><a href="/explorer/tree/?id=${encodeURIComponent(sn)}"><strong>${esc(top.title)}</strong></a> · link <code>/explorer/tree/?id=${esc(sn)}</code> · ${revs[0].series_tips_answered} tips answered over ${revs.length} revision${revs.length > 1 ? 's' : ''}
-        <ul class="small">${revs.map(t => `<li>${t.newest ? '<strong>newest</strong> · ' : ''}${row(t)}</li>`).join('')}</ul></li>`;
-    }).join('') + '</ul>' : '';
-  } catch (e) { $('treeList').textContent = e.status === 503 ? 'Apply the database schema to use reviewer trees.' : e.message; }
+      return `<tr><td data-v="${esc(top.title)}" style="white-space:normal;min-width:260px"><a href="/explorer/tree/?id=${encodeURIComponent(sn)}"><strong>${esc(top.title)}</strong></a>${top.withdrawn ? ' · <strong>withdrawn</strong>' : ''}
+        <div class="muted">link <code>/explorer/tree/?id=${esc(sn)}</code></div>
+        <details><summary>${revs.length} revision${revs.length > 1 ? 's' : ''} and buttons</summary><ul>${revs.map(t => `<li>${t.newest ? '<strong>newest</strong> · ' : ''}${row(t)}</li>`).join('')}</ul></details></td>
+        <td>${revs.length}</td><td data-v="${esc(revs[0].uploaded_at)}">${esc(revs[0].uploaded_at.slice(0, 10))}</td><td>${top.needs_review}</td><td>${revs[0].series_tips_answered}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="muted">No reviewer trees yet.</td></tr>';
+  } catch (e) { $('treeList').innerHTML = `<tr><td colspan="5" class="muted">${esc(e.status === 503 ? 'Apply the database schema to use reviewer trees.' : e.message)}</td></tr>`; }
 }
 $('tcheck').addEventListener('click', async () => {
   $('tupload').disabled = true; tbytes = null;
