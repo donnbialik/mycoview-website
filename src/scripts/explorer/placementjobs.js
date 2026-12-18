@@ -75,6 +75,8 @@ async function showJob(id) {
     · options: repeat substitutions ${j.job.options.count_boundary_substitutions ? 'counted' : 'forgiven (MycoBLAST default)'}${j.job.options.learn_mode ? ', learn mode' : ''}</p>
     <ul class="small">${j.events.map(e => `<li>${esc(when(e.at))}: ${esc(e.status)}${e.detail?.reason ? ` (${esc(e.detail.reason)})` : ''}${e.detail?.note ? ` (${esc(e.detail.note)})` : ''}</li>`).join('') || '<li>Waiting for the analysis computer to collect it.</li>'}</ul>
     ${canCancel ? '<p><button type="button" class="secondary" id="cancel">Cancel this job</button></p>' : ''}
+    ${me?.role !== 'observer' && !canCancel ? `<p><button type="button" class="secondary" id="run-again">Run this again</button>
+      <span class="small muted">Puts these sequences, genus and options back in the form above, to submit as a new job on the current version of the tool. This job and its result stay as they are, so the two can be compared.</span></p>` : ''}
     ${j.result ? resultHtml(j.result) : ''}`;
   box.hidden = false;
   const form = $('label-form');
@@ -103,6 +105,17 @@ async function showJob(id) {
   clearTimeout(detailTimer);
   // refresh while it runs, but never under an open title editor
   if (canCancel) detailTimer = setTimeout(function again() { if (editing) { detailTimer = setTimeout(again, 15000); return; } showJob(id).catch(showError); }, 15000);
+  if ($('run-again')) $('run-again').addEventListener('click', () => {
+    const o = j.job.options || {};
+    $('genus').value = j.job.genus === 'Auto' ? '' : j.job.genus;
+    $('title').value = `${j.title || `Job #${j.id}`} (run again)`.slice(0, 200);
+    $('obs').value = (j.observations || []).join(', ');
+    $('seqs').value = j.job.queries.map(q => `>${q.label}\n${q.sequence}`).join('\n');
+    $('opt-boundary').checked = !!o.count_boundary_substitutions; $('opt-learn').checked = !!o.learn_mode;
+    $('lookup-notes').innerHTML = '';
+    $('smsg').textContent = `Loaded from job #${j.id} (${j.job.queries.length} sequence${j.job.queries.length === 1 ? '' : 's'}). Change anything you like, then press Submit the job.`;
+    $('new-job').scrollIntoView({ behavior: 'smooth' }); $('seqs').focus({ preventScroll: true });
+  });
   if (canCancel) $('cancel').addEventListener('click', async () => {
     try { await post(`placement/jobs/${j.id}/cancel`, {}); await Promise.all([showJob(j.id), loadJobs()]); } catch (e) { showError(e); }
   });
