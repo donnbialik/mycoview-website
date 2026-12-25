@@ -8,18 +8,18 @@
 <link rel="stylesheet" href="/fonts/mycoview.css" />
 <title>Sequencing Plate Tagger for iNaturalist · MycoView</title>
 <!-- seo:start (written by scripts/tool-seo.mjs; edit there) -->
-<meta name="description" content="Track where each sequenced fungal specimen is stored: load 96-well plate CSVs, find any observation’s plate and well, and write the plate into iNaturalist.">
+<meta name="description" content="Load 96-well plate CSVs to see which fungal specimens still lack an ITS sequence on iNaturalist or MycoMap, and record each one’s plate and well.">
 <link rel="canonical" href="https://mycoview.com/investigate/plate-tagger/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MycoView">
 <meta property="og:title" content="Sequencing Plate Tagger for iNaturalist · MycoView">
-<meta property="og:description" content="Track where each sequenced fungal specimen is stored: load 96-well plate CSVs, find any observation’s plate and well, and write the plate into iNaturalist.">
+<meta property="og:description" content="Load 96-well plate CSVs to see which fungal specimens still lack an ITS sequence on iNaturalist or MycoMap, and record each one’s plate and well.">
 <meta property="og:url" content="https://mycoview.com/investigate/plate-tagger/">
 <meta property="og:image" content="https://mycoview.com/images/share/mycoview-share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Sequencing Plate Tagger for iNaturalist","description":"Track where each sequenced fungal specimen is stored: load 96-well plate CSVs, find any observation’s plate and well, and write the plate into iNaturalist.","url":"https://mycoview.com/investigate/plate-tagger/","applicationCategory":"ScienceApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","@id":"https://mycoview.com/about/#mycogeeky","name":"MycoGeeky"},"publisher":{"@type":"Organization","@id":"https://mycoview.com/#organization","name":"MycoView"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MycoView","item":"https://mycoview.com/"},{"@type":"ListItem","position":2,"name":"Investigate","item":"https://mycoview.com/investigate/"},{"@type":"ListItem","position":3,"name":"Sequencing Plate Tagger for iNaturalist","item":"https://mycoview.com/investigate/plate-tagger/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"Sequencing Plate Tagger for iNaturalist","description":"Load 96-well plate CSVs to see which fungal specimens still lack an ITS sequence on iNaturalist or MycoMap, and record each one’s plate and well.","url":"https://mycoview.com/investigate/plate-tagger/","applicationCategory":"ScienceApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","@id":"https://mycoview.com/about/#mycogeeky","name":"MycoGeeky"},"publisher":{"@type":"Organization","@id":"https://mycoview.com/#organization","name":"MycoView"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MycoView","item":"https://mycoview.com/"},{"@type":"ListItem","position":2,"name":"Investigate","item":"https://mycoview.com/investigate/"},{"@type":"ListItem","position":3,"name":"Sequencing Plate Tagger for iNaturalist","item":"https://mycoview.com/investigate/plate-tagger/"}]}]}</script>
 <!-- seo:end -->
 <script>try{const t=JSON.parse(localStorage.getItem('platetagger.theme'));if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
@@ -59,6 +59,13 @@
   .fieldopt.sel{border-color:var(--acc);background:var(--acc2)}
   .stats span{margin-right:14px}
   progress{width:260px;height:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .chips button{padding:4px 11px;border-radius:14px;font-size:13px;background:var(--card);color:var(--ink);border-color:var(--line)}
+  .chips button[aria-pressed="true"]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:600}
+  #seqTbl th{position:sticky} #seqTbl th button{all:unset;cursor:pointer;font-weight:600} #seqTbl th button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  #seqTbl td:first-child{white-space:nowrap}
+  .scroll.wide table{min-width:860px}
+  details.key{margin:10px 0} details.key dt{margin-top:7px} details.key dd{margin:2px 0 0}
 
 /* ---- MycoView Research Workbench frame (same as the other Workbench tools) ---- */
 :root{--f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
@@ -87,16 +94,19 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
 </style>
 <link rel="stylesheet" href="/investigate/shared/lab-tool.css"><!-- Lab tier theme -->
 <script src="/investigate/shared/lab-theme.js"></script>
+<script src="/investigate/shared/data-grid.js"></script><!-- resizable table columns -->
+<script src="/investigate/plate-tagger/sequence-status.js"></script><!-- what iNat and MycoMap say about each sample -->
 </head>
 <body>
 <header class="wb-top">
   <div class="wb-brand">
     <a id="siteHome" class="site-home" href="/investigate/#workbench">← MycoView Research Workbench</a>
     <h1>Sequencing Plate Tagger</h1>
-    <p>Load the 96-well plate CSVs you send for sequencing, and write each observation's plate into an iNaturalist observation field. Later, any observation tells you which plate, and so which stored bag, holds its specimen.</p>
+    <p>Load the 96-well plate CSVs you send for sequencing, and write each observation's plate into an iNaturalist observation field. Later, any observation tells you which plate, and so which stored bag, holds its specimen. It also shows which samples still have no ITS sequence on iNaturalist, and whether MycoMap has one waiting.</p>
   </div>
   <div class="wb-sources">
     <span class="srcchip" id="wb-src-inat" title="Live data from iNaturalist"><span class="dot"></span>iNaturalist <span class="st">checking…</span></span>
+    <span class="srcchip" id="wb-src-mm" title="Asked only when you check for sequences"><span class="dot"></span>MycoMap <span class="st">not asked yet</span></span>
     <button id="wbThemeBtn" type="button">Theme</button>
   </div>
 </header>
@@ -104,8 +114,9 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
   <ol>
     <li><span class="stepn">1</span><span><strong>Load plate CSVs</strong>: the 96-well plate files you send for sequencing</span></li>
     <li><span class="stepn">2</span><span><strong>Review and look up</strong>: check each sample and its iNaturalist observation</span></li>
-    <li><span class="stepn">3</span><span><strong>Connect to iNaturalist</strong>: paste your iNaturalist API token and choose the observation field</span></li>
-    <li><span class="stepn">4</span><span><strong>Check, then write</strong>: see what would change, then write the plate to each observation</span></li>
+    <li><span class="stepn">3</span><span><strong>Check for sequences</strong>: which samples have no ITS on iNaturalist yet, and which are on MycoMap (no sign-in needed)</span></li>
+    <li><span class="stepn">4</span><span><strong>Connect to iNaturalist</strong>: paste your iNaturalist API token and choose the observation field</span></li>
+    <li><span class="stepn">5</span><span><strong>Check, then write</strong>: see what would change, then write the plate to each observation</span></li>
   </ol>
 </nav>
 <main>
@@ -145,8 +156,43 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
 </section>
 
 <!-- STEP 3 -->
+<section id="s-seq">
+  <h2><span class="n">3</span>Check for sequences</h2>
+  <p class="small">Finds the samples with no sequence in their <b>DNA Barcode ITS</b> field on iNaturalist, then asks MycoMap about those. MycoMap can hold a sequence for a while before someone validates it and it reaches iNaturalist. This only reads; no token needed.</p>
+  <div class="row">
+    <button id="seqCheck" disabled>Check for sequences</button>
+    <label class="small"><input type="checkbox" id="seqMM" checked> Also ask MycoMap</label>
+    <button class="sec" id="seqStop" hidden>Stop</button>
+    <span id="seqProg" class="small" role="status"></span>
+  </div>
+  <div id="seqMsg"></div>
+  <div id="seqOut" class="hidden">
+    <h3 style="font-size:15px;margin:16px 0 6px">By plate</h3>
+    <div class="scroll" style="max-height:300px"><table id="seqPlates"><thead></thead><tbody></tbody></table></div>
+    <h3 style="font-size:15px;margin:18px 0 0">Samples</h3>
+    <div class="chips" id="seqChips" role="group" aria-label="Show samples by status"></div>
+    <div class="row small" style="margin-bottom:8px"><label>Plate <select id="seqPlate"></select></label><span id="seqCount" class="muted"></span></div>
+    <div class="scroll wide" style="max-height:460px"><table id="seqTbl"><thead><tr></tr></thead><tbody></tbody></table></div>
+    <div class="row" id="seqBtns" style="margin-top:10px">
+      <button class="sec" id="seqCsv">Download this list (.csv)</button>
+      <button class="sec" id="seqCopy">Copy observation numbers</button>
+      <a id="seqOpen" class="small" target="_blank" rel="noopener">Open this list on iNaturalist</a>
+    </div>
+    <details class="key small"><summary><b>What each status means, and what this can’t tell you</b></summary>
+      <dl id="seqKey"></dl>
+      <ul>
+        <li>MycoMap records are matched by iNaturalist observation number. If a sequence was filed under a wrong number, it won’t show here.</li>
+        <li>“No sequence found” does not mean sequencing failed. MycoMap’s answer doesn’t separate a sample still in the queue from one that failed.</li>
+        <li>MycoMap’s answer doesn’t say which gene a sequence covers, so a record there could be something other than ITS.</li>
+        <li>MycoMap answers can be up to two minutes old. Validation is MycoMap’s own decision; this tool doesn’t judge sequence quality.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<!-- STEP 4 -->
 <section>
-  <h2><span class="n">3</span>Connect to iNaturalist</h2>
+  <h2><span class="n">4</span>Connect to iNaturalist</h2>
   <p class="small">Sign in to iNaturalist and open <a href="https://www.inaturalist.org/users/api_token" target="_blank" rel="noopener">inaturalist.org/users/api_token</a>. Copy the long <code>api_token</code> value and paste it here. The token lasts 24 hours. It stays in this page's memory, is sent only to iNaturalist, and is not saved anywhere.</p>
   <textarea id="token" rows="3" placeholder="eyJhbGciOi…"></textarea>
   <div class="row" style="margin-top:8px"><button id="verify">Verify token</button><span id="who" class="small"></span></div>
@@ -161,9 +207,9 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
   <p class="small muted">If no suitable field exists, <a href="https://www.inaturalist.org/observation_fields/new" target="_blank" rel="noopener">create one on iNaturalist</a> (for example, “Mycota Lab Plate” with datatype <b>text</b>), then search for it here. Choose <b>text</b> so labels like “2026 #1” work, and so a sample sent on two plates can hold “12, 15”.</p>
 </section>
 
-<!-- STEP 4 -->
+<!-- STEP 5 -->
 <section>
-  <h2><span class="n">4</span>Check, then write</h2>
+  <h2><span class="n">5</span>Check, then write</h2>
   <div class="row">
     <button id="check" disabled>Check observations on iNat</button>
     <label class="small"><input type="checkbox" id="overwrite"> Overwrite a different plate value already on the observation</label>
@@ -189,7 +235,8 @@ const API = "https://api.inaturalist.org/v1";
 const state = {
   files: [],          // {name, rows, delim, layout, headerRow, idCol, wellCol, plate, samples:[{obs,well,raw}], skipped:[]}
   index: new Map(),   // obs -> {plates:[{plate,well,file}], status, existing, ofvId, owner}
-  plateMode: "yearhash", token: "", me: null, field: null, stopFlag: false, log: []
+  plateMode: "yearhash", token: "", me: null, field: null, stopFlag: false, log: [],
+  seq: new Map(), seqFilter: "needs", seqPlate: "", seqSort: { k:"status", dir:1 }, seqStop: false   // seq: obs -> {inat, mm, status}
 };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -441,6 +488,7 @@ function renderIndex(){
   $("#conflicts").innerHTML = multi.length
     ? `<div class="note">${multi.length} observation(s) appear on more than one plate (${multi.slice(0,6).map(([o]) => o).join(", ")}${multi.length>6?" …":""}). For a text field all of their plate numbers are written, joined with commas. A numeric field can hold only one number, so these are skipped.</div>` : "";
   $("#exportIndex").disabled = !state.index.size;
+  renderSeq();
   runSearch();
 }
 function runSearch(){
@@ -469,6 +517,121 @@ $("#exportIndex").onclick = () => {
 $("#exportLog").onclick = () => {
   download("inat_plate_write_log.csv", [csvLine(["time","observation_id","action","result"]), ...state.log.map(l => csvLine([l.t, l.obs, l.action, l.result]))].join("\n"));
 };
+
+/* ---------- sequence status (step 3): iNaturalist's ITS field, then MycoMap for the rest ---------- */
+const SEQ = window.MVPlateSeq;
+const obsUrl = id => "https://www.inaturalist.org/observations/" + id;
+const mmChip = (cls, txt) => { const c = $("#wb-src-mm"); c.classList.remove("live","fail"); if (cls) c.classList.add(cls); c.querySelector(".st").textContent = txt; };
+/** GET JSON, trying once more after a pause if the service is busy or hiccups. */
+async function getJson(url){
+  for (let attempt = 0; ; attempt++){
+    let res = null, data = null;
+    try { res = await fetch(url, { headers:{ "Accept":"application/json" } }); data = await res.json(); } catch(e){}
+    if (res?.ok && data) return data;
+    if (attempt || (res && res.status < 500 && res.status !== 429)){
+      const err = new Error(typeof data?.error === "string" ? data.error : res ? "HTTP " + res.status : "could not be reached"); err.status = res?.status; throw err;
+    }
+    await sleep(res?.status === 429 ? 20000 : 3000);
+  }
+}
+$("#seqStop").onclick = () => { state.seqStop = true; $("#seqProg").textContent = "Stopping…"; };
+$("#seqCheck").onclick = async () => {
+  const ids = [...state.index.keys()]; let ask = $("#seqMM").checked, inatErr = "", mmErr = "", done = 0;
+  state.busy = true; state.seqStop = false; updateButtons(); $("#seqStop").hidden = false; $("#seqMsg").innerHTML = "";
+  state.seq.clear();
+  for (let i = 0; i < ids.length && !state.seqStop; i += 100){
+    const chunk = ids.slice(i, i+100), t0 = Date.now();
+    $("#seqProg").textContent = `Checking ${i+1}–${i+chunk.length} of ${ids.length}…`;
+    let found;
+    try { found = new Map((await getJson(`${API}/observations?per_page=100&id=${chunk.join(",")}`)).results.map(o => [String(o.id), o])); }
+    catch(e){ inatErr = e.message; break; }
+    const rows = new Map(chunk.map(id => [id, { inat:SEQ.readInat(found.get(id)), mm:null }]));
+    const rest = chunk.filter(id => !rows.get(id).inat.its);
+    if (ask && rest.length){
+      try {
+        const d = await getJson("/api/mycomap/sequences?inat=" + rest.join(","));
+        for (const id of rest) if (Array.isArray(d.observations?.[id])) rows.get(id).mm = d.observations[id];
+        mmChip("live", "live");
+      } catch(e){ mmErr = e.message; ask = false; mmChip("fail", "not reachable"); }
+    }
+    for (const [id, r] of rows){ r.status = SEQ.classify(r.inat, r.mm); state.seq.set(id, r); }
+    done += chunk.length; renderSeq();
+    if (i + 100 < ids.length) await sleep(Math.max(0, 1000 - (Date.now() - t0)));
+  }
+  $("#seqProg").textContent = done === ids.length ? `Checked ${done} observation${done === 1 ? "" : "s"}.` : `Checked ${done} of ${ids.length}.`;
+  $("#seqMsg").innerHTML = (inatErr ? `<div class="err">iNaturalist: ${esc(inatErr)}. The remaining observations were not checked.</div>` : "")
+    + (mmErr ? `<div class="note">MycoMap: ${esc(mmErr)} Samples marked “${esc(SEQ.STATES.unknown.label)}” may have a sequence there. The iNaturalist results are complete for the samples checked.</div>` : "");
+  $("#seqStop").hidden = true; state.busy = false; updateButtons(); renderSeq();
+};
+
+const SEQ_KEYS = Object.keys(SEQ.STATES);
+const STANDING = { validated:"validated", "not-assessed":"not validated yet", rejected:"rejected" };
+const seqPlates = obs => [...new Set(state.index.get(obs).plates.map(p => p.plate))];
+const seqWells = obs => state.index.get(obs).plates.map(p => p.well).filter(Boolean).join(", ");
+const seqInat = r => !r.inat.found ? "not found" : r.inat.its ? "ITS sequence" : r.inat.unreadable ? "ITS field filled in, but not with a sequence" : r.inat.other.length ? `no ITS (has ${r.inat.other.join(", ")})` : "no ITS";
+const seqStanding = m => m.trashed ? "in MycoMap’s trash" : STANDING[m.standing];
+const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric:true });
+const SEQ_COLS = [
+  { k:"obs", t:"iNat obs", v:([o]) => o }, { k:"plate", t:"Plate", v:([o]) => seqPlates(o).join(", ") }, { k:"well", t:"Well", v:([o]) => seqWells(o) },
+  { k:"status", t:"Status", v:([, r]) => SEQ_KEYS.indexOf(r.status) }, { k:"taxon", t:"Name on iNat", v:([, r]) => r.inat.taxon },
+  { k:"inat", t:"iNaturalist", v:([, r]) => seqInat(r) }, { k:"mm", t:"MycoMap", v:([, r]) => SEQ.best(r.mm)?.name || "" }];
+/** Checked samples still on a loaded plate, for the current status and plate choice, sorted. */
+function seqRows(status = state.seqFilter, plate = state.seqPlate){
+  const col = SEQ_COLS.find(c => c.k === state.seqSort.k), dir = state.seqSort.dir;
+  return [...state.seq].filter(([o, r]) => state.index.has(o) && (!plate || seqPlates(o).includes(plate))
+      && (status === "all" || (status === "needs" ? SEQ.STATES[r.status].needs : r.status === status)))
+    .sort((a, b) => dir * natural(col.v(a), col.v(b)) || natural(SEQ_COLS[1].v(a), SEQ_COLS[1].v(b)) || natural(SEQ_COLS[2].v(a), SEQ_COLS[2].v(b)));
+}
+function mmCell(r){
+  if (r.inat.its) return `<span class="muted small">not asked</span>`;
+  if (!r.mm) return `<span class="muted small">not checked</span>`;
+  const m = SEQ.best(r.mm); if (!m) return `<span class="muted small">no record</span>`;
+  const name = `<i>${esc(m.name || "unnamed record")}</i>`;
+  return (m.id ? `<a href="https://mycomap.org/sequences/${m.id}" target="_blank" rel="noopener">${name}</a>` : name)
+    + ` <span class="small muted">${esc(seqStanding(m))}${r.mm.length > 1 ? ` · ${r.mm.length} records` : ""}${m.flags.length ? " · flags: " + esc(m.flags.join(", ")) : ""}</span>`;
+}
+let seqGrid = null;
+function renderSeq(){
+  const all = [...state.seq].filter(([o]) => state.index.has(o));
+  $("#seqOut").classList.toggle("hidden", !all.length); if (!all.length) return;
+  const plates = [...new Set(all.flatMap(([o]) => seqPlates(o)))];
+  const order = state.files.map(f => f.plate); plates.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  if (!plates.includes(state.seqPlate)) state.seqPlate = "";
+  const used = SEQ_KEYS.filter(k => all.some(([, r]) => r.status === k));
+  if (!["needs","all"].includes(state.seqFilter) && !used.includes(state.seqFilter)) state.seqFilter = "needs";
+
+  $("#seqPlates thead").innerHTML = `<tr><th>Plate</th><th>Checked</th>${used.map(k => `<th>${esc(SEQ.STATES[k].label)}</th>`).join("")}</tr>`;
+  $("#seqPlates tbody").innerHTML = plates.map(p => { const on = all.filter(([o]) => seqPlates(o).includes(p));
+    return `<tr><td>${esc(p)}</td><td>${on.length}</td>${used.map(k => `<td>${on.filter(([, r]) => r.status === k).length || `<span class="muted">0</span>`}</td>`).join("")}</tr>`; }).join("");
+
+  const n = k => seqRows(k).length;
+  $("#seqChips").innerHTML = [["needs","No ITS on iNat (all)"], ...used.map(k => [k, SEQ.STATES[k].label]), ["all","Everything"]]
+    .map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${state.seqFilter === k}" title="${esc(SEQ.STATES[k]?.help || "")}">${esc(t)} · ${n(k)}</button>`).join("");
+  $("#seqPlate").innerHTML = `<option value="">All plates</option>` + plates.map(p => `<option ${p === state.seqPlate ? "selected" : ""} value="${esc(p)}">${esc(p)}</option>`).join("");
+
+  const rows = seqRows(), { k:sk, dir } = state.seqSort;
+  $("#seqTbl thead tr").innerHTML = SEQ_COLS.map(c => `<th data-k="${c.k}" aria-sort="${sk === c.k ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button">${c.t}${sk === c.k ? (dir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("");
+  $("#seqTbl tbody").innerHTML = rows.map(([o, r]) => { const st = SEQ.STATES[r.status];
+    return `<tr><td><a href="${obsUrl(o)}" target="_blank" rel="noopener">${o}</a></td><td>${esc(seqPlates(o).join(", "))}</td><td>${esc(seqWells(o))}</td>
+      <td><span class="pill ${st.tone}">${esc(st.label)}</span></td><td><i>${esc(r.inat.taxon)}</i></td><td class="small">${esc(seqInat(r))}</td><td>${mmCell(r)}</td></tr>`; }).join("")
+    || `<tr><td colspan="${SEQ_COLS.length}" class="muted">No samples with this status.</td></tr>`;
+  $("#seqCount").textContent = `${rows.length} shown`;
+  $("#seqCsv").disabled = $("#seqCopy").disabled = !rows.length;
+  const open = $("#seqOpen"), fits = rows.length && rows.length <= 200;   // longer lists make an address iNaturalist may refuse
+  open.classList.toggle("hidden", !fits); if (fits) open.href = "https://www.inaturalist.org/observations?place_id=any&verifiable=any&id=" + rows.map(([o]) => o).join(",");
+  if (!seqGrid && window.MVGrid) seqGrid = MVGrid.attach($("#seqTbl"), { id:"platetagger.seq", resetHost:$("#seqBtns") });
+  seqGrid?.apply();
+}
+$("#seqKey").innerHTML = Object.values(SEQ.STATES).map(s => `<dt><span class="pill ${s.tone}">${esc(s.label)}</span></dt><dd>${esc(s.help)}</dd>`).join("");
+$("#seqChips").onclick = e => { const b = e.target.closest("[data-f]"); if (b){ state.seqFilter = b.dataset.f; renderSeq(); $(`#seqChips [data-f="${state.seqFilter}"]`)?.focus(); } };
+$("#seqPlate").onchange = e => { state.seqPlate = e.target.value; renderSeq(); };
+$("#seqTbl thead").onclick = e => { const b = e.target.closest("th button"); if (!b) return; const k = b.parentNode.dataset.k, s = state.seqSort;
+  state.seqSort = { k, dir: s.k === k ? -s.dir : 1 }; renderSeq(); $(`#seqTbl th[data-k="${k}"] button`)?.focus(); };
+$("#seqCsv").onclick = () => download("plate_sequence_status.csv", [csvLine(["observation_id","plate","well","status","name_on_inat","inat_its","mycomap_name","mycomap_standing","mycomap_records","mycomap_flags","mycomap_url","inat_url"]),
+  ...seqRows().map(([o, r]) => { const m = SEQ.best(r.mm); return csvLine([o, seqPlates(o).join("; "), seqWells(o), SEQ.STATES[r.status].label, r.inat.taxon, seqInat(r), m?.name, m ? seqStanding(m) : r.inat.its ? "not asked" : r.mm ? "no record" : "not checked", r.mm ? r.mm.length : "", m?.flags.join("; "), m?.id ? "https://mycomap.org/sequences/" + m.id : "", obsUrl(o)]); })].join("\n"));
+$("#seqCopy").onclick = async () => { const b = $("#seqCopy"), was = "Copy observation numbers";
+  try { await navigator.clipboard.writeText(seqRows().map(([o]) => o).join("\n")); b.textContent = "Copied"; } catch(e){ b.textContent = "Couldn’t copy"; }
+  setTimeout(() => { b.textContent = was; }, 1500); };
 
 /* ---------- iNat API ---------- */
 async function api(path, opts = {}){
@@ -527,6 +690,7 @@ function showField(){
 function updateButtons(){
   const ready = state.me && state.field && state.index.size;
   $("#check").disabled = !ready || state.busy;
+  $("#seqCheck").disabled = !state.index.size || state.busy;
   const writable = [...state.index.values()].some(e => e.status === "new" || (e.status === "diff" && $("#overwrite").checked));
   $("#write").disabled = !ready || state.busy || !writable;
 }

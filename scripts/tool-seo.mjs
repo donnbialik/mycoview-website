@@ -20,7 +20,7 @@ const tools = {
   'provisional-finder': ['Provisional Finder: iNaturalist provisional fungi', 'Find iNaturalist provisional fungal names worth researching: ITS-backed provisionals ranked by rarity, with collectors, vouchers, season and warning flags.'],
   'ecology-profile': ['Ecology Profile: habitat of a fungal provisional', 'What kind of site does a provisional grow in? Vegetation, soils, elevation, nearby trees and weather before each collection, from its iNaturalist records.'],
   'habitat-profiler': ['Habitat Profiler: where a fungus grows', 'Find what sets a fungal species’ sites apart from the land around them (vegetation, terrain, soils, trees) and score an area you can search by how well it fits.'],
-  'plate-tagger': ['Sequencing Plate Tagger for iNaturalist', 'Track where each sequenced fungal specimen is stored: load 96-well plate CSVs, find any observation’s plate and well, and write the plate into iNaturalist.'],
+  'plate-tagger': ['Sequencing Plate Tagger for iNaturalist', 'Load 96-well plate CSVs to see which fungal specimens still lack an ITS sequence on iNaturalist or MycoMap, and record each one’s plate and well.'],
   'collection-planner': ['Collection Planner', 'Work out how many fungal collections a day you can finish: evening and morning time, minutes per collection, and dehydrator space.'],
   'collection-check': ['Collection Check', 'Review public iNaturalist fungi records for missing or conflicting voucher, sequencing, and GenBank fields.'],
   'api-tester': ['API Tester: try MycoView’s research API', 'Try MycoView’s free research API without code: mapped vegetation and soil at a collection site, and how complete a survey’s species list is.'],
