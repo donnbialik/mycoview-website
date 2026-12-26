@@ -11,6 +11,11 @@
   const kmers = s => { const out = new Set(); for (let i = 0; i + K <= s.length; i++) out.add(s.slice(i, i + K)); return out; };
   const shared = (a, b) => { const [x, y] = a.size < b.size ? [a, b] : [b, a]; let n = 0; for (const k of x) if (y.has(k)) n++; return x.size ? n / x.size : 0; };
 
+  const AMBIG = { R:'AG', Y:'CT', S:'GC', W:'AT', K:'GT', M:'AC', B:'CGT', D:'AGT', H:'ACT', V:'ACG', N:'ACGT' };
+  const fits = (x, y) => x !== y && ((AMBIG[x] || '').includes(y) || (AMBIG[y] || '').includes(x));
+  /* Number of the same base in a row that touches position i of s (i may sit just past the run). */
+  const runAt = (s, i, base) => { let l = i, r = i; while (s[l - 1] === base) l--; while (s[r] === base) r++; return r - l; };
+
   /* Global alignment with free end gaps, so reads of different length are compared over the part they share. */
   function identity(a, b) {
     const n = a.length, m = b.length, W = m + 1, back = new Uint8Array((n + 1) * W); // 1 diagonal, 2 gap in b, 3 gap in a
@@ -24,10 +29,24 @@
       }
       [prev, cur] = [cur, prev];
     }
-    let i = bi, j = bj, cols = 0, same = 0;
-    while (i > 0 && j > 0) { const s = back[i * W + j]; cols++; if (s === 1) { if (a[i - 1] === b[j - 1]) same++; i--; j--; } else if (s === 2) i--; else j--; }
-    return { pct: cols ? 100 * same / cols : 0, diffs: cols - same, overlap: cols };
+    let i = bi, j = bj, cols = 0, same = 0; const changes = [];
+    while (i > 0 && j > 0) { const s = back[i * W + j]; cols++; if (s === 1) { if (a[i - 1] === b[j - 1]) same++; else changes.push({ kind: fits(a[i - 1], b[j - 1]) ? 'code' : 'base', at: j, a: a[i - 1], b: b[j - 1] }); i--; j--; }
+      else if (s === 2) { const x = a[i - 1], ra = runAt(a, i - 1, x), rb = runAt(b, j, x); changes.push({ kind: Math.max(ra, rb) >= 3 ? 'run' : 'gap', at: j, a: x, b: '', ra, rb }); i--; }
+      else { const x = b[j - 1], ra = runAt(a, i, x), rb = runAt(b, j - 1, x); changes.push({ kind: Math.max(ra, rb) >= 3 ? 'run' : 'gap', at: j, a: '', b: x, ra, rb }); j--; } }
+    return { pct: cols ? 100 * same / cols : 0, diffs: cols - same, overlap: cols, changes: changes.reverse() };
   }
+  /* Differences in words, a = this sample's sequence, b = the other's. Positions count along b. Extra bases in one run are one entry. */
+  function describe(changes) {
+    const out = []; let last = null;
+    for (const c of changes) {
+      if (c.kind === 'run') { const key = `${c.a || c.b}${c.ra}/${c.rb}`; if (last && last.key === key && c.at - last.at <= Math.max(c.ra, c.rb)) { last.at = c.at; continue; } last = { key, at: c.at }; out.push(`base ${c.at}: a run of ${c.ra} ${c.a || c.b}s here, ${c.rb} there`); continue; }
+      last = null;
+      out.push(c.kind === 'gap' ? (c.a ? `after base ${c.at}: an extra ${c.a} here` : `base ${c.at}: ${c.b} there, missing here`) : `base ${c.at}: ${c.a} here, ${c.b} there${c.kind === 'code' ? ' (ambiguous base)' : ''}`);
+    }
+    return out;
+  }
+  /* True when every difference is a run length or an ambiguity code: the usual sequencing noise. */
+  const noiseOnly = changes => changes.length > 0 && changes.every(c => c.kind === 'run' || c.kind === 'code');
   /* pool: [{obs, seq}]. Samples whose sequence is the same species-level match (98.5% or more), closest first. */
   function matches(bases, pool) {
     const q = clean(bases), fwd = kmers(q), rev = kmers(revcomp(q)), out = [];
@@ -81,5 +100,5 @@
     if (!o.its) return 'maybe';
     return o.first && o.first !== o.genus ? 'recheck' : 'carry';
   }
-  root.MVMixups = { SAME, clean, isDna, revcomp, identity, matches, parseWell, wellName, linkWell, numberOrder, apart, genus, verdict };
+  root.MVMixups = { SAME, clean, isDna, revcomp, identity, describe, noiseOnly, matches, parseWell, wellName, linkWell, numberOrder, apart, genus, verdict };
 })(typeof window !== 'undefined' ? window : globalThis);
