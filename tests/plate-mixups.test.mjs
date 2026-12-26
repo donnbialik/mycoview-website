@@ -13,6 +13,14 @@ test('identity over the shared part', () => {
   const r = M.identity(A.slice(60, 600), swapBase(A, 100, 300)); assert.equal(r.diffs, 2); assert.equal(r.overlap, 540);
   assert.equal(M.identity(A.slice(0, 300) + A.slice(301), A).diffs, 1, 'a single-base gap is one difference');
 });
+test('differences are listed in words, and run lengths and ambiguity codes are recognised', () => {
+  const pre = dna(200) + 'T', post = 'A' + dna(200), d = (x, y) => { const r = M.identity(x, y); return [M.describe(r.changes), M.noiseOnly(r.changes), r.diffs]; };
+  assert.deepEqual(d(pre + 'GGGG' + post, pre + 'GGGGG' + post).slice(1), [true, 1]); assert.match(d(pre + 'GGGG' + post, pre + 'GGGGG' + post)[0][0], /a run of 4 Gs here, 5 there/);
+  const two = d(pre + 'GGGG' + post, pre + 'GGGGGG' + post); assert.equal(two[0].length, 1); assert.match(two[0][0], /4 Gs here, 6 there/);
+  assert.deepEqual(d(pre + 'R' + post, pre + 'A' + post).slice(0, 2), [['base 202: R here, A there (ambiguous base)'], true]);
+  assert.deepEqual(d(pre + 'C' + post, pre + 'G' + post).slice(0, 2), [['base 202: C here, G there'], false]);
+  assert.equal(M.noiseOnly([]), false);
+});
 test('matches find the source, either strand, and nothing unrelated', () => {
   const pool = [{ obs: 'a', seq: A }, { obs: 'b', seq: B }, { obs: 'c', seq: swapBase(A, 50, 200, 400) }];
   assert.deepEqual(M.matches(A, pool).map(h => h.obs), ['a', 'c']);
