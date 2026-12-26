@@ -20,13 +20,15 @@
 
   function readInat(o) {
     if (!o) return { found: false, its: false, other: [], taxon: '' };
-    const other = []; let its = false, unreadable = false;
+    const other = []; let its = false, unreadable = false, seq = '', links = '';
     for (const f of o.ofvs || []) {
       const name = String(f.name || f.observation_field?.name || '').trim(), m = name.match(OTHER_FIELD);
-      if (ITS_FIELD.test(name)) { if (isSequence(f.value)) its = true; else if (String(f.value ?? '').trim()) unreadable = true; }
+      if (ITS_FIELD.test(name)) { if (isSequence(f.value)) { its = true; seq = String(f.value); } else if (String(f.value ?? '').trim()) unreadable = true; }
+      else if (/^(mycomap blast results|trace files)/i.test(name)) links += ' ' + f.value;
       else if (m && isSequence(f.value)) other.push(m[1]);
     }
-    return { found: true, its, other, unreadable: unreadable && !its, taxon: o.taxon?.name || '', owner: o.user?.login || '' };
+    const own = (o.identifications || []).filter(i => i.user?.login && i.user.login === o.user?.login), first = own.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))[0];
+    return { found: true, its, other, unreadable: unreadable && !its, taxon: o.taxon?.name || '', owner: o.user?.login || '', seq, links, first: first?.taxon?.name || '' };
   }
   /* mm: array of records from MycoMap, or null when it was not (successfully) asked. */
   function classify(inat, mm) {

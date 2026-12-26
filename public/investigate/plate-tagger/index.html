@@ -95,6 +95,7 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
 <link rel="stylesheet" href="/investigate/shared/lab-tool.css"><!-- Lab tier theme -->
 <script src="/investigate/shared/lab-theme.js"></script>
 <script src="/investigate/shared/data-grid.js"></script><!-- resizable table columns -->
+<script src="/investigate/plate-tagger/mixups.js"></script><!-- whose DNA is it: compares samples across wells -->
 <script src="/investigate/plate-tagger/sequence-status.js"></script><!-- what iNat and MycoMap say about each sample -->
 </head>
 <body>
@@ -178,12 +179,26 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
       <button class="sec" id="seqCopy">Copy observation numbers</button>
       <a id="seqOpen" class="small" target="_blank" rel="noopener">Open this list on iNaturalist</a>
     </div>
+    <div id="mixWrap" class="hidden">
+      <h3 style="font-size:15px;margin:22px 0 4px">Possible mix-ups</h3>
+      <p class="small muted" style="margin:0 0 6px">Takes each MycoMap sequence that isn’t on iNaturalist and compares it with every other sample on the loaded plates. It says when the two were next to each other, in the same place on two strips, or mirrored on one strip. These are leads to check against photos and specimens, not conclusions.</p>
+      <div id="mixOut"></div>
+      <h3 style="font-size:15px;margin:18px 0 6px">Look for a mushroom on these plates</h3>
+      <div class="row small">
+        <input id="findQ" type="text" placeholder="Name (e.g. Pholiota) or a pasted sequence" aria-label="Name or sequence to look for" style="width:320px;max-width:100%">
+        <label>Distance from <select id="findFrom" style="max-width:260px"></select></label>
+      </div>
+      <div id="findOut" style="margin-top:8px" aria-live="polite"></div>
+    </div>
     <details class="key small"><summary><b>What each status means, and what this can’t tell you</b></summary>
       <dl id="seqKey"></dl>
       <ul>
         <li>MycoMap records are matched by iNaturalist observation number. If a sequence was filed under a wrong number, it won’t show here.</li>
         <li>“No sequence found” does not mean sequencing failed. MycoMap’s answer doesn’t separate a sample still in the queue from one that failed.</li>
         <li>MycoMap’s answer doesn’t say which gene a sequence covers, so a record there could be something other than ITS.</li>
+        <li>Mix-ups: “matching” means at least 98.5% identical over 150 bases or more. Close relatives can share that, and if several samples of one species are loaded, any of them could be the source.</li>
+        <li>Mix-ups: only the plates you load are compared. A sequence can also come from someone else’s plate in the same run, or from another fungus living on the specimen.</li>
+        <li>Wells given as numbers 1–96 are read down each 8-well strip (1 = A01, 8 = H01, 9 = A02), unless the plate’s own MycoMap links show they run along the rows.</li>
         <li>MycoMap answers can be up to two minutes old. Validation is MycoMap’s own decision; this tool doesn’t judge sequence quality.</li>
       </ul>
     </details>
@@ -236,7 +251,7 @@ const state = {
   files: [],          // {name, rows, delim, layout, headerRow, idCol, wellCol, plate, samples:[{obs,well,raw}], skipped:[]}
   index: new Map(),   // obs -> {plates:[{plate,well,file}], status, existing, ofvId, owner}
   plateMode: "yearhash", token: "", me: null, field: null, stopFlag: false, log: [],
-  seq: new Map(), seqFilter: "needs", seqPlate: "", seqSort: { k:"status", dir:1 }, seqStop: false   // seq: obs -> {inat, mm, status}
+  seq: new Map(), seqFilter: "needs", seqPlate: "", seqSort: { k:"status", dir:1 }, seqStop: false, orders: new Map(), pool: null, mixups: null   // seq: obs -> {inat, mm, status}
 };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -450,6 +465,7 @@ function rebuildIndex(){
     const e = state.index.get(s.obs);
     if (!e.plates.some(p => p.plate === f.plate && p.well === s.well)) e.plates.push({ plate:f.plate, well:s.well, file:f.name });
   }
+  if (state.pool){ findMixups(); renderMix(); }
   renderIndex(); updateButtons();
 }
 function targetValue(e){
@@ -538,7 +554,7 @@ $("#seqStop").onclick = () => { state.seqStop = true; $("#seqProg").textContent 
 $("#seqCheck").onclick = async () => {
   const ids = [...state.index.keys()]; let ask = $("#seqMM").checked, inatErr = "", mmErr = "", done = 0;
   state.busy = true; state.seqStop = false; updateButtons(); $("#seqStop").hidden = false; $("#seqMsg").innerHTML = "";
-  state.seq.clear();
+  state.seq.clear(); state.pool = state.mixups = null; $("#mixWrap").classList.add("hidden");
   for (let i = 0; i < ids.length && !state.seqStop; i += 100){
     const chunk = ids.slice(i, i+100), t0 = Date.now();
     $("#seqProg").textContent = `Checking ${i+1}–${i+chunk.length} of ${ids.length}…`;
@@ -561,6 +577,8 @@ $("#seqCheck").onclick = async () => {
   $("#seqProg").textContent = done === ids.length ? `Checked ${done} observation${done === 1 ? "" : "s"}.` : `Checked ${done} of ${ids.length}.`;
   $("#seqMsg").innerHTML = (inatErr ? `<div class="err">iNaturalist: ${esc(inatErr)}. The remaining observations were not checked.</div>` : "")
     + (mmErr ? `<div class="note">MycoMap: ${esc(mmErr)} Samples marked “${esc(SEQ.STATES.unknown.label)}” may have a sequence there. The iNaturalist results are complete for the samples checked.</div>` : "");
+  $("#seqProg").textContent += " Comparing sequences…"; await sleep(30); findMixups(); renderMix();
+  $("#seqProg").textContent = $("#seqProg").textContent.replace(" Comparing sequences…", "");
   $("#seqStop").hidden = true; state.busy = false; updateButtons(); renderSeq();
 };
 
@@ -632,6 +650,87 @@ $("#seqCsv").onclick = () => download("plate_sequence_status.csv", [csvLine(["ob
 $("#seqCopy").onclick = async () => { const b = $("#seqCopy"), was = "Copy observation numbers";
   try { await navigator.clipboard.writeText(seqRows().map(([o]) => o).join("\n")); b.textContent = "Copied"; } catch(e){ b.textContent = "Couldn’t copy"; }
   setTimeout(() => { b.textContent = was; }, 1500); };
+
+/* ---------- possible mix-ups: whose DNA is it? ---------- */
+const MIX = window.MVMixups;
+const plateOrders = () => { const m = new Map();
+  for (const f of state.files) m.set(f.name, MIX.numberOrder(f.samples.map(s => [s.well, MIX.linkWell(state.seq.get(s.obs)?.inat.links)])));
+  return m; };
+/** Every place a sample sits: its plate file, plate label and well (from the file, or else from its MycoMap link). */
+function spots(obs){
+  const link = MIX.linkWell(state.seq.get(obs)?.inat.links);
+  return state.index.get(obs).plates.map(p => ({ file:p.file, plate:p.plate, raw:p.well, well:MIX.parseWell(p.well, state.orders.get(p.file)?.order) || MIX.parseWell(link) }));
+}
+const spotText = p => p.well ? (/^\s*\d+\s*$/.test(p.raw) ? `${p.raw} (${MIX.wellName(p.well)})` : MIX.wellName(p.well)) : p.raw;
+function distance(a, b){
+  let best = { rank:1000, text:"on another plate" };
+  for (const x of spots(a)) for (const y of spots(b)) if (x.file === y.file){ const d = MIX.apart(x.well, y.well); if (d.rank < best.rank) best = d; }
+  return best;
+}
+const nameOf = r => r.inat.taxon || "unnamed";
+const side = r => ({ genus:MIX.genus(r.inat.taxon), first:MIX.genus(r.inat.first), its:r.inat.its, seqGenus:r.seqGenus || [] });
+const obsLink = o => `<a href="${obsUrl(o)}" target="_blank" rel="noopener">${o}</a>`;
+/** Compare each sequence that isn't on iNat with every other sample on the loaded plates. */
+function findMixups(){
+  const all = [...state.seq].filter(([o]) => state.index.has(o));
+  state.orders = plateOrders();
+  const pool = state.pool = all.flatMap(([obs, r]) => r.inat.its ? [{ obs, seq:r.inat.seq }] : (r.mm || []).filter(m => m.bases).map(m => ({ obs, seq:m.bases })));
+  const odd = all.filter(([, r]) => !r.inat.its && r.mm?.length);
+  // First what each sequence resembles, then the verdicts, which need both samples' answers.
+  for (const [obs, r] of odd){
+    r.hits = r.mm.map(m => ({ m, near:m.bases ? MIX.matches(m.bases, pool.filter(p => p.obs !== obs)) : [] }));
+    r.seqGenus = [...new Set(r.hits.flatMap(h => [MIX.genus(h.m.name), ...h.near.filter(n => state.seq.get(n.obs).inat.its).map(n => MIX.genus(state.seq.get(n.obs).inat.taxon))]).filter(Boolean))];
+  }
+  state.mixups = odd.map(([obs, r]) => {
+    const found = new Map();
+    for (const h of r.hits) for (const n of h.near) if (!found.has(n.obs) || found.get(n.obs).pct < n.pct) found.set(n.obs, { ...n, rec:h.m });
+    const bySeq = new Set(found.keys());   // then samples that carry the sequence's name but have no sequence of their own
+    for (const [o, x] of all) if (o !== obs && !bySeq.has(o) && !x.inat.its && r.seqGenus.includes(MIX.genus(x.inat.taxon))) found.set(o, { obs:o, byName:true });
+    const list = [...found.values()].map(n => ({ ...n, kind:MIX.verdict(side(r), side(state.seq.get(n.obs))), d:distance(obs, n.obs) }));
+    const rank = { swap:0, maybe:1, recheck:2, carry:3 };
+    return { obs, r, agrees:list.some(n => n.kind === "agrees"), noBases:r.mm.every(m => !m.bases), list:list.filter(n => n.kind !== "agrees").sort((a, b) => rank[a.kind] - rank[b.kind] || a.d.rank - b.d.rank || (b.pct || 0) - (a.pct || 0)) };
+  });
+}
+function mixText(x, n){
+  const o = state.seq.get(n.obs), them = `${obsLink(n.obs)} (<i>${esc(nameOf(o))}</i>)`, first = o.inat.first ? `, first identified as <i>${esc(o.inat.first)}</i>,` : "";
+  const how = n.byName ? "has the same genus name as this sequence" : `has a ${n.pct.toFixed(1)}% matching sequence`;
+  if (n.kind === "swap") return `<b>Possible swap.</b> ${them} ${how}, and the sequence filed under it fits this sample. Compare the photos and both specimens.`;
+  if (n.kind === "maybe") return `<b>Possible swap or shift.</b> ${them} ${how} but has no ITS of its own on iNaturalist. Check whether the two were loaded in each other’s wells.`;
+  if (n.kind === "recheck") return `<b>Look at this one.</b> ${them} ${how}. It was first identified as <i>${esc(o.inat.first)}</i>, so its own sequence may not fit its photos either.`;
+  return `<b>Looks like carried-over DNA, not a swap.</b> ${them}${first} ${how}, and that sequence fits it. Some of its DNA may have got into this well.`;
+}
+function renderMix(){
+  const box = $("#mixOut"), list = state.mixups || [];
+  $("#mixWrap").classList.toggle("hidden", !state.seq.size);
+  box.innerHTML = !list.length ? `<p class="small muted">No MycoMap sequences to compare: every sample with a sequence already has it on iNaturalist, or MycoMap was not asked.</p>` : list.filter(x => state.index.has(x.obs)).map(x => {
+    const where = spots(x.obs).map(p => `plate ${esc(p.plate)}${spotText(p) ? ", well " + esc(spotText(p)) : ""}`).join("; ");
+    const head = `<div class="row"><b>${obsLink(x.obs)}</b> <i>${esc(nameOf(x.r))}</i> <span class="small muted">${where}</span></div>`;
+    const body = x.list.length ? `<ul class="small">${x.list.slice(0, 5).map(n => `<li>${mixText(x, n)} <span class="muted">${esc(spots(n.obs).map(p => `${p.plate}, ${spotText(p) || "well not known"}`).join("; "))}; ${esc(n.d.text)}.</span></li>`).join("")}</ul>${x.list.length > 5 ? `<p class="small muted">${x.list.length - 5} more not shown.</p>` : ""}`
+      : x.agrees ? `<p class="small">Nothing odd: the sequence matches another sample of the same genus as this one.</p>`
+      : x.noBases ? `<p class="small">MycoMap’s answer didn’t include the bases, so this can’t be compared automatically. ${x.r.mm[0]?.id ? `<a href="https://mycomap.org/sequences/${x.r.mm[0].id}" target="_blank" rel="noopener">Open the record</a>, then` : "Open the record on MycoMap, then"} paste its sequence, or type the name it matches, in the search below.</p>`
+      : `<p class="small">No other sample on the loaded plates has this sequence. Load the other plates from the same sequencing run to widen the search. It could also be from someone else’s plate, or something living on the specimen.</p>`;
+    return `<div class="filecard">${head}${body}</div>`; }).join("");
+  const from = $("#findFrom"), was = from.value, odd = [...state.seq].filter(([o, r]) => state.index.has(o) && !r.inat.its);
+  from.innerHTML = `<option value="">(no sample)</option>` + odd.map(([o, r]) => `<option value="${o}">${o} ${esc(nameOf(r))}</option>`).join("");
+  from.value = odd.some(([o]) => o === was) ? was : (list[0]?.obs || ""); runFind();
+}
+/** Search box: a name (current ID, first ID or MycoMap's name) or a pasted sequence. */
+function runFind(){
+  const q = $("#findQ").value.trim(), out = $("#findOut"), from = $("#findFrom").value;
+  if (q.length < 3 || !state.pool){ out.innerHTML = ""; return; }
+  const dna = MIX.isDna(q); let hits;
+  if (dna) hits = MIX.matches(q, state.pool).map(n => ({ obs:n.obs, why:`${n.pct.toFixed(1)}% identical, ${n.diffs} difference${n.diffs === 1 ? "" : "s"} over ${n.overlap} bases` }));
+  else { const w = q.toLowerCase(); hits = [...state.seq].filter(([o]) => state.index.has(o)).flatMap(([obs, r]) => {
+    const why = [[r.inat.taxon, "current ID"], [r.inat.first, "first ID"], ...(r.mm || []).map(m => [m.name, "MycoMap’s name for its sequence"])].filter(([n]) => n && n.toLowerCase().includes(w)).map(([, t]) => t);
+    return why.length ? [{ obs, why:[...new Set(why)].join(", ") }] : []; }); }
+  hits = hits.filter(h => h.obs !== from).map(h => ({ ...h, d:from ? distance(from, h.obs) : null })); if (from && !dna) hits.sort((a, b) => a.d.rank - b.d.rank);
+  out.innerHTML = hits.length ? `<div class="scroll wide" style="max-height:320px"><table><thead><tr><th>iNat obs</th><th>Plate</th><th>Well</th><th>Name on iNat</th><th>First ID by its observer</th><th>Own ITS on iNat</th><th>Matched on</th>${from ? `<th>From ${from}</th>` : ""}</tr></thead><tbody>${hits.slice(0, 100).map(h => { const r = state.seq.get(h.obs), p = spots(h.obs);
+      return `<tr><td>${obsLink(h.obs)}</td><td>${esc(p.map(x => x.plate).join(", "))}</td><td>${esc(p.map(spotText).filter(Boolean).join(", "))}</td><td><i>${esc(nameOf(r))}</i></td><td><i>${esc(r.inat.first)}</i></td><td>${r.inat.its ? "yes" : "no"}</td><td class="small">${esc(h.why)}</td>${h.d ? `<td class="small">${esc(h.d.text)}</td>` : ""}</tr>`; }).join("")}</tbody></table></div>`
+    : `<p class="small muted">${dna ? "No sample on the loaded plates has a sequence within 98.5% of this one." : "No other sample on the loaded plates has that name."}</p>`;
+}
+let findT = 0;
+$("#findQ").addEventListener("input", () => { clearTimeout(findT); findT = setTimeout(runFind, 250); });
+$("#findFrom").onchange = runFind;
 
 /* ---------- iNat API ---------- */
 async function api(path, opts = {}){

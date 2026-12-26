@@ -4,8 +4,8 @@
 // The request and the reading of a record follow MycoMap's own public client:
 // https://github.com/BiodiverseLabs/mycomap-datamine, site/server/src/current.rs (checked 25 Dec 2026).
 //
-// Safety: only observation numbers are accepted, and the upstream address is built here. Sequences themselves, places
-// and people's names are left out of the answer. An answer that can't be read is an error, never "no sequence".
+// Safety: only observation numbers are accepted, and the upstream address is built here. Places and people's names are
+// left out of the answer. The bases are passed on when MycoMap gives them, so the page can look for mix-ups. An answer that can't be read is an error, never "no sequence".
 export const UPSTREAM = 'https://mycomap.org/api/mycomap/sequences/batch';
 export const MAX_IDS = 100;
 const CACHE_SECONDS = 120; // short: someone who has a record validated and checks again should see it
@@ -24,6 +24,17 @@ export function parseIds(raw) {
   return ids.length <= MAX_IDS ? ids : null;
 }
 
+/** The record's bases, or null. MycoMap's public client doesn't name this field, so take the longest text made only of bases. */
+export function readBases(s) {
+  let best = null;
+  for (const v of Object.values(s)) {
+    if (typeof v !== 'string' || v.length < 100 || v.length > 20000) continue;
+    const t = v.replace(/^>.*$/gm, '').replace(/[\s-]+/g, '').toUpperCase();
+    if (t.length <= 5000 && /^[ACGTURYSWKMBDHVN]{100,}$/.test(t) && t.length > (best?.length || 0)) best = t;
+  }
+  return best;
+}
+
 /** A sequence's own standing decides, and its record's only if it has none (MycoMap's rule). */
 export function readRecord(s) {
   const own = s.validationStatus;
@@ -33,6 +44,7 @@ export function readRecord(s) {
     name: typeof s.scientificName === 'string' && s.scientificName.trim() ? s.scientificName.trim().slice(0, 200) : null,
     standing: own === 'rejected' ? 'rejected' : own === 'verified' || s.validated === true ? 'validated' : 'not-assessed',
     flags: Array.isArray(s.flags) ? s.flags.filter((f) => typeof f === 'string').slice(0, 10) : [],
+    bases: readBases(s),
     trashed: s.approvalStatus === 'trash' || /^ont trashcan$/i.test(String(s.categoryName ?? '')),
   };
 }

@@ -18,13 +18,13 @@ test('only observation numbers are accepted', () => {
 test('relay asks for the right address and returns only what the page needs', async () => {
   let asked;
   const r = await handle(get('?inat=2,1,3'), async (u) => { asked = u; return new Response(JSON.stringify({ sequences: [
-    { id: '11', inatObservationId: 1, scientificName: ' Russula mariae ', validationStatus: 'verified', flags: [], sequence: SEQ, validatedByName: 'Somebody', latitude: 41.1 },
+    { id: '11', inatObservationId: 1, scientificName: ' Russula mariae ', validationStatus: 'verified', flags: [], sequence: SEQ + SEQ, validatedByName: 'Somebody', latitude: 41.1 },
     { id: 12, inatObservationId: '2', validationStatus: 'not_assessed', validated: false, flags: ['low'], approvalStatus: 'trash' },
     { id: 13, inatObservationId: 999, validationStatus: 'verified' }] })); });
   assert.equal(asked, 'https://mycomap.org/api/mycomap/sequences/batch?observations=inat:1,inat:2,inat:3');
   const text = await r.text(), j = JSON.parse(text);
-  assert.deepEqual(j.observations, { 1: [{ id: '11', name: 'Russula mariae', standing: 'validated', flags: [], trashed: false }], 2: [{ id: '12', name: null, standing: 'not-assessed', flags: ['low'], trashed: true }], 3: [] });
-  assert.ok(!/Somebody|41\.1|GTCGTAAC/.test(text));
+  assert.deepEqual(j.observations, { 1: [{ id: '11', name: 'Russula mariae', standing: 'validated', flags: [], bases: SEQ + SEQ, trashed: false }], 2: [{ id: '12', name: null, standing: 'not-assessed', flags: ['low'], bases: null, trashed: true }], 3: [] });
+  assert.ok(!/Somebody|41\.1/.test(text));
 });
 
 test('a failed or unreadable answer is an error, never "no sequence"', async () => {
