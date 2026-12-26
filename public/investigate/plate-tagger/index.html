@@ -65,6 +65,15 @@
   #seqTbl th{position:sticky} #seqTbl th button{all:unset;cursor:pointer;font-weight:600} #seqTbl th button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   #seqTbl td:first-child{white-space:nowrap}
   .scroll.wide table{min-width:860px}
+  .maps{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 2px}
+  .maps figure{margin:0;flex:0 1 380px;min-width:0} .maps figcaption{font-size:12.5px;color:var(--mute);margin-bottom:3px}
+  .maps svg{display:block;width:100%;height:auto}
+  .pm-lab{fill:var(--mute);font:11px var(--f-body);text-anchor:middle} .pm-strip{fill:var(--card2)}
+  .pm-w{fill:var(--card);stroke:var(--mute);stroke-width:1} .pm-w.empty{fill:none;stroke-dasharray:2 2;opacity:.6}
+  .pm-odd{fill:var(--bad)} .pm-hit{fill:var(--acc)} .pm-n{fill:var(--card);font:700 13px var(--f-body);text-anchor:middle;pointer-events:none}
+  .pm-key{display:inline-flex;align-items:center;gap:5px;margin-right:12px} .pm-key b{display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;font-size:12px;color:var(--card)}
+  .pm-key .o{background:var(--bad);border-radius:3px} .pm-key .h{background:var(--acc);border-radius:50%}
+  #mixOut ol{padding-left:1.6em;margin:8px 0}
   details.key{margin:10px 0} details.key dt{margin-top:7px} details.key dd{margin:2px 0 0}
 
 /* ---- MycoView Research Workbench frame (same as the other Workbench tools) ---- */
@@ -691,6 +700,27 @@ function findMixups(){
     return { obs, r, agrees:list.some(n => n.kind === "agrees"), noBases:r.mm.every(m => !m.bases), list:list.filter(n => n.kind !== "agrees").sort((a, b) => rank[a.kind] - rank[b.kind] || a.d.rank - b.d.rank || (b.pct || 0) - (a.pct || 0)) };
   });
 }
+/** Drawings of the plates involved, one per plate file: 12 strips of 8, as loaded. odd = the sample in question (a square with "?");
+    hits = the samples it is compared with (numbered circles, in the order they are listed). Marked wells link to iNaturalist. */
+function plateMaps(odd, hits, max = 3){
+  const plates = new Map(), add = (obs, label, kind) => { for (const p of spots(obs)) if (p.well){
+    if (!plates.has(p.file)) plates.set(p.file, { plate:p.plate, marks:new Map() });
+    const k = MIX.wellName(p.well), m = plates.get(p.file).marks; if (!m.has(k)) m.set(k, { obs, label, kind }); } };
+  if (odd) add(odd, "?", "odd"); hits.forEach((o, i) => add(o, String(i + 1), "hit"));
+  if (!plates.size) return "";
+  const X = c => 36 + c * 28, Y = r => 34 + r * 27;
+  const figs = [...plates].slice(0, max).map(([file, { plate, marks }]) => {
+    const who = new Map(); for (const s of state.files.find(f => f.name === file)?.samples || []) for (const p of spots(s.obs)) if (p.file === file && p.well) who.set(MIX.wellName(p.well), s.obs);
+    let g = ""; for (let c = 0; c < 12; c++){ g += `<rect class="pm-strip" x="${X(c) - 12}" y="21" width="24" height="215" rx="8"/><text class="pm-lab" x="${X(c)}" y="14">${c + 1}</text>`; }
+    for (let r = 0; r < 8; r++) g += `<text class="pm-lab" x="11" y="${Y(r) + 4}">${"ABCDEFGH"[r]}</text>`;
+    for (let c = 0; c < 12; c++) for (let r = 0; r < 8; r++){
+      const w = MIX.wellName({ r, c }), m = marks.get(w), o = m?.obs || who.get(w), tip = `<title>${w} (position ${c * 8 + r + 1})${o ? `: ${o} ${esc(nameOf(state.seq.get(o) || { inat:{} }))}` : ": no sample listed"}</title>`;
+      if (!m) g += `<circle class="pm-w${o ? "" : " empty"}" cx="${X(c)}" cy="${Y(r)}" r="8">${tip}</circle>`;
+      else g += `<a href="${obsUrl(m.obs)}" target="_blank" rel="noopener" aria-label="${w}: ${m.obs}">${tip}${m.kind === "odd" ? `<rect class="pm-odd" x="${X(c) - 11}" y="${Y(r) - 11}" width="22" height="22" rx="3"/>` : `<circle class="pm-hit" cx="${X(c)}" cy="${Y(r)}" r="11.5"/>`}<text class="pm-n" x="${X(c)}" y="${Y(r) + 4.5}"${m.label.length > 2 ? ' style="font-size:9.5px"' : ""}>${m.label}</text></a>`; }
+    const text = [...marks].map(([w, m]) => `${m.kind === "odd" ? "sample in question" : "match " + m.label} in ${w}`).join(", ");
+    return `<figure><figcaption>Plate ${esc(plate)}</figcaption><svg viewBox="0 0 360 240" role="group" aria-label="Plate ${esc(plate)}: ${esc(text)}">${g}</svg></figure>`; }).join("");
+  return `<div class="maps" data-nocopy>${figs}</div><p class="small muted" style="margin:4px 0">${odd ? `<span class="pm-key"><b class="o">?</b>${odd}</span>` : ""}${hits.length ? `<span class="pm-key"><b class="h">1</b>${hits.length > 1 ? "matches, numbered as listed" : "the match"}</span>` : ""}Each shaded column is one 8-well strip; a dashed well has no sample listed.${plates.size > max ? ` ${plates.size - max} more plate${plates.size - max > 1 ? "s" : ""} not drawn.` : ""}</p>`;
+}
 function mixText(x, n){
   const o = state.seq.get(n.obs), them = `${obsLink(n.obs)} (<i>${esc(nameOf(o))}</i>)`, first = o.inat.first ? `, first identified as <i>${esc(o.inat.first)}</i>,` : "";
   const how = n.byName ? "has the same genus name as this sequence" : `has a ${n.pct.toFixed(1)}% matching sequence`;
@@ -705,11 +735,11 @@ function renderMix(){
   box.innerHTML = !list.length ? `<p class="small muted">No MycoMap sequences to compare: every sample with a sequence already has it on iNaturalist, or MycoMap was not asked.</p>` : list.filter(x => state.index.has(x.obs)).map(x => {
     const where = spots(x.obs).map(p => `plate ${esc(p.plate)}${spotText(p) ? ", well " + esc(spotText(p)) : ""}`).join("; ");
     const head = `<div class="row"><b>${obsLink(x.obs)}</b> <i>${esc(nameOf(x.r))}</i> <span class="small muted">${where}</span></div>`;
-    const body = x.list.length ? `<ul class="small">${x.list.slice(0, 5).map(n => `<li>${mixText(x, n)} <span class="muted">${esc(spots(n.obs).map(p => `${p.plate}, ${spotText(p) || "well not known"}`).join("; "))}; ${esc(n.d.text)}.</span></li>`).join("")}</ul>${x.list.length > 5 ? `<p class="small muted">${x.list.length - 5} more not shown.</p>` : ""}`
+    const body = x.list.length ? `<ol class="small">${x.list.slice(0, 5).map(n => `<li>${mixText(x, n)} <span class="muted">${esc(spots(n.obs).map(p => `${p.plate}, ${spotText(p) || "well not known"}`).join("; "))}; ${esc(n.d.text)}.</span></li>`).join("")}</ol>${x.list.length > 5 ? `<p class="small muted">${x.list.length - 5} more not shown.</p>` : ""}`
       : x.agrees ? `<p class="small">Nothing odd: the sequence matches another sample of the same genus as this one.</p>`
       : x.noBases ? `<p class="small">MycoMap’s answer didn’t include the bases, so this can’t be compared automatically. ${x.r.mm[0]?.id ? `<a href="https://mycomap.org/sequences/${x.r.mm[0].id}" target="_blank" rel="noopener">Open the record</a>, then` : "Open the record on MycoMap, then"} paste its sequence, or type the name it matches, in the search below.</p>`
       : `<p class="small">No other sample on the loaded plates has this sequence. Load the other plates from the same sequencing run to widen the search. It could also be from someone else’s plate, or something living on the specimen.</p>`;
-    return `<div class="filecard">${head}${body}</div>`; }).join("");
+    return `<div class="filecard">${head}${body}${plateMaps(x.obs, x.list.slice(0, 5).map(n => n.obs))}</div>`; }).join("");
   const from = $("#findFrom"), was = from.value, odd = [...state.seq].filter(([o, r]) => state.index.has(o) && !r.inat.its);
   from.innerHTML = `<option value="">(no sample)</option>` + odd.map(([o, r]) => `<option value="${o}">${o} ${esc(nameOf(r))}</option>`).join("");
   from.value = odd.some(([o]) => o === was) ? was : (list[0]?.obs || ""); runFind();
@@ -724,8 +754,8 @@ function runFind(){
     const why = [[r.inat.taxon, "current ID"], [r.inat.first, "first ID"], ...(r.mm || []).map(m => [m.name, "MycoMap’s name for its sequence"])].filter(([n]) => n && n.toLowerCase().includes(w)).map(([, t]) => t);
     return why.length ? [{ obs, why:[...new Set(why)].join(", ") }] : []; }); }
   hits = hits.filter(h => h.obs !== from).map(h => ({ ...h, d:from ? distance(from, h.obs) : null })); if (from && !dna) hits.sort((a, b) => a.d.rank - b.d.rank);
-  out.innerHTML = hits.length ? `<div class="scroll wide" style="max-height:320px"><table><thead><tr><th>iNat obs</th><th>Plate</th><th>Well</th><th>Name on iNat</th><th>First ID by its observer</th><th>Own ITS on iNat</th><th>Matched on</th>${from ? `<th>From ${from}</th>` : ""}</tr></thead><tbody>${hits.slice(0, 100).map(h => { const r = state.seq.get(h.obs), p = spots(h.obs);
-      return `<tr><td>${obsLink(h.obs)}</td><td>${esc(p.map(x => x.plate).join(", "))}</td><td>${esc(p.map(spotText).filter(Boolean).join(", "))}</td><td><i>${esc(nameOf(r))}</i></td><td><i>${esc(r.inat.first)}</i></td><td>${r.inat.its ? "yes" : "no"}</td><td class="small">${esc(h.why)}</td>${h.d ? `<td class="small">${esc(h.d.text)}</td>` : ""}</tr>`; }).join("")}</tbody></table></div>`
+  out.innerHTML = hits.length ? `<div class="scroll wide" style="max-height:320px"><table><thead><tr><th>#</th><th>iNat obs</th><th>Plate</th><th>Well</th><th>Name on iNat</th><th>First ID by its observer</th><th>Own ITS on iNat</th><th>Matched on</th>${from ? `<th>From ${from}</th>` : ""}</tr></thead><tbody>${hits.slice(0, 100).map((h, i) => { const r = state.seq.get(h.obs), p = spots(h.obs);
+      return `<tr><td>${i + 1}</td><td>${obsLink(h.obs)}</td><td>${esc(p.map(x => x.plate).join(", "))}</td><td>${esc(p.map(spotText).filter(Boolean).join(", "))}</td><td><i>${esc(nameOf(r))}</i></td><td><i>${esc(r.inat.first)}</i></td><td>${r.inat.its ? "yes" : "no"}</td><td class="small">${esc(h.why)}</td>${h.d ? `<td class="small">${esc(h.d.text)}</td>` : ""}</tr>`; }).join("")}</tbody></table></div>${plateMaps(from, hits.slice(0, 100).map(h => h.obs))}`
     : `<p class="small muted">${dna ? "No sample on the loaded plates has a sequence within 98.5% of this one." : "No other sample on the loaded plates has that name."}</p>`;
 }
 let findT = 0;
