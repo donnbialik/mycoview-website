@@ -1,7 +1,11 @@
 ---
 import NeoMyco from '../../../layouts/NeoMyco.astro';
 import NeoTerm from '../../../components/NeoTerm.astro';
+import { readFileSync } from 'node:fs';
 // The list is drawn by src/scripts/ohio-fungi.ts from public/neo-myco/ohio-fungi/species.json.
+// The data is refreshed monthly by .github/workflows/ohio-fungi.yml.
+const {retrieved}=JSON.parse(readFileSync('public/neo-myco/ohio-fungi/species.json','utf8'));
+const updated=new Date(`${retrieved}T12:00:00Z`).toLocaleDateString('en-US',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'});
 const groups=[['all','All species'],['listed','On the 2021 list'],['0','Listed and barcoded'],['1','Listed, no barcode'],['2','Barcoded, not listed'],['3','Possible matches'],['4','Excluded in thesis']];
 const ranks=[['phylum','Phylum'],['class','Class'],['order','Order'],['family','Family'],['genus','Genus']];
 const heads=[['name','Species'],['','Group'],['inat','iNat'],['genbank','GenBank'],['phylum','Phylum'],['class','Class'],['order','Order'],['family','Family']];
@@ -42,7 +46,7 @@ const heads=[['name','Species'],['','Group'],['inat','iNat'],['genbank','GenBank
     <div><dt>Counts</dt><dd>One collection can be on both iNaturalist and GenBank, so the two columns shouldn’t be added. Each count links to up to three example records.</dd></div>
     <div><dt>Names and ranks</dt><dd>Names follow iNaturalist where it has the species, with the thesis name shown when it differs. Ranks come from iNaturalist, or GBIF where iNaturalist has none.</dd></div>
   </dl>
-  <p class="mission-bridge"><strong>Source:</strong> Grootmyers, D. 2021. <i>An Inventory of Fungal Diversity in Ohio.</i> Research thesis, The Ohio State University. Barcode records are a snapshot from December 27, 2026.</p>
+  <p class="mission-bridge"><strong>Source:</strong> Grootmyers, D. 2021. <i>An Inventory of Fungal Diversity in Ohio.</i> Research thesis, The Ohio State University. Barcode records are updated monthly, most recently on {updated}.</p>
 </div></section>
 </NeoMyco>
 <script>import '../../../scripts/ohio-fungi.ts';</script>
