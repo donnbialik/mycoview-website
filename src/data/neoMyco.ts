@@ -7,6 +7,7 @@ export { buttondownUsername } from './site';
 
 // Interests a person can tick on the sign-up form. Each one becomes a Buttondown tag.
 export const interests: [tag: string, label: string][] = [
+  ['year-one-projects', 'Year One Projects'],
   ['forays', 'Forays'],
   ['workshops', 'Workshops'],
   ['microscopy', 'Microscopy'],

@@ -81,9 +81,7 @@ nav .nav-join{color:var(--accent);font-weight:600}
 @media(max-width:600px){.kyw-kinds{grid-template-columns:1fr}}
 
 /* Ohio list, people, two records, ways in (Dec 2026) */
-.ohio{background:#141414;color:#fff}
-.ohio .kicker,.ohio h2 em{color:#ff9a66}
-.ohio a:hover{color:#ff9a66}
+.ohio{background:#f7f5f0;border-block:1px solid var(--line)}
 .ohio .section{padding-top:44px;padding-bottom:44px}
 .ohio-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:56px;align-items:center}
 .ohio h2{font-size:clamp(26px,2.6vw,34px);margin-bottom:12px}
@@ -96,11 +94,8 @@ h1 em,h2 em{font-style:normal}
 .ohio-figure span{display:block;margin-top:8px;font-size:15px}
 .people-links{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;margin:0}
 .people-links a{color:var(--accent)}
-.portrait img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
-.portrait>span{display:grid;place-items:center;text-align:center;aspect-ratio:4/3;background:#f1eee7;color:var(--muted);font-size:13px;padding:10px}
 .two-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
-.two-days .specimen img,.photo-slot{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
-.photo-slot{display:grid;place-items:center;text-align:center;background:#f1eee7;color:var(--muted);font-size:14px;line-height:1.6}
+.two-days .specimen img,.hinckley-top .specimen img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
 .two-days figcaption a{color:var(--accent)}
 .open-question{font:400 clamp(30px,4.2vw,54px)/1.15 'Source Serif 4',serif;letter-spacing:-.03em;max-width:900px;margin:64px 0 18px}
 .open-question-note{max-width:640px;font-size:18px}
@@ -111,7 +106,6 @@ h1 em,h2 em{font-style:normal}
 .starts article{border-top:3px solid var(--ink);padding-top:20px}
 .starts .text-link{display:block;width:fit-content;max-width:100%;margin:0 0 12px;overflow-wrap:anywhere}
 .django{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:70px;align-items:start}
-.django .portrait{max-width:420px}
 .django-years{list-style:none;margin:0 0 28px;padding:0;border-top:3px solid var(--ink)}
 .django-years li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:20px;padding:20px 0;border-bottom:1px solid var(--line)}
 .django-years strong{font:400 30px/1.1 'Source Serif 4',serif;color:var(--accent)}
@@ -126,3 +120,15 @@ h1 em,h2 em{font-style:normal}
 @media(max-width:700px){.ohio-grid{grid-template-columns:minmax(0,1fr);gap:22px}}
 @media(max-width:480px){.snapshot{font-size:14px}.snapshot th,.snapshot td{padding-left:8px}.snapshot thead th{font-size:12px}}
 .snapshot+.source-note{margin-bottom:26px}
+.year-one{background:#141414;color:#fff}
+.year-one .kicker,.year-one h2 em,.project-n{color:#ff9a66}
+.year-one a:hover{color:#ff9a66}
+.year-one .lead{max-width:760px}
+.projects{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.projects li{border:1px solid #6b6862;padding:26px;display:flex;flex-direction:column}
+.projects li.open{border:2px dashed #ff9a66}
+.projects h3{font-size:30px}
+.project-n{font-size:14px;font-weight:600;margin-bottom:12px}
+.projects .text-link{margin-top:auto;align-self:flex-start}
+.mission-statement.after{margin-top:48px}
+@media(max-width:900px){.projects{grid-template-columns:minmax(0,1fr)}}
