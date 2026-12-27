@@ -1,0 +1,28 @@
+name: Ohio fungi barcode refresh
+# Updates the data behind /neo-myco/ohio-fungi/ on the 2nd of each month. The script writes nothing if a source
+# fails or returns far fewer records than last time, so the published list stays as it was.
+on:
+  schedule:
+    - cron: '41 9 2 * *'
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: { group: ohio-fungi-refresh, cancel-in-progress: false }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python3 scripts/ohio-fungi/refresh.py
+      - name: Commit the new data
+        run: |
+          git config user.name "ohio-fungi-refresh"
+          git config user.email "noreply@users.noreply.github.com"
+          git add public/neo-myco/ohio-fungi/species.json
+          git commit -m "Ohio fungi barcode refresh $(date -u +%F)" || exit 0
+          git pull --rebase origin main
+          git push
