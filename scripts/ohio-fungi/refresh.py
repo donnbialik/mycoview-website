@@ -193,7 +193,9 @@ def main():
         if name not in by_name:
             by_name[name] = look_up(name)
         if by_name[name]:
-            records[by_name[name]]['gb'].append(acc)
+            rec = records[by_name[name]]
+            rec['gb'].append(acc)
+            rec['name'] = rec['name'] or name
         else:
             only_genbank[name].append(acc)
 
