@@ -124,7 +124,7 @@ h1 em,h2 em{font-style:normal}
 .year-one .kicker,.year-one h2 em,.project-n{color:#ff9a66}
 .year-one a:hover{color:#ff9a66}
 .year-one .lead{max-width:760px}
-.projects{list-style:none;margin:44px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.projects{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
 .projects li{border:1px solid #6b6862;padding:26px;display:flex;flex-direction:column}
 .projects li.open{border:2px dashed #ff9a66}
 .projects h3{font-size:30px}
@@ -132,3 +132,14 @@ h1 em,h2 em{font-style:normal}
 .projects .text-link{margin-top:auto;align-self:flex-start}
 .mission-statement.after{margin-top:48px}
 @media(max-width:900px){.projects{grid-template-columns:minmax(0,1fr)}}
+.four{border:1px solid #6b6862;padding:clamp(24px,4vw,46px);margin-top:44px}
+.four-intro{max-width:760px}
+.four h3{font-size:clamp(36px,4.6vw,58px);line-height:1.05;margin-bottom:20px}
+.four ol{list-style:none;margin:32px 0 28px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px}
+.four li{border-top:1px solid #6b6862;padding:20px 0 14px}
+.four h4{font:400 26px/1.2 'Source Serif 4',serif;margin:0 0 6px}
+.four li p{margin:0 0 10px}
+.four .four-found{color:#ff9a66;font-size:14px;font-weight:600}
+.four-links{display:flex;flex-wrap:wrap;gap:12px 30px;margin:0 0 18px}
+.four-source{font-size:13px;color:#c9c5bc;margin:0}
+@media(max-width:700px){.four ol{grid-template-columns:minmax(0,1fr)}}
