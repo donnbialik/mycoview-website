@@ -1,0 +1,99 @@
+---
+import NeoMyco from '../../../layouts/NeoMyco.astro';
+import NeoTerm from '../../../components/NeoTerm.astro';
+// The list is drawn by src/scripts/ohio-fungi.ts from public/neo-myco/ohio-fungi/species.json.
+const groups=[['all','All species'],['listed','On the 2021 list'],['0','Listed and barcoded'],['1','Listed, no barcode'],['2','Barcoded, not listed'],['3','Possible matches'],['4','Excluded in thesis']];
+const ranks=[['phylum','Phylum'],['class','Class'],['order','Order'],['family','Family'],['genus','Genus']];
+const heads=[['name','Species'],['','Group'],['inat','iNat'],['genbank','GenBank'],['phylum','Phylum'],['class','Class'],['order','Order'],['family','Family']];
+---
+<NeoMyco title="Ohio fungi list — NEO Myco" description="Search 4,865 fungi recorded from Ohio, sort them by taxonomic rank, and see which have an Ohio DNA barcode on iNaturalist or GenBank.">
+<section class="wrap of-intro">
+  <p class="kicker">NEO MYCO / OHIO FUNGI</p>
+  <h1>The fungi of Ohio, <em>and which have barcodes.</em></h1>
+  <p class="lead">Django Grootmyers’ 2021 thesis lists 4,865 fungi known from Ohio. This page checks that list against Ohio records with an <NeoTerm term="ITS barcode" id="its-of">A short stretch of DNA, the internal transcribed spacer, widely used to help identify fungi.</NeoTerm> on iNaturalist and GenBank.</p>
+</section>
+
+<section class="wrap of" data-ohio-fungi data-src="/neo-myco/ohio-fungi/species.json" aria-label="Search the list">
+  <noscript><p>This list needs JavaScript to search and sort.</p></noscript>
+  <fieldset class="of-groups"><legend>Show</legend>{groups.map(([v,label],i)=><label><input type="radio" name="of-group" value={v} checked={i===0}/><span>{label} <b></b></span></label>)}</fieldset>
+  <div class="of-main">
+    <label class="of-wide">Search names<input id="of-search" type="search" placeholder="Species, old name, genus, family…" autocomplete="off" spellcheck="false"/></label>
+    <label>Sort by<select id="of-sort"><option value="name">Species name</option>{ranks.map(([v,l])=><option value={v}>{l}</option>)}<option value="inat">Most iNaturalist records</option><option value="genbank">Most GenBank sequences</option></select></label>
+    <label>Lichens<select id="of-lichens"><option value="all">Include</option><option value="hide">Hide</option><option value="only">Only lichens</option></select></label>
+  </div>
+  <div class="of-ranks">{ranks.map(([v,l])=><label>{l}<select id={`of-${v}`}><option value="">Any</option></select></label>)}</div>
+  <div class="of-bar"><p id="of-status" role="status">Loading the list…</p><label class="of-check"><input type="checkbox" id="of-ohio"/>First described from Ohio</label><button type="button" id="of-clear">Clear all</button><button type="button" id="of-download">Download these as CSV</button></div>
+  <div class="of-scroll" tabindex="0" role="region" aria-label="Species table"><table>
+    <thead><tr>{heads.map(([k,l])=>k?<th scope="col" data-sort={k}><button type="button">{l}</button></th>:<th scope="col">{l}</th>)}</tr></thead>
+    <tbody id="of-rows"></tbody>
+  </table></div>
+  <button type="button" class="button" id="of-more" hidden>Show 100 more</button>
+</section>
+
+<section class="mission" id="reading-the-list"><div class="wrap section">
+  <p class="kicker">HOW TO READ IT</p>
+  <div class="section-heading"><h2>What this can <em>and can’t tell you.</em></h2></div>
+  <dl class="basics-grid">
+    <div><dt>Listed, no barcode</dt><dd>We found no Ohio ITS record under that name. It doesn’t mean the species is gone or hasn’t been seen lately.</dd></div>
+    <div><dt>Barcoded, not listed</dt><dd>A described species with an Ohio barcode that isn’t in the thesis. These are leads, not confirmed new Ohio records: names were taken as posted, and some may be a listed species under another name.</dd></div>
+    <div><dt>Possible matches</dt><dd>Barcoded names that are probably a listed or excluded species under another name. They need a person to check them.</dd></div>
+    <div><dt>Temporary names</dt><dd>Records named with a code, like <i>Mycena</i> sp. ‘IN10’, aren’t counted as species. <a href="/investigate/provisional-taxonomist/guide/">How codes work →</a></dd></div>
+    <div><dt>Thesis notes</dt><dd>Quoted word for word from the 2021 thesis. “I” and “mine” in them mean Django Grootmyers.</dd></div>
+    <div><dt>Counts</dt><dd>One collection can be on both iNaturalist and GenBank, so the two columns shouldn’t be added. Each count links to up to three example records.</dd></div>
+    <div><dt>Names and ranks</dt><dd>Names follow iNaturalist where it has the species, with the thesis name shown when it differs. Ranks come from iNaturalist, or GBIF where iNaturalist has none.</dd></div>
+  </dl>
+  <p class="mission-bridge"><strong>Source:</strong> Grootmyers, D. 2021. <i>An Inventory of Fungal Diversity in Ohio.</i> Research thesis, The Ohio State University. Barcode records are a snapshot from December 27, 2026.</p>
+</div></section>
+</NeoMyco>
+<script>import '../../../scripts/ohio-fungi.ts';</script>
+<style is:global>
+.of-intro{padding-top:44px;padding-bottom:26px}
+.of-intro h1{font-size:clamp(34px,4.6vw,56px);line-height:1.05;margin:10px 0 18px;max-width:900px}
+.of-intro h1 em{color:var(--accent)}
+.of-intro .lead{max-width:760px;margin:0}
+.of{padding-bottom:70px}
+.of label,.of legend{font-size:13px;font-weight:600}
+.of input[type=search],.of select{display:block;width:100%;min-height:44px;margin-top:6px;padding:9px 12px;font:400 16px 'IBM Plex Sans',sans-serif;color:var(--ink);background:#fff;border:1px solid #8d887e;border-radius:0}
+.of :is(input,select,button,.of-scroll):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.of-groups{border:0;padding:0;margin:0 0 22px;display:flex;flex-wrap:wrap;gap:8px}
+.of-groups legend{padding:0;margin-bottom:8px}
+.of-groups label{position:relative;font-weight:400;cursor:pointer}
+.of-groups input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.of-groups span{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid #8d887e;font-size:14px}
+.of-groups b{font:500 13px 'IBM Plex Mono',monospace}
+.of-groups input:checked+span{background:var(--ink);border-color:var(--ink);color:#fff}
+.of-groups input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.of-main,.of-ranks{display:grid;gap:14px;margin-bottom:14px}
+.of-main{grid-template-columns:2fr 1fr 1fr}
+.of-ranks{grid-template-columns:repeat(5,minmax(0,1fr))}
+.of-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:20px 0 10px}
+.of-bar p{margin:0 auto 0 0;font-weight:600}
+.of-bar button{min-height:44px;padding:0;border:0;background:none;color:var(--accent);font:500 14px 'IBM Plex Sans',sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.of .of-check{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:400;font-size:14px}
+.of-check input{width:18px;height:18px;accent-color:var(--accent)}
+.of-scroll{overflow-x:auto;border-top:2px solid var(--ink)}
+.of table{width:100%;min-width:980px;border-collapse:collapse;font-size:14px;line-height:1.4}
+.of :is(td,th){padding:11px 14px 11px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-weight:400}
+.of thead th{font-weight:600;white-space:nowrap}
+.of thead button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:5px}
+.of th[aria-sort] button{color:var(--accent);text-decoration:none}
+.of th[aria-sort=ascending] button::after{content:' ↑'}
+.of th[aria-sort=descending] button::after{content:' ↓'}
+.of tbody th{min-width:230px;font-size:16px}
+.of tbody th small{display:block;margin-top:3px;font-size:13px;color:var(--muted)}
+.of tbody .of-break th{padding-top:24px;font:500 21px 'Source Serif 4',serif;border-bottom-color:var(--ink)}
+.of details{margin-top:6px;font-size:14px}
+.of summary{display:inline-block;padding:4px 0;color:var(--accent);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.of blockquote{margin:6px 0 4px;padding-left:14px;border-left:1px solid var(--ink);line-height:1.5;max-width:420px}
+.of blockquote footer{display:block;max-width:none;margin:6px 0 0;padding:0;border:0;font-size:13px;color:var(--muted)}
+.of :is(i,cite),#reading-the-list i{font-style:italic;font-synthesis:style}
+.of-num{font-variant-numeric:tabular-nums}
+.of-zero{color:var(--muted)}
+.of-tag{white-space:nowrap}
+.of-g0{font-weight:600}
+.of-g2{font-weight:600;color:var(--accent)}
+.of-g1,.of-g4{color:var(--muted)}
+#of-more{margin-top:26px;border:0;cursor:pointer;font:inherit;font-size:14px}
+#of-more[hidden]{display:none}
+@media(max-width:800px){.of-main{grid-template-columns:1fr 1fr}.of-wide{grid-column:1/-1}.of-ranks{grid-template-columns:1fr 1fr}.of-intro{padding-top:28px}.of tbody th{min-width:200px}}
+</style>
