@@ -79,3 +79,67 @@ nav .nav-join{color:var(--accent);font-weight:600}
 @media(max-width:520px){.pipeline{grid-template-columns:1fr}}
 .kyw-kinds{grid-template-columns:1fr 1fr;max-width:860px}
 @media(max-width:600px){.kyw-kinds{grid-template-columns:1fr}}
+
+/* Ohio list, people, two records, ways in (Dec 2026) */
+.ohio{background:#f7f5f0;border-block:1px solid var(--line)}
+.ohio .section{padding-top:44px;padding-bottom:44px}
+.ohio-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:56px;align-items:center}
+.ohio h2{font-size:clamp(26px,2.6vw,34px);margin-bottom:12px}
+.ohio p{margin-bottom:12px}
+.ohio-grid>div>p{max-width:720px}
+/* Headline accents stay upright; italics are for species names */
+h1 em,h2 em{font-style:normal}
+.ohio-figure{margin:0}
+.ohio-figure strong{display:block;font:400 clamp(56px,6.5vw,84px)/1 'Source Serif 4',serif;letter-spacing:-.05em}
+.ohio-figure span{display:block;margin-top:8px;font-size:15px}
+.people-links{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;margin:0}
+.people-links a{color:var(--accent)}
+.two-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+.two-days .specimen img,.hinckley-top .specimen img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.two-days figcaption a{color:var(--accent)}
+.open-question{font:400 clamp(30px,4.2vw,54px)/1.15 'Source Serif 4',serif;letter-spacing:-.03em;max-width:900px;margin:64px 0 18px}
+.open-question-note{max-width:640px;font-size:18px}
+.full-record{border-block:1px solid var(--line);margin:40px 0 28px}
+.full-record summary{cursor:pointer;padding:18px 0;font-weight:600}
+.full-record[open] summary{margin-bottom:26px}
+.starts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}
+.starts article{border-top:3px solid var(--ink);padding-top:20px}
+.starts .text-link{display:block;width:fit-content;max-width:100%;margin:0 0 12px;overflow-wrap:anywhere}
+.django{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:70px;align-items:start}
+.django-years{list-style:none;margin:0 0 28px;padding:0;border-top:3px solid var(--ink)}
+.django-years li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:20px;padding:20px 0;border-bottom:1px solid var(--line)}
+.django-years strong{font:400 30px/1.1 'Source Serif 4',serif;color:var(--accent)}
+.django-years p{margin:0}
+.hinckley-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:64px;align-items:center}
+.hinckley-top h1{font-size:clamp(42px,5vw,68px)}
+.snapshot{width:100%;border-collapse:collapse;font-size:16px;margin:8px 0 16px}
+.snapshot th,.snapshot td{text-align:right;padding:13px 0 13px 14px;border-bottom:1px solid var(--line);font-weight:400}
+.snapshot th:first-child,.snapshot td:first-child{text-align:left;padding-left:0}
+.snapshot thead th{font-size:13px;font-weight:600;border-bottom-color:var(--ink)}
+@media(max-width:900px){.django,.two-days,.starts,.hinckley-top{grid-template-columns:minmax(0,1fr);gap:36px}}
+@media(max-width:700px){.ohio-grid{grid-template-columns:minmax(0,1fr);gap:22px}}
+@media(max-width:480px){.snapshot{font-size:14px}.snapshot th,.snapshot td{padding-left:8px}.snapshot thead th{font-size:12px}}
+.snapshot+.source-note{margin-bottom:26px}
+.year-one{background:#141414;color:#fff}
+.year-one .kicker,.year-one h2 em,.project-n{color:#ff9a66}
+.year-one a:hover{color:#ff9a66}
+.year-one .lead{max-width:760px}
+.projects{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.projects li{border:1px solid #6b6862;padding:26px;display:flex;flex-direction:column}
+.projects li.open{border:2px dashed #ff9a66}
+.projects h3{font-size:30px}
+.project-n{font-size:14px;font-weight:600;margin-bottom:12px}
+.projects .text-link{margin-top:auto;align-self:flex-start}
+.mission-statement.after{margin-top:48px}
+@media(max-width:900px){.projects{grid-template-columns:minmax(0,1fr)}}
+.four{border:1px solid #6b6862;padding:clamp(24px,4vw,46px);margin-top:44px}
+.four-intro{max-width:760px}
+.four h3{font-size:clamp(36px,4.6vw,58px);line-height:1.05;margin-bottom:20px}
+.four ol{list-style:none;margin:32px 0 28px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px}
+.four li{border-top:1px solid #6b6862;padding:20px 0 14px}
+.four h4{font:400 26px/1.2 'Source Serif 4',serif;margin:0 0 6px}
+.four li p{margin:0 0 10px}
+.four .four-found{color:#ff9a66;font-size:14px;font-weight:600}
+.four-links{display:flex;flex-wrap:wrap;gap:12px 30px;margin:0 0 18px}
+.four-source{font-size:13px;color:#c9c5bc;margin:0}
+@media(max-width:700px){.four ol{grid-template-columns:minmax(0,1fr)}}
