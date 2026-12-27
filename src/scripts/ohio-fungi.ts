@@ -1,12 +1,12 @@
 // The searchable Ohio fungi list at /neo-myco/ohio-fungi/. Data: public/neo-myco/ohio-fungi/species.json,
 // built from the 2021 thesis checklist and a snapshot of Ohio ITS records on iNaturalist and GenBank.
-type Row = [string, string, string, number, number, number, number, number, number, number, number, number, number, number[], string[], string, string];
+type Row = [string, string, string, number, number, number, number, number, number, number, number, number, number, number[], string[], string];
 type Data = { retrieved: string; ranks: Record<string, string[]>; rows: Row[] };
 
 const RANKS = ['phylum', 'class', 'order', 'family', 'genus'] as const;
 const FIRST_RANK = 4; // column of phylum in a row; the other ranks follow in order
 const [NAME, THESIS, AUTHOR, GROUP] = [0, 1, 2, 3] as const;
-const [INAT, GENBANK, FLAGS, TAXON, INAT_EX, GB_EX, NOTE, QUOTE] = [9, 10, 11, 12, 13, 14, 15, 16] as const;
+const [INAT, GENBANK, FLAGS, TAXON, INAT_EX, GB_EX, NOTE] = [9, 10, 11, 12, 13, 14, 15] as const;
 const GROUPS = ['Listed, barcoded', 'Listed, no barcode', 'Barcoded, not listed', 'Possible match', 'Excluded in thesis'];
 const PAGE = 100;
 
@@ -102,14 +102,6 @@ function rowFor(r: Row) {
   if (r[NOTE]) name.append(el('small', r[NOTE]));
   const tags = [r[FLAGS] & 1 ? 'Lichen' : '', r[FLAGS] & 2 ? 'Described from Ohio' : ''].filter(Boolean).join(' · ');
   if (tags) name.append(el('small', tags));
-  if (r[QUOTE]) {
-    const d = el('details');
-    const cite = el('footer', '— Django Grootmyers, 2021 thesis');
-    const q = el('blockquote', r[QUOTE]);
-    q.append(cite);
-    d.append(el('summary', 'Thesis note'), q);
-    name.append(d);
-  }
   const g = el('td');
   g.append(el('span', GROUPS[r[GROUP]], `of-tag of-g${r[GROUP]}`));
   tr.append(name, g,
@@ -185,9 +177,9 @@ function restore() {
 
 function download() {
   const cell = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
-  const head = ['current_name', 'thesis_name', 'thesis_author', 'group', 'inat_its_records', 'genbank_ohio_its', ...RANKS, 'lichen', 'described_from_ohio', 'thesis_note', 'source'];
+  const head = ['current_name', 'thesis_name', 'thesis_author', 'group', 'inat_its_records', 'genbank_ohio_its', ...RANKS, 'lichen', 'described_from_ohio', 'source'];
   const lines = found.map((r) => [r[NAME], r[GROUP] === 2 || r[GROUP] === 3 ? '' : r[THESIS] || r[NAME], r[AUTHOR], GROUPS[r[GROUP]], r[INAT], r[GENBANK],
-    ...RANKS.map((_, k) => rank(r, k)), r[FLAGS] & 1 ? 'yes' : '', r[FLAGS] & 2 ? 'yes' : '', r[QUOTE],
+    ...RANKS.map((_, k) => rank(r, k)), r[FLAGS] & 1 ? 'yes' : '', r[FLAGS] & 2 ? 'yes' : '',
     r[GROUP] === 2 || r[GROUP] === 3 ? `iNaturalist / GenBank, ${data.retrieved}` : 'Grootmyers 2021'].map(cell).join(','));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv' }));

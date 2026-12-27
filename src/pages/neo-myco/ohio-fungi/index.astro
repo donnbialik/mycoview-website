@@ -42,7 +42,6 @@ const heads=[['name','Species'],['','Group'],['inat','iNat'],['genbank','GenBank
     <div><dt>Barcoded, not listed</dt><dd>A described species with an Ohio barcode that isn’t in the thesis. These are leads, not confirmed new Ohio records: names were taken as posted, and some may be a listed species under another name.</dd></div>
     <div><dt>Possible matches</dt><dd>Barcoded names that are probably a listed or excluded species under another name. They need a person to check them.</dd></div>
     <div><dt>Temporary names</dt><dd>Records named with a code, like <i>Mycena</i> sp. ‘IN10’, aren’t counted as species. <a href="/investigate/provisional-taxonomist/guide/">How codes work →</a></dd></div>
-    <div><dt>Thesis notes</dt><dd>Quoted word for word from the 2021 thesis. “I” and “mine” in them mean Django Grootmyers.</dd></div>
     <div><dt>Counts</dt><dd>One collection can be on both iNaturalist and GenBank, so the two columns shouldn’t be added. Each count links to up to three example records.</dd></div>
     <div><dt>Names and ranks</dt><dd>Names follow iNaturalist where it has the species, with the thesis name shown when it differs. Ranks come from iNaturalist, or GBIF where iNaturalist has none.</dd></div>
   </dl>
@@ -86,10 +85,6 @@ const heads=[['name','Species'],['','Group'],['inat','iNat'],['genbank','GenBank
 .of tbody th{min-width:230px;font-size:16px}
 .of tbody th small{display:block;margin-top:3px;font-size:13px;color:var(--muted)}
 .of tbody .of-break th{padding-top:24px;font:500 21px 'Source Serif 4',serif;border-bottom-color:var(--ink)}
-.of details{margin-top:6px;font-size:14px}
-.of summary{display:inline-block;padding:4px 0;color:var(--accent);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
-.of blockquote{margin:6px 0 4px;padding-left:14px;border-left:1px solid var(--ink);line-height:1.5;max-width:420px}
-.of blockquote footer{display:block;max-width:none;margin:6px 0 0;padding:0;border:0;font-size:13px;color:var(--muted)}
 .of :is(i,cite),#reading-the-list i{font-style:italic;font-synthesis:style}
 .of-num{font-variant-numeric:tabular-nums}
 .of-zero{color:var(--muted)}

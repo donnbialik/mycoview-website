@@ -25,7 +25,7 @@ RANKS = ['phylum', 'class', 'order', 'family', 'genus']
 SPECIES_RANKS = {'species', 'variety', 'form', 'subspecies', 'hybrid'}
 SHORT = {'variety': 'var.', 'form': 'f.', 'subspecies': 'subsp.'}
 # Columns of a row in species.json (the page script uses the same order).
-NAME, THESIS, AUTHOR, GROUP, RANK0, N_INAT, N_GB, FLAGS, TAXON, EX_INAT, EX_GB, NOTE, QUOTE = 0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16
+NAME, THESIS, AUTHOR, GROUP, RANK0, N_INAT, N_GB, FLAGS, TAXON, EX_INAT, EX_GB, NOTE = 0, 1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 15
 LISTED_BARCODED, LISTED, NOT_LISTED, POSSIBLE, EXCLUDED = range(5)
 # Matches found by hand that no database links.
 BY_HAND = {'Chromosera lilacifolia': 'Probably listed Mycena lilacifolia (same epithet, transferred genus)',
@@ -139,7 +139,7 @@ def main():
     old = json.loads(OUT.read_text('utf8'))
     names = lambda r: [old['ranks'][k][r[RANK0 + i]] if r[RANK0 + i] >= 0 else '' for i, k in enumerate(RANKS)]
     thesis = [dict(name=r[NAME], thesis=r[THESIS] or r[NAME], author=r[AUTHOR], excluded=r[GROUP] == EXCLUDED, ranks=names(r),
-                   flags=r[FLAGS], taxon=r[TAXON], quote=r[QUOTE]) for r in old['rows'] if r[GROUP] in (LISTED_BARCODED, LISTED, EXCLUDED)]
+                   flags=r[FLAGS], taxon=r[TAXON]) for r in old['rows'] if r[GROUP] in (LISTED_BARCODED, LISTED, EXCLUDED)]
     listed = [t for t in thesis if not t['excluded']]
     n_listed, n_excluded = len(listed), len(thesis) - len(listed)
 
@@ -246,7 +246,7 @@ def main():
                 'GBIF treats it as the same as listed ' + '/'.join(same) if same else
                 'Same epithet and family as listed ' + '/'.join(moved) if moved else
                 'Species level match to listed ' + '/'.join(typed) if typed else '')
-        rows.append([o['name'], '', '', POSSIBLE if note else NOT_LISTED, o['ranks'], o, 0, 0, note, ''])
+        rows.append([o['name'], '', '', POSSIBLE if note else NOT_LISTED, o['ranks'], o, 0, 0, note])
     for t in thesis:
         note = ''
         if t['excluded']:
@@ -260,16 +260,16 @@ def main():
             epithets = {t['name'].split()[1], t['thesis'].split()[1]}
             near = sorted(c for c in codes if c.split()[0] in genera and epithets & set(re.findall(r'[a-z]{4,}', c.split("'", 1)[-1])))
             note = 'Barcoded under a temporary name: ' + '; '.join(near) if near else ''
-        rows.append([t['name'], t['thesis'] if plain(t['name']) != plain(t['thesis']) else '', t['author'], group, t['ranks'], t, t['flags'], t['taxon'], note, t['quote']])
+        rows.append([t['name'], t['thesis'] if plain(t['name']) != plain(t['thesis']) else '', t['author'], group, t['ranks'], t, t['flags'], t['taxon'], note])
 
     rows.sort(key=lambda r: (r[0], r[1], r[3]))
     index = {k: {} for k in RANKS}
     table = []
-    for name, printed, author, group, ranks, rec, flags, taxon, note, quote in rows:
+    for name, printed, author, group, ranks, rec, flags, taxon, note in rows:
         ranks = ranks[:4] + [name.split()[0]]
         codes_ = [index[k].setdefault(v, len(index[k])) if v else -1 for k, v in zip(RANKS, ranks)]
         table.append([name, printed, author, group, *codes_, len(rec['inat']), len(rec['gb']), flags, taxon,
-                      sorted(rec['inat'])[:3], sorted(rec['gb'])[:3], note, quote])
+                      sorted(rec['inat'])[:3], sorted(rec['gb'])[:3], note])
 
     count = collections.Counter(r[GROUP] for r in table)
     before = collections.Counter(r[GROUP] for r in old['rows'])
