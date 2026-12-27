@@ -1,16 +1,65 @@
-# MycoGeeky design system — draft
+# MycoView design system
+
+A guide to what's in the code. The values themselves live in `src/styles/tokens.css`; if this page disagrees with that file, the file is right.
 
 ## Voice
-Curious, scientifically rigorous, warm, irreverent without becoming frivolous. Explain uncertainty rather than overselling results. Invite people to contribute without implying expertise is irrelevant.
 
-## Palette
-All site styles live in one file, `src/styles/site.css`, loaded by `Base.astro`. Its single `:root` block at the top holds every design token; change a colour there, not in a component rule. The live brand tokens are the `--mv-*` properties (dark forest `#10382c`, ink `#17372e`, cream `#f8f7f1`, mist `#e9efe5`, chartreuse `#d8ec62`). The older `--paper`/`--forest`/`--ink` and `--v5-*` names are still referenced by some rules and should be folded into `--mv-*` over time. NEO Myco has its own palette in `src/styles/neomyco.css`; the restricted Explorer adds `src/styles/explorer.css`.
+Curious, scientifically rigorous and warm; irreverent without becoming frivolous. Explain uncertainty rather than overselling results. Invite people to contribute without implying that expertise is irrelevant. Explain jargon with a pop-up definition, and put anything crucial in the page itself.
 
-## Typography
-Source Serif 4 for editorial headings; IBM Plex Sans for navigation, body, forms and research interfaces; IBM Plex Mono for kickers, labels and data. Web fonts currently load from Google Fonts; self-host later if performance/privacy require it.
+## Two tiers
 
-## Components
-Base layout, feature cards, tool cards, interactive React question picker. Add buttons, filters, data tables, evidence/provenance panels and forms as tools mature. Respect reduced motion, keyboard access, visible focus, and WCAG contrast.
+Every MycoView page belongs to a tier, set with `tier` on `Base.astro` (or `data-tier` on a standalone tool's `<html>`).
 
-## UX
-No forced progression. Direct Workbench access. Each scientific tool should state purpose, inputs, outputs, limitations, source provenance, development lifecycle, validation status and version.
+| | Field | Lab |
+|---|---|---|
+| **For** | Collecting guides and general pages | Research pages and most tools |
+| **Ground** | Kraft brown `#C49A63` | White by day, navy `#141A3A` by night |
+| **Text** | `#1A120A` | `#111418` by day, `#EDEFF6` by night |
+| **Accent** | Dark ink | Dark ink by day, amber `#E0A32E` by night |
+| **Night mode** | No | Yes: a switch, remembered in the browser |
+| **Page styles** | `src/styles/field.css` | `src/styles/lab.css` |
+| **Tool styles** | `shared/field-tool.css` | `shared/lab-tool.css`, `shared/lab-theme.js` |
+
+Shared tool files are in `public/investigate/shared/`. The homepage has its own specimen sheet styles in `src/styles/sheet.css`; the header and footer are in `src/styles/shell.css`.
+
+## Color
+
+- Use the `--ds-` tokens. Don't write new colors into pages or tools.
+- `src/styles/site.css` still holds older names (`--mv-`, `--paper`, `--forest`) from the previous green design. Don't use them in new work.
+- Status colors (`--ds-good`, `--ds-warn`, `--ds-bad`) always come with a word, never color alone.
+- Paper objects, such as the specimen sheet and labels, keep the same colors in every theme.
+- Site colors don't change to match a featured mushroom.
+
+## Type
+
+| Use | Font | Token |
+|---|---|---|
+| Headings | Archivo, condensed | `--ds-font-display` |
+| Text and controls | Work Sans | `--ds-font-body` |
+| Record data: numbers, codes, sequences | Courier Prime | `--ds-font-mono` |
+
+Fonts are served from `public/fonts/` (`mycoview.css`). Don't load Google Fonts. Species names are italic; provisional codes are not.
+
+## NEO Myco
+
+NEO Myco keeps its own look: a palette from its black-and-white logo with a burnt-orange accent, set in Source Serif 4, IBM Plex Sans and IBM Plex Mono. Its styles are in `src/styles/neomyco.css` and `public/fonts/neomyco.css`. Don't mix it with the field or lab look.
+
+## Avoid
+
+- Small label lines above headings. A label that carries information (a step, date or audience) can use `.ds-label`.
+- An arrow on every link, or symbol characters used as icons.
+- Four-colour chromatogram art: most barcodes here come from Nanopore sequencing, which doesn't produce one.
+- Letterboxed photos. Crop photos to fill their frames.
+
+## Tools
+
+- State the purpose, inputs, outputs, limitations, data sources, status and version.
+- Let people reach any tool directly. No forced order.
+- Links to iNaturalist observations open in a new tab.
+- Result tables have sortable, resizable columns (`shared/data-grid.js`).
+- Identifiers have copy buttons (`shared/copy-ids.js`).
+- Pop-up definitions use `shared/help.js`.
+
+## Accessibility
+
+Meet WCAG AA contrast in every theme. Everything works by keyboard with a visible focus outline, on a phone-width screen, and with reduced motion turned on.
