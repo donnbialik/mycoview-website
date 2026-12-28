@@ -3,14 +3,14 @@ import Base from '../../layouts/Base.astro';
 import { contactEmail, inaturalistProfile } from '../../data/site';
 // Keep this page true to what the site actually does. If a page adds a new outside service
 // (an embed, a script, an API the browser calls), add it here.
-const updated = '27 December 2026';
+const updated = '28 December 2026';
 ---
 <Base title="Privacy" description="What MycoView collects (very little), which outside services the site and its research tools contact, and how to reach us.">
 <div class="station-page">
 <section class="station-hero station-hero-solo"><div class="station-hero-copy">
 
   <h1>Privacy, <em>in plain language.</em></h1>
-  <p class="lead">MycoView has no analytics, no ads and no tracking cookies. We don’t sell or share information about you. Some pages and tools do contact outside services, and this page lists them.</p>
+  <p class="lead">MycoView has no ads and no tracking cookies. It counts visits with Cloudflare Web Analytics, which doesn’t use cookies. We don’t sell or share information about you. Some pages and tools do contact outside services, and this page lists them.</p>
   <p class="station-hero-note">Last updated {updated}.</p>
 </div></section>
 
@@ -18,6 +18,12 @@ const updated = '27 December 2026';
   <section>
     <h2>Hosting</h2>
     <p>MycoView is hosted on Cloudflare Pages. Like any web host, Cloudflare handles each request to the site, which includes your IP address and browser details, in order to deliver pages and protect the site. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</p>
+  </section>
+
+  <section id="analytics">
+    <h2>Visit statistics</h2>
+    <p>We use Cloudflare Web Analytics to see which pages people visit and how quickly they load. Cloudflare adds a small script to the site’s pages. It reports the page you opened, the page or site that led you there, how fast the page loaded, and your country, browser, operating system and type of device.</p>
+    <p>Cloudflare says the script stores nothing in your browser and reads nothing stored there, that it doesn’t record the part of a web address after a question mark, and that your IP address is discarded at its nearest data center and not used to recognize you. We see totals, not a record of who you are. See Cloudflare’s <a href="https://www.cloudflare.com/web-analytics/">overview</a> and its <a href="https://developers.cloudflare.com/speed/observatory/rum-beacon/">list of what the script sends</a>.</p>
   </section>
 
   <section>
