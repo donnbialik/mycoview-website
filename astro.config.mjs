@@ -11,7 +11,7 @@ export default defineConfig({
   integrations: [
     react(),
     sitemap({
-      customPages: tools.map((t) => `https://mycoview.com/investigate/${t}/`),
+      customPages: [...tools.map((t) => `https://mycoview.com/investigate/${t}/`), 'https://mycoview.com/learn/words/'],
       // Keep out the restricted Explorer, unlisted review pages, the 404 page and the old addresses that only redirect.
       filter: (page) => { const path = new URL(page).pathname; return !path.startsWith('/explorer/') && !path.startsWith('/admin/') && !path.startsWith('/account/') && !path.startsWith('/atlas/review/') && !/^\/(404|curious|explore|search)\/?$/.test(path); },
     }),

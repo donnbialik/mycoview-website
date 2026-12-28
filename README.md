@@ -43,6 +43,7 @@ GitHub runs these and more on every push and pull request (`.github/workflows/ch
 | `src/data/` | Content and lists, including the tool registry, `tools.ts` |
 | `src/styles/` | Styles. `tokens.css` holds the colors, fonts and spacing. |
 | `public/investigate/<tool>/` | Standalone tools in plain HTML and JavaScript |
+| `public/learn/words/` | The Gilled mushroom words trainer. Built files: don't edit them here. The source is in the Fungal Descriptor Trainer project. |
 | `public/investigate/shared/` | Scripts and styles the tools share |
 | `functions/` | Server code (Cloudflare Pages Functions) |
 | `api/`, `env/` | The public research API and the environmental data lookups |

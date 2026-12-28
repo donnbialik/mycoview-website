@@ -1,1 +1,1 @@
-{"extends":"astro/tsconfigs/strict","exclude":["dist","apps"],"compilerOptions":{"jsx":"react-jsx","jsxImportSource":"react"}}
+{"extends":"astro/tsconfigs/strict","exclude":["dist","apps","public/learn/words"],"compilerOptions":{"jsx":"react-jsx","jsxImportSource":"react"}}

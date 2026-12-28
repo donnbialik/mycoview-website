@@ -11,6 +11,13 @@ import CuriosityGenerator from '../../components/CuriosityGenerator';
   <p>When you’re ready for more, the <a href="/investigate/field/">Field Research Toolkit</a> shows how a collection goes from the woods to a DNA sequence, the <a href="/investigate/field/identifying/">iNaturalist identification guide</a> explains how to add IDs you can stand behind, and <a href="/investigate/learn/">What is fungal research?</a> introduces six branches of mycology and where beginners fit in.</p>
 </section>
 <section class="station-content" id="play"><div class="station-section-head"><h2>The Curiosity Generator</h2></div><div class="station-learning-grid"><div><h2>What happens when you look a little closer?</h2><p>Try an observation exercise, invent an explanation, then discover the scientific habit hiding inside the game. You can participate alone, with a friend, or on a foray.</p><p class="station-footnote">Nothing to submit. Nothing to score. Share only if you want to.</p></div><CuriosityGenerator client:visible /></div></section>
+<section class="station-content" id="words">
+  <div class="station-section-head"><h2>Words for what you see</h2></div>
+  <div class="station-learning-grid">
+    <div><h2>Can you describe a mushroom to someone who can’t see it?</h2><p>Learn 164 words for describing gilled mushrooms, starting with cap shape and how the gills meet the stem. When a word doesn’t fit, you’ll see why.</p><p>Practice at your own pace. Your progress stays on your device.</p><a class="station-button" href="/learn/words/">Learn the words</a></div>
+    <a class="learn-words-photo" href="/learn/words/" tabindex="-1" aria-hidden="true"><Photo src="omphalotus-illudens-gills.jpg" alt="" loading="lazy" decoding="async" /></a>
+  </div>
+</section>
 <section class="station-content">
   <div class="station-section-head"><h2>On your next walk</h2></div>
   <p>Pick one mushroom. Before you move on, take a photo of it where it grew and, if you can see it, a sharp photo of the underside. Note what it was growing on.</p>
@@ -23,3 +30,8 @@ import CuriosityGenerator from '../../components/CuriosityGenerator';
   <a class="station-text-link" href="/learn/lead-a-walk/">Lead a mushroom walk</a>
 </section>
 </div></Base>
+
+<style>
+  .learn-words-photo{display:block}
+  .learn-words-photo :global(img){display:block;width:100%;height:clamp(220px,34vw,400px);object-fit:cover;border-radius:7px}
+</style>
