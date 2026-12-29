@@ -29,3 +29,4 @@ import Photo from '../components/Photo.astro'; // adjust the ../ to the page's f
 
 ## Photos by other people
 - `clathrus-archeri-marcandella.jpg`: *Clathrus archeri*, © Matteo Marcandella, CC BY 4.0, from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Clathrus_archeri_100906693.jpg) (1280 px copy). Keep the credit line wherever it's shown.
+- `rare20-*.jpg`: photos on the NEO Myco Rare 20 page, from iNaturalist, shared under CC0, CC BY 4.0 or CC BY-SA 4.0, plus MycoGeeky's own for numbers 3, 10 and 16 (CC BY-NC 4.0). The photographer, license and observation for each one are in `src/data/rare20.ts` and shown with the photo. All were resized. Keep the credit wherever one is shown.

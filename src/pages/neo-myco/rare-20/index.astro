@@ -1,0 +1,108 @@
+---
+import NeoMyco from '../../../layouts/NeoMyco.astro';
+import NeoTerm from '../../../components/NeoTerm.astro';
+import Photo from '../../../components/Photo.astro';
+import { species, plans, searches, chanceFinds, targets, fairTry } from '../../../data/rare20';
+// Species, search plans and the search log live in src/data/rare20.ts. The scoreboard is worked out from the log.
+const checked='December 29, 2026';
+const counties='656,1433,1183,2408,1438,220,1690,1691,2988,1135,222,1184,1298,1405,296,1051,659,1407,2213';
+const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const slug=(name:string)=>name.toLowerCase().replace(/ /g,'-');
+const file=(name:string,i:number)=>`rare20-${slug(name)}-${i+1}.jpg`;
+const licenses={'CC0':'https://creativecommons.org/publicdomain/zero/1.0/','CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/','CC BY-SA 4.0':'https://creativecommons.org/licenses/by-sa/4.0/','CC BY-NC 4.0':'https://creativecommons.org/licenses/by-nc/4.0/'};
+// Text between asterisks is a scientific name, set in italics.
+const parts=(text='')=>text.split('*');
+const sum=(list:number[])=>list.reduce((a,b)=>a+b,0);
+const shade=(count:number,total:number)=>count===0?0:count/total<.1?1:count/total<.25?2:3;
+const status=(n:number)=>{
+  if(searches.some(s=>s.lookedFor.includes(n)&&s.found.includes(n)))return 'Found';
+  const tries=searches.filter(s=>s.lookedFor.includes(n));
+  if(!tries.length)return chanceFinds.some(c=>c.species===n)?'Found by chance':'Not searched yet';
+  return tries.length>=fairTry.visits&&sum(tries.map(s=>s.hours))>=fairTry.hours?'Fair try, not found':'Searching';
+};
+const score=plans.map(plan=>{
+  const log=searches.filter(s=>s.plan===plan.id), hours=sum(log.map(s=>s.hours));
+  const found=new Set(log.flatMap(s=>s.found.filter(n=>s.lookedFor.includes(n)))).size;
+  return {...plan,list:species.filter(s=>s.plan===plan.id),visits:log.length,hours,found,rate:found?(hours/found).toFixed(1):'–'};
+});
+const byOdds=targets.map(t=>({...t,of:species.filter(s=>s.odds===t.odds).length,found:species.filter(s=>s.odds===t.odds&&status(s.n)==='Found').length}));
+const logMail='mailto:mycoview@mycoview.com?subject=Rare%2020%20search%20log&body='+encodeURIComponent('Date:\nCounty (no exact place needed):\nSearch plan:\nHow many people, and for how long:\nSpecies we were looking for:\nWhat we found (iNaturalist links), or nothing:\n');
+---
+<NeoMyco title="Rare 20: fungi to find in 2027" description="Twenty rarely recorded Northeast Ohio fungi for 2027, with photos, fruiting windows, where to look, and how we’ll test our search strategies.">
+<section class="wrap section r20-top"><div><p class="kicker">NEO MYCO / RARE 20</p><h1>Twenty fungi to find <em>in 2027.</em></h1><p class="lead">Each has five or fewer iNaturalist records in Northeast Ohio. In 2027 we’ll go looking for them with a plan, write down the searches that fail, and see which plans worked.</p><div class="hero-actions"><a class="button" href="#species">See the 20 species</a><a class="text-link" href="#test">How we’ll test the plans</a></div></div>
+<figure class="r20-mosaic">{([['Neoalbatrellus caeruleoporus',0],['Cytidia salicina',0],['Wynnea americana',0],['Mitrula lunulatospora',1]] as [string,number][]).map(([name,i])=>{const s=species.find(x=>x.name===name)!;return <a href={`#${slug(name)}`} aria-label={`${name}: ${s.photos[i].alt}`}><Photo src={file(name,i)} alt="" display={320} fetchpriority="high" /></a>;})}<figcaption>Four of the twenty. Photo credits are with each species below.</figcaption></figure></section>
+
+<section class="mission" id="when"><div class="wrap section"><p class="kicker">01 / WHEN TO GO</p><div class="section-heading"><h2>The year <em>at a glance.</em></h2></div><p class="lead">Darker months hold more of a species’ dated records from Ohio and nearby states. Something on the list can be looked for in every month.</p>
+<div class="r20-scroll"><table class="r20-cal"><caption class="r20-sr">Share of each species’ records by month</caption><thead><tr><th scope="col">Species</th>{monthNames.map(m=><th scope="col"><abbr title={m}><span aria-hidden="true">{m[0]}</span><span class="r20-sr">{m}</span></abbr></th>)}</tr></thead><tbody>{species.map(s=>{const total=sum(s.months);return <tr><th scope="row"><a href={`#${slug(s.name)}`}><i>{s.name}</i></a></th>{s.months.map(c=><td class={`s${shade(c,total)}`}><span class="r20-sr">{Math.round(c/total*100)}%</span></td>)}</tr>;})}</tbody></table></div>
+<p class="r20-key" aria-hidden="true"><span><b class="s1"></b>Under 10% of records</span><span><b class="s2"></b>10 to 25%</span><span><b class="s3"></b>25% or more</span></p>
+<p class="source-note">iNaturalist records from Ohio, Pennsylvania, Michigan, New York, Ontario, Indiana and West Virginia, checked {checked}. People go out more in some months than others, which shapes these patterns. Numbers {species.filter(s=>sum(s.months)<=25).map(s=>s.n).join(', ').replace(/, (\d+)$/,' and $1')} rest on 25 or fewer records.</p></div></section>
+
+<section class="wrap section" id="plans"><p class="kicker">02 / SIX WAYS TO SEARCH</p><div class="section-heading"><h2>One plan for each <em>kind of place.</em></h2></div>
+<div class="r20-plans">{score.map(p=><article><h3>{p.name}</h3><p>{p.idea}</p><p>{parts(p.how).map((t,i)=>i%2?<i>{t}</i>:t)}</p><p class="r20-test"><strong>What it tests:</strong> {p.test}</p><p class="r20-small"><strong>Species:</strong> {p.list.map((s,i)=><>{i>0&&', '}<a href={`#${slug(s.name)}`}><i>{s.name}</i></a></>)}</p>{p.scout&&<p class="r20-small"><strong>Scout on iNaturalist:</strong> {p.scout.map((t,i)=><>{i>0&&', '}<a href={`https://www.inaturalist.org/observations?place_id=${counties}&taxon_id=${t.taxon}`}>{t.label}</a></>)}</p>}</article>)}</div></section>
+
+<section class="wrap section r20-species" id="species"><p class="kicker">03 / THE LIST</p><div class="section-heading"><h2>The twenty, <em>one by one.</em></h2><p class="lead">Few records doesn’t prove a fungus is rare. Some of these are probably overlooked. “Odds” is our judgment, made before the season.</p></div>
+<div class="r20-cards">{species.map(s=><article id={slug(s.name)}>
+<div class="r20-photos">{s.photos.map((p,i)=><Photo src={file(s.name,i)} alt={p.alt} loading="lazy" decoding="async" display={300} />)}</div>
+<p class="r20-credit">{s.photos.map((p,i)=><>{i>0&&' '}{i===0?'Left':'Right'}: {p.by}, <a href={licenses[p.license]}>{p.license}</a>, <a href={`https://www.inaturalist.org/observations/${p.obs}`}>{p.place}</a>.</>)} Cropped.</p>
+<h3><span>{s.n}</span> <i>{s.name}</i>{s.group&&' group'}</h3>{s.common&&<p class="r20-common">{s.common[0].toUpperCase()+s.common.slice(1)}</p>}
+<dl><div><dt>Fruiting window</dt><dd><strong>{s.window}</strong></dd></div><div><dt>Where</dt><dd>{parts(s.where).map((t,i)=>i%2?<i>{t}</i>:t)}</dd></div><div><dt>Looks like</dt><dd>{parts(s.look).map((t,i)=>i%2?<i>{t}</i>:t)}{s.unchecked&&<em class="r20-flag">Written mostly from photos. Not yet checked by someone who knows this species.</em>}</dd></div><div><dt>How we’ll search</dt><dd>{parts(s.search).map((t,i)=>i%2?<i>{t}</i>:t)}</dd></div>{s.proof&&<div><dt>Extra proof</dt><dd>{s.proof}</dd></div>}<div><dt>Local records</dt><dd><a href={`https://www.inaturalist.org/observations?place_id=${counties}&taxon_id=${s.taxon}`}>{s.records}</a>. {s.note}</dd></div><div><dt>Odds</dt><dd>{s.odds}</dd></div><div><dt>2027 result</dt><dd>{status(s.n)}</dd></div></dl></article>)}</div></section>
+
+<section class="mission" id="test"><div class="wrap section"><p class="kicker">04 / DID IT WORK?</p><div class="section-heading"><h2>Our guesses, <em>before the season.</em></h2></div><p class="lead">We’re writing these down now so we can’t adjust them later. At the end of 2027 we’ll compare them with what happened.</p>
+<div class="r20-scroll"><table class="snapshot"><caption class="r20-sr">Predicted and actual finds by odds</caption><thead><tr><th scope="col">Odds</th><th scope="col">Species</th><th scope="col">We expect</th><th scope="col">Found</th></tr></thead><tbody>{byOdds.map(t=><tr><td>{t.odds}<small>{t.note}</small></td><td>{t.of}</td><td>{t.find?`${t.find} or more`:'0'}</td><td>{t.found}</td></tr>)}</tbody></table></div>
+<h3>Scoreboard by plan</h3>
+<div class="r20-scroll" tabindex="0" role="region" aria-label="Scoreboard by plan"><table class="snapshot r20-score"><thead><tr><th scope="col">Plan</th><th scope="col">Species</th><th scope="col">We expect</th><th scope="col">Found</th><th scope="col">Searches</th><th scope="col"><NeoTerm term="Person-hours" id="person-hours">The number of people multiplied by the hours each one searched. Three people for two hours is six person-hours.</NeoTerm></th><th scope="col">Hours per find</th></tr></thead><tbody>{score.map(p=><tr><td>{p.name}</td><td>{p.list.length}</td><td>{p.expect?`${p.expect} or more`:'0'}</td><td>{p.found}</td><td>{p.visits}</td><td>{p.hours}</td><td>{p.rate}</td></tr>)}</tbody></table></div>
+<p class="source-note">{searches.length?`${searches.length} searches logged so far.`:'No searches logged yet.'} {chanceFinds.length} found by chance, outside any plan.</p>
+<div class="r20-rules"><div><h3>What counts as found</h3><p>It’s on iNaturalist with clear photos of the top, underside, base and surroundings, and someone other than the finder agrees with the name. Numbers {species.filter(s=>s.proof).map(s=>s.n).join(', ').replace(/, (\d+)$/,' and $1')} need extra proof.</p></div><div><h3>What counts as a miss</h3><p>We call it a miss only after at least {fairTry.visits} searches and {fairTry.hours} person-hours in the right months. Less than that and we haven’t tested the plan.</p></div><div><h3>Finds by chance</h3><p>We’ll count these separately. If more turn up by chance than by plan, that’s worth knowing.</p></div></div></div></section>
+
+<section class="wrap section" id="help"><p class="kicker">05 / TAKE PART</p><div class="section-heading"><h2>Search well, <em>and leave the place as it was.</em></h2></div><div class="starts"><article><h3>Log every search</h3><p>Send the date, county, plan, number of people and time spent, even when you find nothing. A missing mushroom and a missed mushroom look the same without it.</p><a class="text-link" href={logMail}>Email a search log</a></article><article><h3>Ask before collecting</h3><p>Photos are enough to start. Collect only where the landowner or park allows it. Cleveland Metroparks requires a permit.</p><a class="text-link" href="https://www.clevelandmetroparks.com/about/cleveland-metroparks-organization/policies-procedures/permits/research-and-collections-permit-information">Cleveland Metroparks permits</a></article><article><h3>Protect the spot</h3><p>Stay on boardwalks in bogs, because trampling damages sphagnum. Set the iNaturalist location to obscured for anything on this list, and don’t post exact places.</p></article></div>
+<p class="source-note">Northeast Ohio here means 19 counties: Ashland, Ashtabula, Carroll, Columbiana, Cuyahoga, Geauga, Harrison, Holmes, Jefferson, Lake, Lorain, Mahoning, Medina, Portage, Stark, Summit, Trumbull, Tuscarawas and Wayne. iNaturalist counts were checked on {checked}, and many of those identifications are unconfirmed. Older specimens are from herbarium records on <a href="https://www.gbif.org">GBIF</a>. Numbers 1 to 18 are on the <a href="/neo-myco/ohio-fungi/">Ohio list</a> from Django Grootmyers’ 2021 thesis. Numbers 19 and 20 are not. Red List status is from the IUCN pages for <a href="https://redlist.info/iucn/species_view/332165/"><i>Hygrocybe</i></a>, <a href="https://redlist.info/iucn/species_view/271947/"><i>Baeospora</i></a>, <a href="https://redlist.info/iucn/species_view/293748"><i>Boletopsis</i></a> and <a href="https://redlist.info/iucn/species_view/463649/"><i>Porpolomopsis</i></a>. Descriptions draw on <a href="https://www.mushroomexpert.com/">MushroomExpert</a>, Wikipedia and iNaturalist. Nothing here is advice about eating them.</p></section>
+</NeoMyco>
+<style is:global>
+.r20-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.r20-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:64px;align-items:center;padding-top:44px}
+.r20-top h1{font-size:clamp(42px,5vw,68px)}
+.r20-top h1 em{color:var(--accent)}
+.r20-mosaic{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.r20-mosaic img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.r20-mosaic figcaption{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.r20-scroll{overflow-x:auto;position:relative}
+.r20-scroll:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.r20-cal{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-size:15px}
+.r20-cal th{font-weight:400}
+.r20-cal th:first-child{width:270px;text-align:left;padding:4px 10px 4px 0}
+.r20-cal thead th{font-weight:600;font-size:13px}
+.r20-cal abbr{text-decoration:none}
+.r20-cal td{position:relative;height:28px}
+.r20-cal .s0{background:#ebe7de}.s1{background:#f2cdb9}.s2{background:#dc8159}.s3{background:#a5380c}
+#when .source-note,#test .source-note,#help .source-note{font-size:12px}
+.r20-key{display:flex;flex-wrap:wrap;gap:8px 24px;margin:16px 0 0;font-size:14px}
+.r20-key b{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-4px}
+.r20-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 56px}
+.r20-plans article{border-top:3px solid var(--ink);padding-top:20px}
+.r20-plans p{margin-bottom:12px}
+.r20-plans .r20-test{border-left:3px solid var(--accent);padding-left:16px}
+.r20-small{font-size:14px}
+.r20-species{padding-top:0}
+.r20-species .lead{max-width:760px}
+.r20-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:64px 48px}
+.r20-cards article{scroll-margin-top:20px;min-width:0}
+.r20-photos{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.r20-photos img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.r20-credit{font-size:12px;line-height:1.6;color:var(--muted);margin:8px 0 20px}
+.r20-cards h3{font-size:30px;margin-bottom:4px}
+.r20-cards h3 span{color:var(--accent)}
+.r20-common{margin:0}
+.r20-cards dl{margin:16px 0 0;border-top:1px solid var(--ink)}
+.r20-cards dl div{display:grid;grid-template-columns:128px minmax(0,1fr);gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.55}
+.r20-cards dt{font-weight:600}
+.r20-cards dd{margin:0}
+.r20-flag{display:block;margin-top:6px;font-style:normal;font-size:14px;color:var(--accent)}
+.snapshot td small{display:block;font-size:14px;color:var(--muted);margin-top:3px}
+#test .snapshot{margin-bottom:44px}
+#test .snapshot.r20-score{min-width:760px;margin-bottom:12px}
+#test .r20-score thead .neo-term-tip{left:auto;right:0;text-align:left}
+.r20-rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin-top:44px}
+.r20-rules p{margin:0}
+@media(max-width:900px){.r20-top,.r20-cards,.r20-rules{grid-template-columns:minmax(0,1fr);gap:40px}.r20-plans{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.r20-cal{border-spacing:2px;font-size:12px}.r20-cal th:first-child{width:118px;padding-right:4px;line-height:1.25;overflow-wrap:anywhere}.r20-cal td{height:32px}.r20-cards dl div{grid-template-columns:minmax(0,1fr);gap:2px}}
+</style>
