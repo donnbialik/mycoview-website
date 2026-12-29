@@ -126,7 +126,7 @@ h1 em,h2 em{font-style:normal}
 .year-one .lead{max-width:760px}
 .projects{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
 .projects li{border:1px solid #6b6862;padding:26px;display:flex;flex-direction:column}
-.projects li.open{border:2px dashed #ff9a66}
+.projects li.open{border:2px dashed #ff9a66;grid-column:1/-1}
 .projects h3{font-size:30px}
 .project-n{font-size:14px;font-weight:600;margin-bottom:12px}
 .projects .text-link{margin-top:auto;align-self:flex-start}
