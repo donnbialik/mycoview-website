@@ -2,7 +2,7 @@
 
 The code behind [mycoview.com](https://mycoview.com): field guides, research tools and stories about fungi, plus the NEO Myco club pages. The site is live. Merging to `main` publishes it.
 
-mycogeeky.com is a separate site and isn't built from this repository, although some names here (the package and the hosting project) still say "mycogeeky".
+mycogeeky.com is a separate site and isn't built from this repository, although the hosting project on Cloudflare is still named "mycogeeky-website".
 
 ## Run it locally
 

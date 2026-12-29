@@ -25,7 +25,7 @@ function index() {
     api_version: API_VERSION,
     status: 'pilot: experimental, may change before 1.0.0; see the deprecation policy before building on it',
     response_schema: RESPONSE_SCHEMA,
-    documentation: 'https://github.com/donnbialik/mycoview-website/blob/main/docs/api/DEVELOPER-GUIDE.md',
+    documentation: 'https://github.com/mycogeeky/mycoview-website/blob/main/docs/api/DEVELOPER-GUIDE.md',
     openapi: `${PREFIX}/openapi.json`,
     endpoints: [
       { method: 'GET', path: `${PREFIX}/ecology/site`, summary: 'Mapped vegetation type and soil at one coordinate (United States).' },
@@ -40,7 +40,7 @@ function index() {
       ],
     },
     evidence_kinds: EVIDENCE_KINDS,
-    feedback: 'https://github.com/donnbialik/mycoview-website/issues/new/choose',
+    feedback: 'https://github.com/mycogeeky/mycoview-website/issues/new/choose',
     access: 'Free and anonymous. No key. Please keep to a few requests a second and cache what you fetch.',
   }, 200, { cacheSeconds: 300 });
 }

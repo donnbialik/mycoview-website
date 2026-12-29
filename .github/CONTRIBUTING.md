@@ -22,7 +22,7 @@ question, a method, a reference, a known-answer dataset, a doubt about a result.
 | Fix unclear documentation | Issue: *Documentation improvement* |
 | Float an early idea or ask a question | Discussions |
 
-Start at <https://github.com/donnbialik/mycoview-website/issues/new/choose>.
+Start at <https://github.com/mycogeeky/mycoview-website/issues/new/choose>.
 
 ## How scientific changes are handled
 

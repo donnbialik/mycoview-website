@@ -22,7 +22,7 @@ let treeId = linkId;
 const DOCUMENTED = new Set(['type', 'published', 'expert_vouchered', 'expert_unvouchered']);
 const PROV_SHORT = { type: 'type', published: 'published', expert_vouchered: 'expert + specimen', expert_unvouchered: 'expert', sequence_derived: 'named from DNA', pipeline_override: 'tool', unknown: 'unknown', added: 'added sequence' };
 const COLORS = { dropped: '#c4c4c4', agrees: '#6fa53a', review: '#d62728', use: '#2e7d32', rename: '#e67e22', exclude: '#8c8c8c', unsure: '#9c6ade', documented: '#1f5fa8', added: '#c2185b', moved: '#b8860b' };
-const DOCS = 'https://github.com/donnbialik/mycoview-placement/blob/main/docs/reading-a-result.md';
+const DOCS = 'https://github.com/mycogeeky/mycoview-placement/blob/main/docs/reading-a-result.md';
 let me, meta, bundle, tips = {}, review = {}, answers = { mine: {}, tips: {} }, viewer, order = [], openTip = null, openClade = null, zones = [];
 let canRetract = false, addedJobs = [], drawnNewick = null, addedNote = '';
 let moved = new Set();            // tips whose carried answer (given on an earlier revision) now sits among other neighbours

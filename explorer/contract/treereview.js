@@ -1,5 +1,5 @@
 // Data contract between the MycoView placement engine and the website for reviewer trees: mv-tree-review/1.
-// One JSON file per reference tree, made by scripts/export_tree_review.py in github.com/donnbialik/mycoview-placement.
+// One JSON file per reference tree, made by scripts/export_tree_review.py in github.com/mycogeeky/mycoview-placement.
 // It holds the tree (Newick, tips named by tip label), one row per tip, and the tips that NEED REVIEW: GenBank records
 // whose name rests on nothing independent (provenance "unknown"), so the engine cannot tell whether they are useful.
 // Reviewers open the tree at /explorer/tree/?id=<id>, click a red tip, read why it was flagged, and answer.

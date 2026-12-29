@@ -13,7 +13,7 @@ paid Apple Developer Program, as does TestFlight and the App Store.
 2. **Sign in:** Xcode → Settings → Accounts → **+** → Apple Account. Your normal Apple ID is fine; Xcode shows it as
    "Your Name (Personal Team)".
 3. **Get the project:** clone this repo (GitHub Desktop works, or Terminal:
-   `git clone https://github.com/donnbialik/mycogeeky-website.git`).
+   `git clone https://github.com/mycogeeky/mycoview-website.git`).
 4. **Open** `apps/rain-pockets-ios/ios/App/App.xcodeproj` in Xcode. The first open downloads Capacitor through
    Swift Package Manager; wait for "Resolving packages" to finish.
 5. **Signing:** click **App** in the left sidebar → target **App** → **Signing & Capabilities** → Team: your

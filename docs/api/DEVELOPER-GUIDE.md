@@ -253,6 +253,6 @@ Cite the method's original papers (in `references`) and MycoView with the `api_v
 ## Feedback
 
 Everything goes through GitHub so it stays public and attributable:
-[open an issue](https://github.com/donnbialik/mycoview-website/issues/new/choose) (feature request, scientific
+[open an issue](https://github.com/mycogeeky/mycoview-website/issues/new/choose) (feature request, scientific
 methodology proposal, validity or statistical concern, bug, data-quality issue, integration request, data-source
 request, documentation). You do not need to write code to shape MycoView. See [CONTRIBUTING](../../.github/CONTRIBUTING.md).

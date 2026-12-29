@@ -26,7 +26,7 @@
 
   K.ENDPOINTS = {
     statcan: 'https://geo.statcan.gc.ca/geo_wa/rest/services/2021/Cartographic_boundary_files/MapServer/',
-    tiles: 'https://raw.githubusercontent.com/donnbialik/mycoview-website/canada-parks/v1/',
+    tiles: 'https://raw.githubusercontent.com/mycogeeky/mycoview-website/canada-parks/v1/',
   };
   K.LAYER_INFO = {
     provinces: 'Statistics Canada 2021 cartographic boundary file, provinces and territories (generalized 0.002°)',

@@ -1,4 +1,4 @@
-// Contracts between the website and the placement engine (github.com/donnbialik/mycoview-placement), which runs on
+// Contracts between the website and the placement engine (github.com/mycogeeky/mycoview-placement), which runs on
 // the analysis computer and collects jobs from the website (see explorer/server/placementjobs.js).
 //
 //   mv-placement-job/1     what the website hands the engine: the sequences and the options a person chose.
