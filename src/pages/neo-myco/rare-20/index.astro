@@ -9,7 +9,7 @@ const counties='656,1433,1183,2408,1438,220,1690,1691,2988,1135,222,1184,1298,14
 const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const slug=(name:string)=>name.toLowerCase().replace(/ /g,'-');
 const file=(name:string,i:number)=>`rare20-${slug(name)}-${i+1}.jpg`;
-const licenses={'CC0':'https://creativecommons.org/publicdomain/zero/1.0/','CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/','CC BY-SA 4.0':'https://creativecommons.org/licenses/by-sa/4.0/'};
+const licenses={'CC0':'https://creativecommons.org/publicdomain/zero/1.0/','CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/','CC BY-SA 4.0':'https://creativecommons.org/licenses/by-sa/4.0/','CC BY-NC 4.0':'https://creativecommons.org/licenses/by-nc/4.0/'};
 // Text between asterisks is a scientific name, set in italics.
 const parts=(text='')=>text.split('*');
 const sum=(list:number[])=>list.reduce((a,b)=>a+b,0);
