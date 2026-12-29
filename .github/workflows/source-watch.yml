@@ -1,0 +1,54 @@
+name: Source watch
+# Every day: are the outside data services the tools depend on still usable from a visitor's browser?
+# Opens (or updates) one GitHub issue when something breaks, and closes it when everything works again.
+on:
+  schedule:
+    - cron: '37 11 * * *' # 6:37 am Eastern Standard Time
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  issues: write
+concurrency: source-watch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Check every source
+        id: check
+        run: |
+          set +e
+          node scripts/source-watch/check.mjs --report "$RUNNER_TEMP/report.md"
+          code=$?
+          # No report means the checker itself crashed: fail the run, and leave any open issue alone.
+          [ -f "$RUNNER_TEMP/report.md" ] || exit 1
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "broken=$code" >> "$GITHUB_OUTPUT"
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          BROKEN: ${{ steps.check.outputs.broken }}
+        run: |
+          title="A data source the tools use has stopped working"
+          report="$RUNNER_TEMP/report.md"
+          n=$(gh issue list --state open --author "app/github-actions" --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ "$BROKEN" = "1" ]; then
+            if [ -z "$n" ]; then
+              { echo "@$OWNER"; echo; cat "$report"; } > "$RUNNER_TEMP/body.md"
+              gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            else
+              # Comment (which notifies) only when the list of broken sources changes.
+              old=$(gh issue view "$n" --json body --jq .body | grep '^| ' | cut -d'|' -f2 | sort)
+              new=$(grep '^| ' "$report" | cut -d'|' -f2 | sort)
+              { echo "@$OWNER"; echo; cat "$report"; } > "$RUNNER_TEMP/body.md"
+              gh issue edit "$n" --body-file "$RUNNER_TEMP/body.md"
+              if [ "$old" != "$new" ]; then gh issue comment "$n" --body-file "$RUNNER_TEMP/body.md"; fi
+            fi
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --comment "Every source is working again."
+          fi
