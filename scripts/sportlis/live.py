@@ -3,7 +3,7 @@ month at every 3 km cell -> small PNG tiles the app can read for any spot.  Writ
 Percentile 0-100 is stored as the pixel value (grayscale); 255 = no data (water, outside the US)."""
 import json, os, sys, time, urllib.request, datetime as dt, numpy as np, eccodes, zlib, struct
 BASE = 'https://nssrgeo.ndc.nasa.gov/SPoRT/modeling/lis/conus3km/nwp/'
-CLIM = 'https://github.com/donnbialik/mycogeeky-website/releases/download/soil-climatology/clim_{m:02d}.npz'
+CLIM = 'https://github.com/mycogeeky/mycoview-website/releases/download/soil-climatology/clim_{m:02d}.npz'
 get = lambda u, t=180: urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'MycoView Rain Pockets (mycoview.com)'}), timeout=t).read()
 now = dt.datetime.now(dt.timezone.utc)
 names = [x['filename'] for x in json.loads(get(BASE + '?format=json'))['directory_listing'] if x['filename'].startswith('sportlis_conus3km_model_')]

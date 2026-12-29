@@ -15,7 +15,7 @@
 (() => {
 'use strict';
 const RP = (typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));
-const SOIL = 'https://raw.githubusercontent.com/donnbialik/mycoview-website/soil-data/soil/latest/';
+const SOIL = 'https://raw.githubusercontent.com/mycogeeky/mycoview-website/soil-data/soil/latest/';
 const METEO = 'https://api.open-meteo.com/v1/forecast';
 const ymdUTC = d => d.toISOString().slice(0, 10);
 const addD = (s, n) => ymdUTC(new Date(Date.parse(s + 'T12:00:00Z') + n * 864e5));

@@ -8,7 +8,7 @@ the Explorer:
 * `/explorer/sources/`: the library of files from published studies (trees, alignments, specimen tables), each kept
   with its citation. Everyone signed in can list and download; only the owner adds or withdraws.
 
-The analysis itself runs in the placement engine, [donnbialik/mycoview-placement](https://github.com/donnbialik/mycoview-placement),
+The analysis itself runs in the placement engine, [mycogeeky/mycoview-placement](https://github.com/mycogeeky/mycoview-placement),
 on the analysis computer (Donn's Mac Studio for now). Code: `explorer/server/placementjobs.js`, contracts in
 `explorer/contract/placement.js`, tests in `explorer/tests/placementjobs.test.mjs`.
 

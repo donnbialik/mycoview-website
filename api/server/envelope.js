@@ -6,7 +6,7 @@
 
 export const RESPONSE_SCHEMA = 'mycoview-response/1';
 export const API_VERSION = '1.0.0-pilot.2';
-export const SOURCE_REPO = 'https://github.com/donnbialik/mycoview-website';
+export const SOURCE_REPO = 'https://github.com/mycogeeky/mycoview-website';
 
 // What kind of claim a value is. A response labels every result field with one of these (evidence.fields),
 // so a consumer can tell a count from an estimate from a rule of thumb. Order runs from least to most inferred;

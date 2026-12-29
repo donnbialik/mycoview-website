@@ -206,7 +206,7 @@ export async function buildPackage({ bundle, meta = {}, tipOutcomes = {}, alignm
   }
   add('methods.md', methodsText(bundle), 'a methods paragraph to edit: each step with program, version, settings and citation, the exact commands, and a reference list');
   if (svg) add('figure.svg', svg, 'the tree as drawn on the page when downloaded (vector; opens in Illustrator, Inkscape or a browser, and prints to PDF)');
-  add('credits.md', [`# Credits`, '', ...(bundle.credits || []).map(c => `- ${c}`), `- Package: MycoView (${site}); placement and tree pipeline: https://github.com/donnbialik/mycoview-placement`, ''].join('\n'),
+  add('credits.md', [`# Credits`, '', ...(bundle.credits || []).map(c => `- ${c}`), `- Package: MycoView (${site}); placement and tree pipeline: https://github.com/mycogeeky/mycoview-placement`, ''].join('\n'),
     'every program, method and data source used, to cite or acknowledge');
   const counts = reviewCounts(bundle, tipOutcomes);
   files.unshift({ name: `${dir}/README.md`, data: readme(bundle, meta, [['README.md', 'this file'], ...list, ['checksums.sha256', 'a SHA-256 for every file']], counts, site) });

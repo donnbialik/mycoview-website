@@ -41,7 +41,7 @@ function assertEnvelope(b) {
   for (const v of Object.values(b.evidence.fields)) { assert.ok(EVIDENCE_KINDS[v.kind]); assert.notEqual(v.kind, 'validated_conclusion', 'no pilot result may claim validation'); }
   assert.ok(b.interpretation.means.length && b.interpretation.does_not_mean.length, 'says what results mean and do not mean');
   assert.ok(b.limitations.length && b.references.length && b.provenance.sources.length);
-  assert.ok(b.reproducibility.engine_source.startsWith('https://github.com/donnbialik/mycoview-website/'));
+  assert.ok(b.reproducibility.engine_source.startsWith('https://github.com/mycogeeky/mycoview-website/'));
 }
 const strip = ({ status, retrieved_at, cache, ...rest }) => rest;
 const relayValues = ({ available, ...rest }) => rest;

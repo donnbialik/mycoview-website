@@ -1,7 +1,7 @@
 // Where the placement engine put a sequence on a reference tree (the optional tree_position of a query in
 // mv-placement-result/1), and how the reviewer tree viewer draws it.
 //
-// The engine (github.com/donnbialik/mycoview-placement, scripts/place_queries.py) places a sequence with EPA-ng on the
+// The engine (github.com/mycogeeky/mycoview-placement, scripts/place_queries.py) places a sequence with EPA-ng on the
 // genus's reference tree. Its best spot is a branch of that tree. A branch is named here by the tips on one side of it
 // (side_tips, the smaller side), so the viewer can find the same branch in its own drawing however the tree is rooted:
 //

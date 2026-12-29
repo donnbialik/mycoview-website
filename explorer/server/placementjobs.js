@@ -6,7 +6,7 @@
 //     Cloudflare Access with a SERVICE TOKEN (a machine login made in the Cloudflare dashboard). Nothing reaches into
 //     the Mac: it only calls out, so no tunnel or open port is needed for jobs. Its token's Client ID must equal
 //     env.WORKER_CLIENT_ID; without that variable the worker endpoints refuse everything (fail closed).
-//  3. The engine (github.com/donnbialik/mycoview-placement) runs, then posts a result in mv-placement-result/1. The
+//  3. The engine (github.com/mycogeeky/mycoview-placement) runs, then posts a result in mv-placement-result/1. The
 //     website refuses a result whose verdicts do not show their evidence and provenance, or that does not credit its
 //     methods (explorer/contract/placement.js).
 //

@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const RP = window.RP = window.RP || {};
-const SOIL = 'https://raw.githubusercontent.com/donnbialik/mycogeeky-website/soil-data/soil/latest/';
+const SOIL = 'https://raw.githubusercontent.com/mycogeeky/mycoview-website/soil-data/soil/latest/';
 let META = null, metaT = 0;
 const tiles = new Map();
 /* ---------- soil percentile from the NASA tiles ---------- */
