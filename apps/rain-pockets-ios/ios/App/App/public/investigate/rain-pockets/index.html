@@ -26,6 +26,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://services.arcgisonline.com">
 <link rel="preconnect" href="https://mesonet.agron.iastate.edu">
+<link rel="preconnect" href="https://iem.weather.im">
 <link rel="preload" as="script" href="/vendor/leaflet/leaflet.js">
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <style>
@@ -394,8 +395,11 @@ const LUT = new Float32Array(256);
 for (let i = 0; i < 256; i++) LUT[i] = i === 255 ? NaN : i <= 100 ? i * 0.25 : i <= 180 ? 25 + (i - 100) * 1.25 : 125 + (i - 180) * 5;
 
 /* ---------- PNG download and decode (decode runs in a background worker) ---------- */
+// IEM moved its archive to iem.weather.im (seen Dec 2026). The redirect from the old address has no CORS header, so browsers block it:
+// ask the new address directly, and try the old one only if the new one can't be reached.
+const ARCH = 'https://iem.weather.im';
 async function fetchBytes(url, onBytes) {
-  const r = await fetch(url);
+  const r = await fetch(url).catch(e => { if (url.startsWith(ARCH)) return fetch(url.replace(ARCH, IEM)); throw e; });
   if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
   const total = +r.headers.get('content-length') || 0;
   if (!r.body || !total) { const b = new Uint8Array(await r.arrayBuffer()); onBytes(b.length, b.length); return b; }
@@ -445,7 +449,7 @@ function readWindows(bytes, wins) {
 
 /* ---------- which files make up a period ---------- */
 const liveUrl = h => `${IEM}/data/gis/images/4326/mrms/p${h}h`;
-const archUrl = (h, end) => { const y = end.getUTCFullYear(), m = pad(end.getUTCMonth() + 1), d = pad(end.getUTCDate()); return `${IEM}/archive/data/${y}/${m}/${d}/GIS/mrms/p${h}h_${y}${m}${d}${pad(end.getUTCHours())}00.png`; };
+const archUrl = (h, end) => { const y = end.getUTCFullYear(), m = pad(end.getUTCMonth() + 1), d = pad(end.getUTCDate()); return `${ARCH}/archive/data/${y}/${m}/${d}/GIS/mrms/p${h}h_${y}${m}${d}${pad(end.getUTCHours())}00.png`; };
 function blocksBack(end, hours) { // cover `hours` ending at `end` with archived 72/48/24 h files, then hourly files for the rest
   const out = []; let t = end.getTime(), rem = Math.round(hours);
   for (const h of [72, 48, 24]) while (rem >= h) { out.push({ h, end: new Date(t) }); t -= h * HOUR; rem -= h; }
@@ -538,7 +542,7 @@ async function refresh(force) {
   const gen = ++S.gen;
   let plan; try { plan = await planFor(S.pid); } catch (e) { pill(e.message); setChip('fail', 'not reachable'); return; }
   if (gen !== S.gen) return; S.plan = plan; $('#winLine').textContent = `${niceDate(plan.start, true)} – ${niceDate(plan.end, true)}`;
-  const files = plan.files, H = Math.floor((want.r1 - want.r0) / want.s) + 1, W = Math.floor((want.c1 - want.c0) / want.s) + 1, sum = new Float32Array(H * W), prog = files.map(() => 0), missing = [];
+  const files = plan.files, H = Math.floor((want.r1 - want.r0) / want.s) + 1, W = Math.floor((want.c1 - want.c0) / want.s) + 1, sum = new Float32Array(H * W), prog = files.map(() => 0), missing = [], failed = [];
   const show = () => gen === S.gen && pill(`Loading ${plan.label.toLowerCase()} of radar${files.length > 1 ? ` (${files.length} files)` : ''}…`, prog.reduce((a, b) => a + b, 0) / files.length);
   show(); let next = 0, ok = 0;
   const work = async () => { while (next < files.length) { const i = next++, f = files[i];
@@ -546,13 +550,13 @@ async function refresh(force) {
       if (!bytes) { bytes = await fetchBytes(f.url, (g, t) => { prog[i] = 0.8 * g / t; show(); }); if (!f.live) cacheBytes(f.url, bytes); else cacheBytes(f.url + '@' + f.end.getTime(), bytes); }
       if (gen !== S.gen) return;
       const [idx] = await readWindows(bytes, [want]); for (let k = 0; k < idx.length; k++) sum[k] = Number.isNaN(sum[k]) ? NaN : sum[k] + LUT[idx[k]]; ok++;
-    } catch (e) { if (e.status === 404 && !f.live) missing.push(f); else if (gen === S.gen) { pill(`Couldn’t read the radar files (${e.message}). Try again in a minute.`); setChip('fail', 'not reachable'); } }
+    } catch (e) { if (e.status === 404 && !f.live) missing.push(f); else failed.push(f); }
     prog[i] = 1; show(); } };
   await Promise.all([work(), work(), work()]);
   if (gen !== S.gen) return;
-  if (!ok) { pill('IEM has no radar files for that time yet.'); return; }
-  setChip('live', 'updated ' + niceDate(plan.end, true));
-  S.grid = { pid: S.pid, planKey: planKey(), ...want, H, W, sum, missing, plan };
+  if (!ok) { if (failed.length) { pill('Couldn’t read the radar files. Try again in a minute.'); setChip('fail', 'not reachable'); } else pill('IEM has no radar files for that time yet.'); return; }
+  if (failed.length) setChip('fail', 'incomplete'); else setChip('live', 'updated ' + niceDate(plan.end, true));
+  S.grid = { pid: S.pid, planKey: planKey(), ...want, H, W, sum, missing, failed, plan };
   pill(null); await drawRain(); afterGrid();
 }
 const clamp = v => ({ r0: Math.max(0, v.r0), r1: Math.min(GRID.h - 1, v.r1), c0: Math.max(0, v.c0), c1: Math.min(GRID.w - 1, v.c1) });
@@ -615,6 +619,7 @@ function findPockets() {
     return `<div class="pk"><span class="n">${k + 1}</span><div><span class="v">${fmtR(p.v)}</span> <span class="s">+${fmtR(p.above)} above typical</span><div class="s">${near ? esc(near) : ll}</div></div>
       <div class="acts"><a href="#" class="zoomto" data-lat="${p.lat}" data-lon="${p.lon}">Zoom in</a><a href="#" class="savespot" data-lat="${p.lat.toFixed(5)}" data-lon="${p.lon.toFixed(5)}" data-name="Rain pocket ${esc(near ? near : ll)}">Save spot</a><a href="/investigate/plan-a-visit/?lat=${p.lat.toFixed(5)}&lng=${p.lon.toFixed(5)}&label=${encodeURIComponent('Rain pocket ' + (k + 1))}" target="_blank" rel="noopener">Plan a Visit</a><a href="https://www.inaturalist.org/observations?lat=${p.lat.toFixed(5)}&lng=${p.lon.toFixed(5)}&radius=2&taxon_id=47170" target="_blank" rel="noopener">iNat fungi</a></div></div>`; }).join('');
   const w = []; const cnt = pm ? pm.n - pm.miss : vals.length, tot = pm ? pm.n : (i1 - i0 + 1) * (j1 - j0 + 1); if (tot && cnt / tot < 0.97 && cnt / tot > 0.05) w.push(`Radar couldn’t see ${Math.round(100 * (1 - cnt / tot))}% of ${pm ? 'this place' : 'this view'}; those areas are blank, not dry.`);
+  if (g.failed.length) w.push(`${g.failed.length} of ${g.plan.files.length} radar files couldn’t be read, so these totals leave out ${g.failed.reduce((a, f) => a + f.h, 0)} of ${g.plan.hours} hours. Reload to try again.`);
   if (g.missing.length) w.push(`IEM is missing ${g.missing.length} file${g.missing.length > 1 ? 's' : ''} in this period; totals may be low.`);
   // judge the season of the period on screen (a past-date replay of September isn't cold season), from the middle of the period
   const mid = S.plan ? new Date((+S.plan.start + +S.plan.end) / 2) : new Date(), m = mid.getMonth();

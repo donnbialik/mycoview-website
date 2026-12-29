@@ -263,10 +263,12 @@ async function loadRadar(list, onProg) {
   const wins = inGrid.map(s => { const r = Math.round((GRID.lat0 - s.lat) / GRID.d), c = Math.round((s.lon - GRID.lon0) / GRID.d); return { r0: r - 1, r1: r + 1, c0: c - 1, c1: c + 1 }; });
   const files = [{ url: liveUrl(24) + '.png', to: ['d1'] }, { url: liveUrl(72) + '.png', to: ['d7'] }].concat(blocksBack(new Date(end - 72 * HOUR), 96).map(b => ({ url: archUrl(b.h, b.end), to: ['d7'] })));
   const acc = { d1: inGrid.map(() => 0), d7: inGrid.map(() => 0) }, prog = files.map(() => 0);
-  await Promise.all(files.map(async (f, i) => { const bytes = await fetchBytes(f.url, (g, t) => { prog[i] = g / t; onProg(prog.reduce((a, b) => a + b, 0) / files.length); });
-    const outs = await readWindows(bytes, wins); outs.forEach((o, k) => { const v = LUT[o[4]]; f.to.forEach(t => { acc[t][k] = Number.isNaN(acc[t][k]) || Number.isNaN(v) ? NaN : acc[t][k] + v; }); }); }));
+  let failed = 0; // a file that can't be read blanks only the totals that need it
+  await Promise.all(files.map(async (f, i) => { try { const bytes = await fetchBytes(f.url, (g, t) => { prog[i] = g / t; onProg(prog.reduce((a, b) => a + b, 0) / files.length); });
+    const outs = await readWindows(bytes, wins); outs.forEach((o, k) => { const v = LUT[o[4]]; f.to.forEach(t => { acc[t][k] = Number.isNaN(acc[t][k]) || Number.isNaN(v) ? NaN : acc[t][k] + v; }); }); } catch (e) { failed++; f.to.forEach(t => acc[t].fill(NaN)); } }));
+  if (failed === files.length) throw new Error('radar not reachable');
   const v = {}; inGrid.forEach((s, k) => { v[s.id] = { d1: acc.d1[k] / 25.4, d7: acc.d7[k] / 25.4 }; });
-  store.set('rain.boardRadar', { key, v }); return Object.assign(v, { _end: end });
+  if (!failed) store.set('rain.boardRadar', { key, v }); return Object.assign(v, { _end: end });
 }
 function flagsFor(sm, f) {
   const out = [];
@@ -371,7 +373,7 @@ async function renderBoard() {
   const list = spots.slice(), sums = new Map(), raws = new Map(), conds = new Map();
   const drawRows = () => {
     const rows = list.filter(s => !group || s.group === group).map(s => ({ s, sm: sums.get(s.id), f: fc.get(s.id), r: radar && radar[s.id] }));
-    const key = { name: x => x.s.name.toLowerCase(), d7: x => -(x.r ? x.r.d7 : -1), soak: x => x.sm && x.sm.soakAgo != null ? x.sm.soakAgo : 1e9, soil: x => -(x.sm && x.sm.soil != null ? x.sm.soil : -99), fc: x => -(x.f ? x.f.days.slice(0, 7).reduce((a, d) => a + (d.p || 0), 0) : -1) }[sortKey];
+    const key = { name: x => x.s.name.toLowerCase(), d7: x => -(x.r && x.r.d7 >= 0 ? x.r.d7 : -1), soak: x => x.sm && x.sm.soakAgo != null ? x.sm.soakAgo : 1e9, soil: x => -(x.sm && x.sm.soil != null ? x.sm.soil : -99), fc: x => -(x.f ? x.f.days.slice(0, 7).reduce((a, d) => a + (d.p || 0), 0) : -1) }[sortKey];
     rows.sort((a, b) => { const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : 0; });
     $('#boardBody').onclick = e => { if (e.target.closest('a, button, input, select, summary, label, .mv-i')) return; const a = e.target.closest('tr') && e.target.closest('tr').querySelector('.nm a'); if (a) location.hash = a.getAttribute('href'); };
     $('#boardBody').innerHTML = rows.map(({ s, sm, f, r }) => `<tr>
