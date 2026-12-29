@@ -143,3 +143,5 @@ h1 em,h2 em{font-style:normal}
 .four-links{display:flex;flex-wrap:wrap;gap:12px 30px;margin:0 0 18px}
 .four-source{font-size:13px;color:#c9c5bc;margin:0}
 @media(max-width:700px){.four ol{grid-template-columns:minmax(0,1fr)}}
+.four-art{display:block;width:100%;height:300px;object-fit:contain;margin:10px 0 24px}
+@media(max-width:700px){.four-art{height:250px}}
