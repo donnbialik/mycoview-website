@@ -7,6 +7,9 @@ import { species, plans, searches, chanceFinds, targets, fairTry, inSeason } fro
 const checked='December 29, 2026';
 const counties='656,1433,1183,2408,1438,220,1690,1691,2988,1135,222,1184,1298,1405,296,1051,659,1407,2213';
 const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+// Seasons a species can be looked for in, for the filter above the list.
+const seasons:[string,string,number[]][]=[['winter','Winter',[12,1,2]],['spring','Spring',[3,4,5]],['summer','Summer',[6,7,8]],['fall','Fall',[9,10,11]]];
+const seasonsOf=(window:string)=>seasons.filter(([,,ms])=>ms.some(m=>inSeason(`2027-${String(m).padStart(2,'0')}-15`,window))).map(([id])=>id);
 const slug=(name:string)=>name.toLowerCase().replace(/ /g,'-');
 const file=(name:string,i:number)=>`rare20-${slug(name)}-${i+1}.jpg`;
 const licenses={'CC0':'https://creativecommons.org/publicdomain/zero/1.0/','CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/','CC BY-SA 4.0':'https://creativecommons.org/licenses/by-sa/4.0/','CC BY-NC 4.0':'https://creativecommons.org/licenses/by-nc/4.0/'};
@@ -42,16 +45,36 @@ const logMail='mailto:mycoview@mycoview.com?subject=Rare%2020%20search%20log&bod
 <div class="r20-plans">{score.map(p=><article><h3>{p.name}</h3><p>{p.idea}</p><p>{parts(p.how).map((t,i)=>i%2?<i>{t}</i>:t)}</p><p class="r20-test"><strong>What it tests:</strong> {p.test}</p><p class="r20-small"><strong>Species:</strong> {p.list.map((s,i)=><>{i>0&&', '}<a href={`#${slug(s.name)}`}><i>{s.name}</i></a></>)}</p>{p.scout&&<p class="r20-small"><strong>Scout on iNaturalist:</strong> {p.scout.map((t,i)=><>{i>0&&', '}<a href={`https://www.inaturalist.org/observations?place_id=${counties}&taxon_id=${t.taxon}`}>{t.label}</a></>)}</p>}</article>)}</div></section>
 
 <section class="wrap section r20-species" id="species"><p class="kicker">03 / THE LIST</p><div class="section-heading"><h2>The twenty, <em>one by one.</em></h2><p class="lead">Few records doesn’t prove a fungus is rare. Some of these are probably overlooked. “Odds” is our judgment, made before the season.</p></div>
-<div class="r20-cards">{species.map(s=><article id={slug(s.name)}>
+<div class="r20-tools" hidden><div class="r20-filter" role="group" aria-label="Show species by season"><button type="button" data-season="" aria-pressed="true">All 20</button>{seasons.map(([id,label])=><button type="button" data-season={id} aria-pressed="false">{label} <span>({species.filter(s=>seasonsOf(s.window).includes(id)).length})</span></button>)}</div><button type="button" class="r20-all">Close all</button><p class="r20-sr" role="status"></p></div>
+<div class="r20-cards">{species.map(s=><article id={slug(s.name)} data-seasons={seasonsOf(s.window).join(' ')}><details open><summary><span class="r20-thumb"><Photo src={file(s.name,0)} alt="" loading="lazy" decoding="async" display={96} /></span><span class="r20-title"><h3><span>{s.n}</span> <i>{s.name}</i>{s.group&&' group'}</h3>{s.common&&<span class="r20-common">{s.common[0].toUpperCase()+s.common.slice(1)}</span>}<span class="r20-peek">{s.window} · {status(s.n)}</span></span></summary>
 <div class="r20-photos">{s.photos.map((p,i)=><Photo src={file(s.name,i)} alt={p.alt} loading="lazy" decoding="async" display={300} />)}</div>
 <p class="r20-credit">{s.photos.map((p,i)=><>{i>0&&' '}{i===0?'Left':'Right'}: {p.by}, <a href={licenses[p.license]}>{p.license}</a>, <a href={`https://www.inaturalist.org/observations/${p.obs}`}>{p.place}</a>.</>)} Cropped.</p>
-<h3><span>{s.n}</span> <i>{s.name}</i>{s.group&&' group'}</h3>{s.common&&<p class="r20-common">{s.common[0].toUpperCase()+s.common.slice(1)}</p>}
-<dl><div><dt>Fruiting window</dt><dd><strong>{s.window}</strong></dd></div><div><dt>Where</dt><dd>{parts(s.where).map((t,i)=>i%2?<i>{t}</i>:t)}</dd></div><div><dt>Looks like</dt><dd>{parts(s.look).map((t,i)=>i%2?<i>{t}</i>:t)}{s.sources&&<small class="r20-src">From {s.sources.map((q,i)=><>{i>0&&(i===s.sources!.length-1?' and ':', ')}<a href={q.url}>{parts(q.label).map((t,j)=>j%2?<i>{t}</i>:t)}</a></>)}.</small>}</dd></div><div><dt>How we’ll search</dt><dd>{parts(s.search).map((t,i)=>i%2?<i>{t}</i>:t)}</dd></div>{s.proof&&<div><dt>Extra proof</dt><dd>{s.proof}</dd></div>}<div><dt>Local records</dt><dd><a href={`https://www.inaturalist.org/observations?place_id=${counties}&taxon_id=${s.taxon}`}>{s.records}</a>. {s.note}</dd></div><div><dt>Odds</dt><dd>{s.odds}</dd></div><div><dt>2027 result</dt><dd>{status(s.n)}</dd></div></dl></article>)}</div></section>
+<dl><div><dt>Fruiting window</dt><dd><strong>{s.window}</strong></dd></div><div><dt>Where</dt><dd>{parts(s.where).map((t,i)=>i%2?<i>{t}</i>:t)}</dd></div><div><dt>Looks like</dt><dd>{parts(s.look).map((t,i)=>i%2?<i>{t}</i>:t)}{s.sources&&<small class="r20-src">From {s.sources.map((q,i)=><>{i>0&&(i===s.sources!.length-1?' and ':', ')}<a href={q.url}>{parts(q.label).map((t,j)=>j%2?<i>{t}</i>:t)}</a></>)}.</small>}</dd></div><div><dt>How we’ll search</dt><dd>{parts(s.search).map((t,i)=>i%2?<i>{t}</i>:t)}</dd></div>{s.proof&&<div><dt>Extra proof</dt><dd>{s.proof}</dd></div>}<div><dt>Local records</dt><dd><a href={`https://www.inaturalist.org/observations?place_id=${counties}&taxon_id=${s.taxon}`}>{s.records}</a>. {s.note}</dd></div><div><dt>Odds</dt><dd>{s.odds}</dd></div><div><dt>2027 result</dt><dd>{status(s.n)}</dd></div></dl></details></article>)}</div></section>
+<script is:inline>
+// Entries are open in the page itself, so nothing is hidden without scripts. On phones they start closed.
+(function(){
+  var cards=[].slice.call(document.querySelectorAll('.r20-cards article')),tools=document.querySelector('.r20-tools'),all=tools.querySelector('.r20-all'),say=tools.querySelector('[role=status]'),buttons=[].slice.call(tools.querySelectorAll('[data-season]'));
+  function box(c){return c.querySelector('details')}
+  function visible(){return cards.filter(function(c){return !c.hidden})}
+  function label(){all.textContent=visible().some(function(c){return box(c).open})?'Close all':'Open all'}
+  function filter(id){cards.forEach(function(c){c.hidden=!!id&&c.dataset.seasons.split(' ').indexOf(id)<0});buttons.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.season===id))});label();say.textContent=visible().length+' species shown'}
+  function jump(){var c=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(!c||cards.indexOf(c)<0)return;if(c.hidden)filter('');box(c).open=true;c.scrollIntoView()}
+  if(matchMedia('(max-width:600px)').matches)cards.forEach(function(c){box(c).open=false});
+  tools.hidden=false;label();
+  buttons.forEach(function(b){b.addEventListener('click',function(){filter(b.dataset.season)})});
+  all.addEventListener('click',function(){var open=all.textContent==='Open all';visible().forEach(function(c){box(c).open=open});label()});
+  cards.forEach(function(c){box(c).addEventListener('toggle',label)});
+  addEventListener('hashchange',jump);
+  document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a&&a.getAttribute('href')===location.hash)setTimeout(jump)});
+  addEventListener('beforeprint',function(){cards.forEach(function(c){box(c).open=true})});
+  jump();
+})();
+</script>
 
 <section class="mission" id="test"><div class="wrap section"><p class="kicker">04 / DID IT WORK?</p><div class="section-heading"><h2>Our guesses, <em>before the season.</em></h2></div><p class="lead">We published these on December 29, 2026, before any searching, and won’t change them. At the end of 2027 we’ll compare them with what happened.</p>
 <div class="r20-scroll"><table class="snapshot"><caption class="r20-sr">Predicted and actual finds by odds</caption><thead><tr><th scope="col">Odds</th><th scope="col">Species</th><th scope="col">We expect</th><th scope="col">Found</th></tr></thead><tbody>{byOdds.map(t=><tr><td>{t.odds}<small>{t.note}</small></td><td>{t.of}</td><td>{t.find?`${t.find} or more`:'0'}</td><td>{t.found}</td></tr>)}</tbody></table></div>
 <h3>Scoreboard by plan</h3><p>This shows whether each plan met its own prediction. It can’t rank the plans, because each one looks for different species.</p>
-<div class="r20-scroll" tabindex="0" role="region" aria-label="Scoreboard by plan"><table class="snapshot r20-score"><thead><tr><th scope="col">Plan</th><th scope="col">Species</th><th scope="col">We expect</th><th scope="col">Found</th><th scope="col">Searches</th><th scope="col"><NeoTerm term="Person-hours" id="person-hours">The number of people multiplied by the hours each one searched. Three people for two hours is six person-hours.</NeoTerm></th></tr></thead><tbody>{score.map(p=><tr><td>{p.name}</td><td>{p.list.length}</td><td>{p.expect?`${p.expect} or more`:'0'}</td><td>{p.found}</td><td>{p.visits}</td><td>{p.hours}</td></tr>)}</tbody></table></div>
+<div><table class="snapshot r20-score" role="table" aria-label="Scoreboard by plan"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Plan</th><th scope="col" role="columnheader">Species</th><th scope="col" role="columnheader">We expect</th><th scope="col" role="columnheader">Found</th><th scope="col" role="columnheader">Searches</th><th scope="col" role="columnheader"><NeoTerm term="Person-hours" id="person-hours">The number of people multiplied by the hours each one searched. Three people for two hours is six person-hours.</NeoTerm></th></tr></thead><tbody role="rowgroup">{score.map(p=><tr role="row"><th scope="row" role="rowheader">{p.name}</th><td role="cell" data-l="Species">{p.list.length}</td><td role="cell" data-l="We expect">{p.expect?`${p.expect} or more`:'0'}</td><td role="cell" data-l="Found">{p.found}</td><td role="cell" data-l="Searches">{p.visits}</td><td role="cell" data-l="Person-hours">{p.hours}</td></tr>)}</tbody></table></div>
 <p class="source-note">{searches.length?`${searches.length} searches logged so far.`:'No searches logged yet.'} {chanceFinds.length} found by chance, outside any plan.</p>
 <div class="r20-rules"><div><h3>What counts as found</h3><p>It’s on iNaturalist with clear photos of the top, underside, base and surroundings, and someone other than the finder agrees with the name. Numbers {species.filter(s=>s.proof).map(s=>s.n).join(', ').replace(/, (\d+)$/,' and $1')} need extra proof.</p></div><div><h3>What counts as a miss</h3><p>We call it a miss only after at least {fairTry.visits} searches and {fairTry.hours} person-hours in its fruiting window. Less than that and we haven’t given it a fair try.</p></div><div><h3>Finds by chance</h3><p>We’ll count these separately. If more turn up by chance than by plan, that’s worth knowing.</p></div></div></div></section>
 
@@ -75,7 +98,7 @@ const logMail='mailto:mycoview@mycoview.com?subject=Rare%2020%20search%20log&bod
 .r20-cal abbr{text-decoration:none}
 .r20-cal td{position:relative;height:28px}
 .r20-cal .s0{background:#ebe7de}.s1{background:#f2cdb9}.s2{background:#dc8159}.s3{background:#a5380c}
-#when .source-note,#test .source-note,#help .source-note{font-size:12px}
+#when .source-note,#test .source-note,#help .source-note{font-size:13px}
 .r20-key{display:flex;flex-wrap:wrap;gap:8px 24px;margin:16px 0 0;font-size:14px}
 .r20-key b{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-4px}
 .r20-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 56px}
@@ -89,10 +112,26 @@ const logMail='mailto:mycoview@mycoview.com?subject=Rare%2020%20search%20log&bod
 .r20-cards article{scroll-margin-top:20px;min-width:0}
 .r20-photos{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .r20-photos img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
-.r20-credit{font-size:12px;line-height:1.6;color:var(--muted);margin:8px 0 20px}
+.r20-credit{font-size:13px;line-height:1.6;color:var(--muted);margin:8px 0 16px}
+.r20-tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;margin:0 0 32px}
+.r20-tools[hidden],.r20-cards article[hidden]{display:none}
+.r20-filter{display:flex;flex-wrap:wrap;gap:8px}
+.r20-tools button{min-height:44px;padding:8px 14px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font:500 15px 'IBM Plex Sans',sans-serif;cursor:pointer}
+.r20-tools button[aria-pressed=true]{background:var(--ink);color:#fff}
+.r20-tools button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.r20-tools .r20-all{border-color:transparent;text-decoration:underline;text-underline-offset:5px}
+.r20-cards summary{display:flex;gap:14px;align-items:center;cursor:pointer;list-style:none;padding-bottom:16px}
+.r20-cards summary::-webkit-details-marker{display:none}
+.r20-cards summary::after{content:"+";margin-left:auto;font:400 28px/1 'IBM Plex Sans',sans-serif;color:var(--accent)}
+.r20-cards details[open]>summary::after{content:"\2212"}
+.r20-title{min-width:0}
+.r20-thumb,.r20-peek{display:none}
+.r20-thumb img{display:block;width:76px;height:76px;object-fit:cover}
+.r20-cards details:not([open]) .r20-thumb{display:block;flex:none}
+.r20-cards details:not([open]) .r20-peek{display:block;font-size:14px;color:var(--muted);margin-top:4px}
 .r20-cards h3{font-size:30px;margin-bottom:4px}
 .r20-cards h3 span{color:var(--accent)}
-.r20-common{margin:0}
+.r20-common{display:block;font-size:16px}
 .r20-cards dl{margin:16px 0 0;border-top:1px solid var(--ink)}
 .r20-cards dl div{display:grid;grid-template-columns:128px minmax(0,1fr);gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.55}
 .r20-cards dt{font-weight:600}
@@ -100,10 +139,18 @@ const logMail='mailto:mycoview@mycoview.com?subject=Rare%2020%20search%20log&bod
 .r20-src{display:block;margin-top:6px;font-size:13px;color:var(--muted)}
 .snapshot td small{display:block;font-size:14px;color:var(--muted);margin-top:3px}
 #test .snapshot{margin-bottom:44px}
-#test .snapshot.r20-score{min-width:760px;margin-bottom:12px}
+#test .snapshot.r20-score{margin-bottom:12px}
+.r20-score tbody th{font:inherit;text-align:left}
 #test .r20-score thead .neo-term-tip{left:auto;right:0;text-align:left}
 .r20-rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin-top:44px}
 .r20-rules p{margin:0}
 @media(max-width:900px){.r20-top,.r20-cards,.r20-rules{grid-template-columns:minmax(0,1fr);gap:40px}.r20-plans{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.r20-cal{border-spacing:2px;font-size:12px}.r20-cal th:first-child{width:118px;padding-right:4px;line-height:1.25;overflow-wrap:anywhere}.r20-cal td{height:32px}.r20-cards dl div{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media(max-width:600px){.r20-cal{border-spacing:2px;font-size:13px}.r20-cal th:first-child{width:128px;padding-right:4px;line-height:1.25;overflow-wrap:anywhere}.r20-cal td{height:32px}.r20-cards dl div{grid-template-columns:minmax(0,1fr);gap:2px}
+.r20-cards{gap:0}.r20-cards article{border-top:1px solid var(--line);padding-top:14px}.r20-cards article:last-child{border-bottom:1px solid var(--line)}.r20-cards summary{padding-bottom:14px}.r20-cards h3{font-size:22px;overflow-wrap:anywhere}.r20-cards details[open]{padding-bottom:28px}
+.r20-score,.r20-score tbody,.r20-score tr,.r20-score tbody th,.r20-score td{display:block}
+.r20-score thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#test .r20-score tr{padding:14px 0;border-bottom:1px solid var(--line)}
+#test .r20-score tbody th{padding:0 0 6px;border:0;font-weight:600;font-size:17px}
+#test .r20-score td{display:flex;justify-content:space-between;padding:3px 0;border:0;font-size:15px;text-align:right}
+.r20-score td::before{content:attr(data-l);color:var(--muted);text-align:left}}
 </style>
