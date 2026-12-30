@@ -1,27 +1,39 @@
 {
   "/": {
     "published": "2026-11-03",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
   },
   "/about/": {
     "published": "2026-11-03",
-    "modified": "2026-12-02"
+    "modified": "2026-12-12"
+  },
+  "/account/": {
+    "published": "2026-12-11",
+    "modified": "2026-12-11"
+  },
+  "/atlas/review/": {
+    "published": "2026-12-08",
+    "modified": "2026-12-08"
   },
   "/connect/": {
     "published": "2026-11-03",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
   },
   "/cultivate/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/discover/": {
     "published": "2026-11-12",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
   },
   "/investigate/": {
     "published": "2026-11-03",
-    "modified": "2026-12-02"
+    "modified": "2026-12-29"
+  },
+  "/investigate/api-tester/": {
+    "published": "2026-12-10",
+    "modified": "2026-12-29"
   },
   "/investigate/case-studies/": {
     "published": "2026-11-12",
@@ -33,11 +45,15 @@
   },
   "/investigate/collection-check/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/investigate/collection-planner/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
+  },
+  "/investigate/coverage-check/": {
+    "published": "2026-12-04",
+    "modified": "2026-12-28"
   },
   "/investigate/disciplines/collections/": {
     "published": "2026-11-12",
@@ -65,15 +81,15 @@
   },
   "/investigate/ecology-profile/": {
     "published": "2026-11-17",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/investigate/explorer/": {
     "published": "2026-11-11",
-    "modified": "2026-11-27"
+    "modified": "2026-12-02"
   },
   "/investigate/explorer/reviewing/": {
     "published": "2026-11-27",
-    "modified": "2026-11-27"
+    "modified": "2026-12-02"
   },
   "/investigate/field/": {
     "published": "2026-11-19",
@@ -85,15 +101,15 @@
   },
   "/investigate/field/genus-notes/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-09"
   },
   "/investigate/field/identifying/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-29"
   },
   "/investigate/field/photography/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-09"
   },
   "/investigate/field/start-to-finish/": {
     "published": "2026-11-19",
@@ -101,67 +117,75 @@
   },
   "/investigate/field/tracking/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-09"
   },
   "/investigate/foray-report/": {
     "published": "2026-11-18",
-    "modified": "2026-12-02"
+    "modified": "2026-12-29"
   },
   "/investigate/habitat-profiler/": {
     "published": "2026-11-17",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/investigate/its-bin-comparator/": {
-    "published": "2026-11-15",
-    "modified": "2026-12-02"
+    "published": "2026-12-11",
+    "modified": "2026-12-29"
   },
   "/investigate/learn/": {
     "published": "2026-11-03",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/investigate/observation-footprint/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/investigate/observations-to-decisions/": {
     "published": "2026-11-19",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
+  },
+  "/investigate/placement-check/": {
+    "published": "2026-12-12",
+    "modified": "2026-12-28"
   },
   "/investigate/plan-a-visit/": {
     "published": "2026-11-18",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/investigate/plate-tagger/": {
     "published": "2026-11-18",
-    "modified": "2026-12-25"
+    "modified": "2026-12-29"
+  },
+  "/investigate/projects/": {
+    "published": "2026-12-13",
+    "modified": "2026-12-29"
   },
   "/investigate/provisional-finder/": {
     "published": "2026-11-17",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
   },
   "/investigate/provisional-taxonomist/": {
     "published": "2026-11-20",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
   },
   "/investigate/provisional-taxonomist/cases/": {
     "published": "2026-11-20",
-    "modified": "2026-11-23"
+    "modified": "2026-12-13"
   },
   "/investigate/provisional-taxonomist/cases/russula-que01/": {
     "published": "2026-11-20",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
   },
   "/investigate/provisional-taxonomist/difficulty/": {
     "published": "2026-11-20",
-    "modified": "2026-12-02"
+    "modified": "2026-12-13"
   },
   "/investigate/provisional-taxonomist/guide/": {
     "published": "2026-11-20",
-    "modified": "2026-12-02"
+    "modified": "2026-12-29"
   },
   "/investigate/rain-pockets/": {
     "published": "2026-11-29",
-    "modified": "2026-12-02"
+    "modified": "2026-12-29"
   },
   "/investigate/research-navigator/": {
     "published": "2026-11-12",
@@ -173,15 +197,19 @@
   },
   "/investigate/seasonality-explorer/": {
     "published": "2026-11-17",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
+  },
+  "/investigate/spot-finder/": {
+    "published": "2026-12-04",
+    "modified": "2026-12-11"
   },
   "/investigate/survey-report/": {
     "published": "2026-11-18",
-    "modified": "2026-12-02"
+    "modified": "2026-12-11"
   },
   "/learn/": {
     "published": "2026-11-12",
-    "modified": "2026-12-02"
+    "modified": "2026-12-29"
   },
   "/learn/lead-a-walk/": {
     "published": "2026-11-23",
@@ -189,11 +217,23 @@
   },
   "/neo-myco/": {
     "published": "2026-11-12",
-    "modified": "2026-11-20"
+    "modified": "2026-12-29"
+  },
+  "/neo-myco/conservation/": {
+    "published": "2026-12-27",
+    "modified": "2026-12-28"
   },
   "/neo-myco/know-your-woods/": {
     "published": "2026-11-15",
-    "modified": "2026-11-19"
+    "modified": "2026-12-13"
+  },
+  "/neo-myco/ohio-fungi/": {
+    "published": "2026-12-27",
+    "modified": "2026-12-27"
+  },
+  "/neo-myco/rare-20/": {
+    "published": "2026-12-29",
+    "modified": "2026-12-29"
   },
   "/one-place/": {
     "published": "2026-11-15",
@@ -201,6 +241,10 @@
   },
   "/privacy/": {
     "published": "2026-11-19",
-    "modified": "2026-11-23"
+    "modified": "2026-12-29"
+  },
+  "/search/": {
+    "published": "2026-12-11",
+    "modified": "2026-12-11"
   }
 }
