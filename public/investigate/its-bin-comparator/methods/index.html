@@ -318,7 +318,7 @@ nav.toc li{break-inside:avoid}
 <p>Specimens that GBIF has only from a published treatment (Plazi) are marked as cited in a treatment. GBIF records that come from NCBI RefSeq are sequence records, not specimens, and are not listed. A type specimen being listed does not mean it has been sequenced.</p>
 
 <h2 id="validation">10. Validation</h2>
-<p>An independent evaluation was made on 4 December 2026, against the previous build and then against this one. Its data, scripts and results are in the MycoView project files.</p>
+<p>An internal, AI-assisted evaluation was made on 4 December 2026, separately from the tool’s development, against the previous build and then against this one. No outside mycologist has reviewed it yet. Its data, scripts and results are kept in the MycoView project files and are not public.</p>
 <h3>Arithmetic</h3>
 <p>Alignment scores for 63 random pairs under 6 settings matched Biopython's aligner with the same scores in every case. Every per-pair count matched an independent implementation: compared positions, substitutions, transitions, transversions, indel events, homopolymer indels, p-distance and K2P. Barcode gaps for 680 comparisons agreed in 677 cases; the other 3 were pairs 7–15% apart where the two aligners chose different alignments of equal score, and no verdict changed. The automated test suite (30 tests at this build) checks these counts against stored independent values on every change. It also checks the descriptive views on constructed cases, and that the constants stated on this page match the code.</p>
 <h3>Region boundaries</h3>
@@ -398,7 +398,7 @@ nav.toc li{break-inside:avoid}
 <table>
 <thead><tr><th>Build</th><th>What changed</th></tr></thead>
 <tbody>
-<tr><td>2026-12-03.2</td><td>Build evaluated independently on 4 December 2026 (§10).</td></tr>
+<tr><td>2026-12-03.2</td><td>Build evaluated internally, with AI assistance, on 4 December 2026 (§10).</td></tr>
 <tr><td>2026-12-04.1</td><td>
 <ul>
 <li>Wording of verdicts, tooltips and type terms (ICN Art. 9).</li>
