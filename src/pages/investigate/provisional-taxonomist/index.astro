@@ -1,6 +1,6 @@
 ---
 import FieldGuide from '../../../components/FieldGuide.astro';
-import { ptNav, pdfHref, curriculum, suggestHref, adoptHref } from '../../../data/provisionalTaxonomist';
+import { ptNav, pdfHref, curriculum, suggestHref, adoptHref, sendTreeHref } from '../../../data/provisionalTaxonomist';
 // Provisional taxonomist hub: what a code is, the beginner guide, the difficulty rubric, concept pages, tools and cases.
 const sources = [
   { cite: 'Mycota Lab. <em>Using temporary code names for documenting macrofungi</em>, June 2025.', url: 'https://mycotalab.substack.com/p/using-temporary-code-names-for-documenting' },
@@ -11,7 +11,7 @@ const tour = [
   { sel: '#what', title: 'What a code is', body: '<p>A code is a hypothesis: a group of sequenced collections that look like one species. It is <strong>not</strong> a claim that the species is new.</p>' },
   { sel: '#start', title: 'Start with the beginner guide', body: '<p>Five steps, each ending in <strong>stop</strong>, <strong>watch</strong> or <strong>keep going</strong>. There’s a printable PDF too.</p>' },
   { sel: '#learn', title: 'Learn what you need, when you need it', body: '<p>Concept pages, from reading a sequence result to names and types. The guide links each one at the step that needs it.</p>' },
-  { sel: '#tools', title: 'The tools, in order', body: '<p>Provisional Finder to size a code up, Dikarya to place it on a tree, and the ITS Bin Comparator to measure it against its neighbors.</p>' },
+  { sel: '#tools', title: 'The tools, in order', body: '<p>Provisional Finder to size a code up, Dikarya to place it on a tree, then send us the tree. We measure the code against its neighbors.</p>' },
   { sel: '#cases', title: 'Cases', body: '<p>One page per code, showing what’s known, what’s missing and how to help.</p>' },
 ];
 const byLevel = ['Beginner', 'Intermediate', 'Advanced', 'All levels'].map((l) => [l, curriculum.filter((c) => c.level === l)] as const);
@@ -57,11 +57,11 @@ const byLevel = ['Beginner', 'Intermediate', 'Advanced', 'All levels'].map((l) =
 
 <section id="tools">
 
-  <h2>Three tools, used in this order.</h2>
+  <h2>Two open tools, then we help.</h2>
   <ol class="mv-guide-steps">
     <li><h3><a href="/investigate/provisional-finder/">Provisional Finder</a>: size it up</h3><p>How many sequenced collections share the code, how many collectors, whether specimens were kept, and when it fruits.</p></li>
-    <li><h3><a href="https://dikarya.us/tree">Dikarya Tree Builder</a>: place it on a tree</h3><p>Alan Rockefeller’s free tool. Paste an iNaturalist observation and get a tree of its closest relatives in one click.</p></li>
-    <li><h3><a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a>: measure it</h3><p>Compare the code with the nearest neighbor from your tree, against the genus standard where there is one.</p></li>
+    <li><h3><a href="https://dikarya.us/tree">Dikarya Tree Builder</a>: place it on a tree</h3><p>Alan Rockefeller’s free tool. Paste an iNaturalist observation and get a tree of its closest relatives in one click. Then <a href={sendTreeHref()}>send us your tree</a>, for any code.</p></li>
+    <li><h3><a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a>: measure it</h3><p>By invitation. MycoView or an invited validator compares the code with the nearest neighbor from your tree and sends you what it shows.</p></li>
   </ol>
 </section>
 
@@ -72,6 +72,7 @@ const byLevel = ['Beginner', 'Intermediate', 'Advanced', 'All levels'].map((l) =
   <div class="mv-guide-ext">
     <a href="/investigate/provisional-taxonomist/cases/">All cases<small>Status definitions and how cases cite data</small></a>
     <a href={adoptHref}>Adopt a code<small>Open to anyone: take one on for a season</small></a>
+    <a href={sendTreeHref()}>Send a tree<small>For any code, with or without a page</small></a>
     <a href={suggestHref}>Suggest a case<small>Your code has no page yet? Email us</small></a>
   </div>
 </section>

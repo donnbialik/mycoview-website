@@ -19,10 +19,22 @@ export const suggestHref = `mailto:${suggestEmail}?subject=${encodeURIComponent(
   'Code (exactly as on iNaturalist): \n' +
   'Link to one sequenced observation: \n' +
   'Sequenced collections / collectors / vouchers (step 2): \n' +
-  'Nearest relative on the tree, and Comparator result (step 3): \n' +
+  'Tree link, nearest named species and support value (step 3): \n' +
   'Difficulty rating (step 4): \n' +
   'Is anyone already working on it? \n' +
   'Anything else: \n')}`;
+
+/** "Send your tree": the open finish line of guide step 3, for any code. The ITS comparison is then run by MycoView or an
+ *  invited validator, because "ITS does not separate these" needs an experienced reader. */
+export const sendTreeHref = (code = '[code]') => `mailto:${suggestEmail}?subject=${encodeURIComponent(`Tree for ${code}`)}&body=${encodeURIComponent(
+  `Code (exactly as on iNaturalist): ${code === '[code]' ? '' : code}\n` +
+  'Link to one sequenced observation: \n' +
+  'Link to your tree (attach a screenshot too, in case the link expires): \n' +
+  'Nearest named species on the tree: \n' +
+  'Support value where they join: \n' +
+  'Do all the collections with this code sit together? \n' +
+  'Your iNaturalist username, for credit: \n' +
+  'Anything you were unsure about: \n')}`;
 
 /** "Adopt a code" opens an email so the adoption can be listed on the case page by hand. Open to anyone, not only NEO Myco members. */
 export const adoptHref = `mailto:${suggestEmail}?subject=${encodeURIComponent('Adopting a code: [code]')}&body=${encodeURIComponent(
