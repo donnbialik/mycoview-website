@@ -3,7 +3,7 @@
 // Rendered on /investigate/projects/; tool cards in the Workbench list the projects that use them.
 // Keep claims to what is documented. Counts that change (observations, species) are not copied here:
 // link to the live source instead.
-import { adoptHref, suggestEmail } from './provisionalTaxonomist';
+import { adoptHref, sendTreeHref, suggestEmail } from './provisionalTaxonomist';
 import ny02 from './cases/panaeolus-ny02.json';
 
 export type TaskLevel = 'Start here' | 'Some experience' | 'Experienced';
@@ -105,10 +105,10 @@ export const projects: Project[] = [
       },
       {
         title: 'Work out the nearest named relatives',
-        level: 'Some experience', time: '1–2 hours', openTo: 'Anyone',
+        level: 'Some experience', time: 'About 45 minutes', openTo: 'Anyone',
         why: 'This is the case’s first open job: until the nearest named species are known, no candidate name can be checked.',
-        how: 'Build a tree from several ‘QUE01’ observations, note the nearest named species and its section, then compare ‘QUE01’ with that neighbor. Send what you find.',
-        links: [['The open job', '/investigate/provisional-taxonomist/cases/russula-que01/#relatives'], ['Beginner guide, step 3', '/investigate/provisional-taxonomist/guide/#step-3']],
+        how: 'Build a tree from several ‘QUE01’ observations, note the nearest named species and its support value, and send us the tree. We run the ITS comparison and post the result.',
+        links: [['The open job', '/investigate/provisional-taxonomist/cases/russula-que01/#relatives'], ['Beginner guide, step 3', '/investigate/provisional-taxonomist/guide/#step-3'], ['Send your tree', sendTreeHref('Russula sp. \'QUE01\'')]],
         output: 'A table of names, distances and the basis for each conclusion on the case page', credit: 'Named in the case changelog',
       },
       {
@@ -151,8 +151,8 @@ export const projects: Project[] = [
         title: 'Find the nearest named Panaeolus',
         level: 'Experienced', time: '1–2 hours', openTo: 'Anyone',
         why: 'If ‘NY02’ falls inside a named species, the question may already be answered; if not, the nearest named species are the ones whose descriptions need checking.',
-        how: 'Start from the tree already built for the Ohio collection, add other ‘NY02’ sequences and named Panaeolus, preferring type sequences, and note the nearest named species and its distance. Send what you find.',
-        links: [['Existing tree for the Ohio collection', 'https://dikarya.us/job/5hk4/view'], ['ITS Bin Comparator', '/investigate/its-bin-comparator/']],
+        how: 'Start from the tree already built for the Ohio collection, add other ‘NY02’ sequences and named Panaeolus, preferring type sequences, and note the nearest named species and its support value. Send us the tree; we run the ITS comparison.',
+        links: [['Existing tree for the Ohio collection', 'https://dikarya.us/job/5hk4/view'], ['Beginner guide, step 3', '/investigate/provisional-taxonomist/guide/#step-3'], ['Send your tree', sendTreeHref('Panaeolus sp. \'NY02\'')]],
         output: 'A dated note of the nearest named species and the evidence', credit: 'Credited on the case page when one is written',
       },
       {

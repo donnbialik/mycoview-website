@@ -1,6 +1,6 @@
 ---
 import FieldGuide from '../../../components/FieldGuide.astro';
-import { ptNav, pdfHref, suggestHref, suggestEmail } from '../../../data/provisionalTaxonomist';
+import { ptNav, pdfHref, suggestHref, sendTreeHref, suggestEmail } from '../../../data/provisionalTaxonomist';
 // Beginner guide: from your own sequence result to a decision, with stop / watch / keep going at every checkpoint.
 // The downloadable PDF is printed from this page (see scripts/guide-pdf.mjs), so edit here and re-run it.
 const sources = [
@@ -12,12 +12,12 @@ const tour = [
   { title: 'My sequence came back as a code. Now what?', body: '<p>Five steps. Each one ends in <strong>stop</strong>, <strong>watch</strong> or <strong>keep going</strong>, so you always know whether to carry on.</p>' },
   { sel: '#step-1', title: '1. Check your own record', body: '<p>Five minutes on your own observation: the read, the photos, the voucher.</p>' },
   { sel: '#step-2', title: '2. Look around the code', body: '<p>Find every other observation with the same code, and count the sequenced collections, collectors and vouchers.</p>' },
-  { sel: '#step-3', title: '3. Find its neighbors, then compare', body: '<p>Build a tree in Dikarya to find the closest relative, then measure the code against it in the ITS Bin Comparator.</p>' },
+  { sel: '#step-3', title: '3. Place it on a tree', body: '<p>Build a tree in Dikarya, find the closest named species, and send us the tree. We run the comparison.</p>' },
   { sel: '#step-4', title: '4. Check the difficulty', body: '<p>Rate the code beginner, intermediate or advanced with the rubric.</p>' },
   { sel: '#step-5', title: '5. Adopt the code', body: '<p>If you’ve got this far, the code is a good candidate for a case page. If it doesn’t have one yet, suggest it.</p>' },
 ];
 ---
-<FieldGuide title="Provisional fungal names on iNaturalist: a guide" description="Your sequence came back as a provisional code. Step by step: check your record, look around the code, place it on a tree, compare it, rate it, adopt it." eyebrow="PROVISIONAL TAXONOMIST / BEGINNER GUIDE" heading="My sequence came back as a code. <em>Now what?</em>" lead="Five steps from your own sequence result to a decision. Every checkpoint ends in stop, watch or keep going." tourKey="pt-guide" tour={tour} sources={sources} current="guide" nav={ptNav} navLabel="Provisional taxonomist">
+<FieldGuide title="Provisional fungal names on iNaturalist: a guide" description="Your sequence came back as a provisional code. Step by step: check your record, look around the code, place it on a tree, rate it, adopt it." eyebrow="PROVISIONAL TAXONOMIST / BEGINNER GUIDE" heading="My sequence came back as a code. <em>Now what?</em>" lead="Five steps from your own sequence result to a decision. Every checkpoint ends in stop, watch or keep going." tourKey="pt-guide" tour={tour} sources={sources} current="guide" nav={ptNav} navLabel="Provisional taxonomist">
 
 <section id="intro">
 
@@ -92,8 +92,8 @@ const tour = [
 
 <section id="step-3">
   <p class="ds-label">Step 3 · 30–45 minutes</p>
-  <h2>Find its neighbors, then compare.</h2>
-  <p>A tree tells you what your code’s closest relatives are. The ITS Bin Comparator then measures how different the code really is from the closest one. If you’ve never read a tree, take it slowly: the three things beginners misread are listed below.</p>
+  <h2>Place it on a tree.</h2>
+  <p>A tree tells you what your code’s closest relatives are. Build one, read it, and send it to us. If you’ve never read a tree, take it slowly: the three things beginners misread are listed below.</p>
   <h3>Build a tree with the Dikarya Tree Builder</h3>
   <ol class="mv-guide-steps">
     <li><p>Open the <a href="https://dikarya.us/tree">Dikarya Tree Builder</a> at dikarya.us/tree.</p></li>
@@ -105,9 +105,22 @@ const tour = [
   </ol>
   <p><strong>To include every member of the code,</strong> add the other sequenced observations from step 2 to Dikarya’s <strong>Sequence Queue</strong> before building, or add your observation’s MycoMap BLAST results link. Remove duplicates, then build the tree from the queue.</p>
   <div class="mv-guide-note"><p><strong>Three things beginners misread.</strong> Rotating branches changes nothing: two tips side by side aren’t necessarily close relatives, so follow the branches back to where they join. The root shown is a display choice, not evidence of which group is oldest. And a quick tree is for exploring; a tree for publication needs more careful methods.<sup class="mv-ref"><a href="#sources">2</a></sup></p></div>
-  <h3>Compare with the ITS Bin Comparator</h3>
+  <h3>What your tree shows</h3>
+  <div style="overflow:auto"><table class="mv-guide-table mv-pt-table">
+    <thead><tr><th>What you found</th><th>Outcome</th></tr></thead>
+    <tbody>
+      <tr><td>Your code sits in among the sequences of one named species</td><td><strong>Watch.</strong> Send your tree. It may be an existing name, but ITS alone can’t show that: in some genera, accepted species share the same ITS. It takes the specimen, the description or a second gene to check.</td></tr>
+      <tr><td>The code’s sequences are scattered across the tree or split into groups</td><td><strong>Keep going with help.</strong> Send your tree, and bring it to a club or an experienced collaborator.</td></tr>
+      <tr><td>The support value where your code joins its neighbor is below 80</td><td><strong>Keep going, with care.</strong> Send your tree and say the neighbor is uncertain.</td></tr>
+      <tr><td>The code’s sequences sit together, apart from any named species</td><td><strong>Keep going.</strong> Send your tree, and note which section of the genus it sits in.</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="send-tree">Send us your tree</h3>
+  <p>That’s the whole of step 3, for any code. <a href={sendTreeHref()}>Email your tree</a> to {suggestEmail}. The email opens with a short template: the code, one observation link, your tree link, the nearest named species and its support value. An uncertain tree is still worth sending.</p>
+  <p>We’ll check the tree, run the ITS comparison and email you what it shows. If the code has a case page, the result goes there with your name in its changelog. Everything is done by hand, so it may take a while. You can go on to step 4 in the meantime.</p>
+  <h3>If you have ITS Bin Comparator access</h3>
+  <p>The <a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a> measures how different the code is from its closest neighbor. It is by invitation, because its “does not separate” result is easy to misread. After you’ve sent a few careful trees, ask us about access.</p>
   <ol class="mv-guide-steps">
-    <li><p>Open the <a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a>. It is open by invitation for now. If you don’t have access, stop at the tree: your nearest named species and its support value are already useful, and you can send them with a <a href="/investigate/provisional-taxonomist/cases/">case suggestion</a>.</p></li>
     <li><p><strong>Add your code.</strong> Choose the iNaturalist search by exact provisional name, and type the code exactly as it appears on your observation. Its sequences come in as one group.</p></li>
     <li><p><strong>Add the neighbor from your tree.</strong> A named species: search GenBank by its name, with <strong>type material only</strong> turned on first (turn it off if nothing comes back). Another code: search iNaturalist by that code’s exact name. Something only on MycoMap or UNITE: export it there as FASTA and paste it in.</p></li>
     <li><p><strong>Check the list.</strong> Untick any sequence that doesn’t belong, such as the wrong genus, a very short read, or a duplicate of the same collection, and add a note saying why.</p></li>
@@ -118,15 +131,8 @@ const tour = [
     <li>Compare against the <em>closest</em> neighbor on your tree. The Comparator’s alignment works best on closely related sequences.</li>
     <li>If the result is close to the cutoff, repeat with the second-nearest neighbor.</li>
     <li>The cutoff is the same for every genus, so treat it as a reference point. The genus picture shows how much ITS varies in your genus, but it doesn’t change the result.</li>
+    <li>“Does not separate” doesn’t mean “same species.” Report the distance and leave the name alone until the specimen, the description or a second gene has been checked.</li>
   </ul>
-  <div style="overflow:auto"><table class="mv-guide-table mv-pt-table">
-    <thead><tr><th>What you found</th><th>Outcome</th></tr></thead>
-    <tbody>
-      <tr><td>Your code sits inside a named species, within that species’ normal variation</td><td><strong>Watch.</strong> It may be an existing name, but ITS alone can’t show that: in some genera, accepted species share the same ITS. Post the match and its distance as a comment, and ask someone who knows the group to check the specimen, the description or a second gene.</td></tr>
-      <tr><td>The code’s sequences are messy or split into groups</td><td><strong>Keep going with help.</strong> Bring it to a club or an experienced collaborator.</td></tr>
-      <tr><td>The code is tight and clearly separate from its neighbors</td><td><strong>Keep going.</strong> Note which section of the genus it sits in.</td></tr>
-    </tbody>
-  </table></div>
 </section>
 
 <section id="step-4">

@@ -1,6 +1,6 @@
 ---
 import FieldGuide from '../../../../components/FieldGuide.astro';
-import { ptNav, statuses, suggestHref, suggestEmail } from '../../../../data/provisionalTaxonomist';
+import { ptNav, statuses, suggestHref, sendTreeHref, suggestEmail } from '../../../../data/provisionalTaxonomist';
 import que01 from '../../../../data/cases/russula-que01.json';
 // Case pages: one per provisional code. Each is built from a dated iNaturalist snapshot (scripts/case-snapshot.mjs).
 const cases = [
@@ -31,10 +31,10 @@ const tour = [
   <ul>
     <li>the code, exactly as it appears on iNaturalist, and a link to one sequenced observation;</li>
     <li>the number of sequenced collections, collectors and vouchers (guide step 2);</li>
-    <li>the nearest relative on your tree and what the ITS Bin Comparator said (step 3);</li>
+    <li>your tree link, the nearest named species and its support value (step 3);</li>
     <li>your difficulty rating (step 4), and whether anyone is already working on it.</li>
   </ul>
-  <div class="mv-guide-ext"><a href={suggestHref}>Email a case suggestion<small>{suggestEmail}</small></a></div>
+  <div class="mv-guide-ext"><a href={suggestHref}>Email a case suggestion<small>{suggestEmail}</small></a><a href={sendTreeHref()}>Just send a tree<small>Any code, no other steps needed</small></a></div>
   <p>Not every suggestion becomes a page right away. Codes that someone is already working on, or that have no vouchers anywhere, may wait.</p>
 </section>
 

@@ -1,6 +1,6 @@
 ---
 import FieldGuide from '../../../../components/FieldGuide.astro';
-import { ptNav } from '../../../../data/provisionalTaxonomist';
+import { ptNav, sendTreeHref } from '../../../../data/provisionalTaxonomist';
 import d from '../../../../data/cases/russula-que01.json';
 // Case page: Russula sp. 'QUE01'. Numbers come from a dated iNaturalist snapshot; refresh with
 //   node scripts/case-snapshot.mjs "Russula sp. 'QUE01'" russula-que01
@@ -78,9 +78,10 @@ const tour = [
   <h2>Not yet analysed. This is the first open job.</h2>
   <p>This case doesn’t yet show which named <em>Russula</em> species and other codes sit closest to ‘QUE01’, or which older names could fit it. If you know of published work on it, tell us. The next steps, from the <a href="/investigate/provisional-taxonomist/guide/#step-3">beginner guide</a>:</p>
   <ol class="mv-guide-steps">
-    <li><p>Build a tree from several ‘QUE01’ observations with the <a href="https://dikarya.us/tree">Dikarya Tree Builder</a>, and note the nearest named species and its section of <em>Russula</em>.</p></li>
-    <li><p>Compare ‘QUE01’ with that neighbor in the <a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a>, using type sequences where they exist.</p></li>
-    <li><p>List older names in that section whose descriptions could fit, and whether each has a type sequence.</p></li>
+    <li><p>Build a tree from several ‘QUE01’ observations with the <a href="https://dikarya.us/tree">Dikarya Tree Builder</a>, and note the nearest named species, its support value and, if you can, its section of <em>Russula</em>.</p></li>
+    <li><p><a href={sendTreeHref("Russula sp. 'QUE01'")}>Send us your tree.</a> That finishes the job: no other tool is needed.</p></li>
+    <li><p>We compare ‘QUE01’ with that neighbor in the <a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a>, using type sequences where they exist, and post the result here with your name in the changelog.</p></li>
+    <li><p>Still open after that, for someone with the literature: list older names in that section whose descriptions could fit, and whether each has a type sequence.</p></li>
   </ol>
   <p>Results will be added here as a table of names, distances and the basis for each conclusion.</p>
 </section>
