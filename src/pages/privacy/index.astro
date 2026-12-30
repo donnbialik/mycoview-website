@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { contactEmail, inaturalistProfile } from '../../data/site';
 // Keep this page true to what the site actually does. If a page adds a new outside service
 // (an embed, a script, an API the browser calls), add it here.
-const updated = '28 December 2026';
+const updated = '29 December 2026';
 ---
 <Base title="Privacy" description="What MycoView collects (very little), which outside services the site and its research tools contact, and how to reach us.">
 <div class="station-page">
@@ -38,10 +38,13 @@ const updated = '28 December 2026';
 
   <section>
     <h2>Research tools</h2>
-    <p>The tools in the Research Workbench run in your browser. When you use one, your browser asks outside services directly for the data it needs. Depending on the tool, these include:</p>
+    <p>Almost all the tools in the Research Workbench run in your browser. When you use one, your browser asks outside services directly for the data it needs. Depending on the tool, these include:</p>
     <ul>
       <li><strong>iNaturalist</strong>: observations, taxa, places and people you search for</li>
       <li><strong>Open-Meteo</strong>: past and forecast weather for a location</li>
+      <li><strong>Iowa Environmental Mesonet</strong> (Iowa State University): radar rainfall and daily weather for the map area or a saved spot (Rain Pockets)</li>
+      <li><strong>Photon</strong> (komoot) and <strong>OpenStreetMap Nominatim</strong>: the place names you search for, with the area the map is showing (Rain Pockets)</li>
+      <li><strong>OpenStreetMap services</strong> (including Overpass) and <strong>Statistics Canada</strong>: park outlines and Canadian boundaries (Coverage Check)</li>
       <li><strong>ISRIC SoilGrids</strong>: soil estimates for a location</li>
       <li><strong>USGS National Map</strong> and elevation tiles hosted on Amazon Web Services: map backgrounds and elevation</li>
       <li><strong>GBIF</strong> and <strong>NCBI</strong>: occurrence records, literature citations and DNA sequences</li>
@@ -50,6 +53,7 @@ const updated = '28 December 2026';
       <li><strong>cdnjs</strong> (Cloudflare): the map library some tools use</li>
     </ul>
     <p>Those services see the request, including your IP address and what was asked for, such as a place or a set of coordinates. The Ecology Profile also sends a location’s coordinates through MycoView’s own server to USDA Soil Data Access and USGS LANDFIRE. Those answers are cached so repeat lookups are fast; we don’t keep a record of who asked.</p>
+    <p><strong>Placement Check (invited people only).</strong> This tool doesn’t run in your browser. The sequences you submit are sent to MycoView, processed on MycoView’s analysis computer and kept with the job.</p>
     <p><strong>Saved settings.</strong> Some tools remember your choices, such as light or dark theme, recent settings, or whether you’ve seen a guided tour, in your browser’s local storage. The Spot Finder also keeps the data it downloads (boundaries, vegetation samples, iNaturalist counts) in your browser so repeat searches are quick. The <a href="/learn/words/">Mushroom words</a> trainer keeps your practice progress there, and stores its lessons and the photos you’ve seen so it can work without a signal. That information stays on your device and is never sent to us. Clearing this site’s data in your browser removes it.</p>
     <p><strong>Sequencing Plate Tagger and Collection Check.</strong> The iNaturalist API token you paste in stays in the page’s memory, is sent only to iNaturalist, and is gone when you close the page. These tools only write to the signed-in person’s own observations, after a preview and confirmation. When you check plates for sequences, the numbers of observations with no ITS sequence on iNaturalist go through MycoView’s own server to MycoMap.org; your plate files and token don’t. Answers are cached for two minutes, and we don’t keep a record of who asked.</p>
     <p><strong>Being considerate of iNaturalist.</strong> The tools pace their bulk requests to about one a second, in line with iNaturalist’s API guidance, and slow down further if iNaturalist asks. They use locations as iNaturalist returns them and never try to recover obscured locations.</p>

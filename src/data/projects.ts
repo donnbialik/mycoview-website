@@ -185,7 +185,8 @@ export const projects: Project[] = [
     context: 'Lake drainage for dam repairs changed local water conditions at this Cleveland Metroparks reservation. Repeated records can reveal patterns; establishing their causes takes further evidence.',
     home: ['iNaturalist project', 'https://www.inaturalist.org/projects/neo-myco-hinckley-reservation-fungal-biodiversity-survey'],
     tools: ['survey-report', 'coverage-check', 'plate-tagger', 'collection-check'],
-    tasks: surveyTasks(318728, 'NEO Myco — Hinckley Reservation Fungal Biodiversity Survey', 'Follow Cleveland Metroparks’ rules.'),
+    // No open call for field team members here for now (Dec 2026).
+    tasks: surveyTasks(318728, 'NEO Myco — Hinckley Reservation Fungal Biodiversity Survey', 'Follow Cleveland Metroparks’ rules.').filter(t => t.title !== 'Join the field team'),
   },
 ];
 

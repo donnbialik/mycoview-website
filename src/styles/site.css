@@ -1439,7 +1439,7 @@ sup.mv-ref a{font:600 .7em var(--v5-mono);text-decoration:none;color:#3f7a55;pad
    Keep the content, drop site chrome and interactive controls, and avoid splitting cards and table rows. */
 @media print{
   @page{size:letter;margin:16mm 15mm}
-  .skip,.site-header,.mv-footer,.mv-guide-nav,.mv-guide .station-actions,.mv-pt-print-hide{display:none!important}
+  .skip,.site-header,.ds-header,.ds-tierbar,.ds-footer,.mv-footer,.mv-guide-nav,.mv-guide .station-actions,.mv-pt-print-hide{display:none!important}
   body,.station-page,.mv-guide-body{background:#fff!important}
   .mv-guide .station-hero{background:#fff!important;color:#17372e!important;padding:0 0 8px!important;min-height:0!important;border-bottom:2px solid #17372e}
   .mv-guide .station-hero *{color:#17372e!important}
