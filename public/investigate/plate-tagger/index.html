@@ -138,7 +138,7 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em}
   <div id="drop">Drop one or more plate .csv files here, or click to choose<input id="fileIn" type="file" accept=".csv,.tsv,.txt" multiple hidden></div>
   <div class="row small" style="margin-top:10px">
     <b>Plate label written to iNat:</b>
-    <select id="plateMode">
+    <select id="plateMode" aria-label="Plate label written to iNaturalist">
       <option value="yearhash">Year + number (e.g. 2026 #1)</option>
       <option value="hash">Number after # only (e.g. 1)</option>
       <option value="name">Full plate name (e.g. MycoGeeky 2026 #1)</option>

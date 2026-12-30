@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>How the ITS Bin Comparator works: methods and validation · MycoView</title>
-<meta name="description" content="Methods and validation of the MycoView ITS Bin Comparator: alignment, what counts as a difference, the verdict rules, the evidence-support rating, the genus picture, type-material handling, and benchmark results.">
+<meta name="description" content="Methods and validation of the MycoView ITS Bin Comparator: alignment, what counts as a difference, the verdict rules, the checks on the evidence, the genus picture, type-material handling, and benchmark results.">
 <link rel="canonical" href="https://mycoview.com/investigate/its-bin-comparator/methods/">
 <link rel="stylesheet" href="/fonts/mycoview.css" />
 <style>
@@ -22,6 +22,8 @@ p,li{max-width:76ch}
 code,.mono{font-family:var(--f-mono);font-size:13.5px}
 code{background:var(--surface-2);padding:1px 4px;border-radius:3px}
 table{border-collapse:collapse;margin:10px 0 14px;font-size:14px;width:100%;background:var(--surface)}
+@media(max-width:700px){table{display:block;overflow-x:auto}code{overflow-wrap:anywhere}}
+.toc ol{list-style:none;padding-left:0}
 th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
 th{background:var(--surface-2);font-weight:600}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -48,22 +50,22 @@ nav.toc li{break-inside:avoid}
 <p>It also offers descriptive views, none of which changes the verdict: haplotypes and an indel catalogue (§5a), a test of whether haplotypes differ by place or season using iNaturalist sequences placed by sequence (§5b), and a genus picture that describes ITS variation across a genus, including barcode gaps compared over all and over nearby sequences (§8).</p>
 
 <nav class="toc" aria-label="Contents"><strong>Contents</strong><ol>
-<li><a href="#sources">Sequences and sources</a></li>
-<li><a href="#prep">Preparing each sequence</a></li>
-<li><a href="#align">Pairwise alignment</a></li>
-<li><a href="#count">What counts as a difference</a></li>
-<li><a href="#groups">Group statistics and fixed differences</a></li>
-<li><a href="#haps">Haplotypes and indels</a></li>
-<li><a href="#geo">Place and season</a></li>
-<li><a href="#verdict">The verdict</a></li>
-<li><a href="#support">Checks on the evidence</a></li>
-<li><a href="#genus">The genus picture</a></li>
-<li><a href="#types">Type material</a></li>
-<li><a href="#validation">Validation</a></li>
-<li><a href="#limits">Known limits</a></li>
-<li><a href="#repro">Reproducing a result</a></li>
-<li><a href="#refs">References</a></li>
-<li><a href="#history">Change history</a></li>
+<li>1. <a href="#sources">Sequences and sources</a></li>
+<li>2. <a href="#prep">Preparing each sequence</a></li>
+<li>3. <a href="#align">Pairwise alignment</a></li>
+<li>4. <a href="#count">What counts as a difference</a></li>
+<li>5. <a href="#groups">Group statistics and fixed differences</a></li>
+<li>5a. <a href="#haps">Haplotypes and indels</a></li>
+<li>5b. <a href="#geo">Place and season</a></li>
+<li>6. <a href="#verdict">The verdict</a></li>
+<li>7. <a href="#support">Checks on the evidence</a></li>
+<li>8. <a href="#genus">The genus picture</a></li>
+<li>9. <a href="#types">Type material</a></li>
+<li>10. <a href="#validation">Validation</a></li>
+<li>11. <a href="#limits">Known limits</a></li>
+<li>12. <a href="#repro">Reproducing a result</a></li>
+<li>13. <a href="#refs">References</a></li>
+<li>14. <a href="#history">Change history</a></li>
 </ol></nav>
 
 <h2 id="sources">1. Sequences and sources</h2>
@@ -304,7 +306,7 @@ nav.toc li{break-inside:avoid}
 <p>In a Psilocybe picture (429 sequences, 10 per species), 10 species without a gap had nearby sequences on both sides. One regained a gap locally (<em>P. subtropicalis</em>, whose gap over all sequences was exactly 0); the other 9 overlapped among nearby sequences too. Within species, ITS distance rose modestly with distance (ρ = 0.26, p = 0.025, 115 pairs) but not with month (p = 0.35).</p>
 
 <h2 id="types">9. Type material</h2>
-<p><strong>Name-bearing types</strong> are those that fix or interpret a name under the ICN (Art. 9): holotype, isotype, lectotype, isolectotype, neotype, isoneotype, epitype, isoepitype, ex-type cultures, and NCBI type material of unstated kind. Only these count as verified type material for the rating and the genus picture. Paratypes and syntypes are shown as type material that does not fix the name and are treated like vouchers.</p>
+<p><strong>Name-bearing types</strong> are those that fix or interpret a name under the ICN (Art. 9): holotype, isotype, lectotype, isolectotype, neotype, isoneotype, epitype, isoepitype, ex-type cultures, and NCBI type material of unstated kind. Only these count as verified type material for the reference check and the genus picture. Paratypes and syntypes are shown as type material that does not fix the name and are treated like vouchers.</p>
 <p>The kind is read from the GenBank <code>type_material</code> qualifier, or from the record's wording where there is none; wording alone is shown as a claim, not as verified. Paratype is checked first, so a “culture from paratype” stays a paratype. Then come iso- forms before their base term, and cultures (ex-holotype and similar) as ex-type.</p>
 <p>When GBIF treats a searched name as a synonym, the type finder says so and does not search the accepted name unless the user adds it.</p>
 <h3>Type specimens from GBIF</h3>
@@ -333,14 +335,14 @@ nav.toc li{break-inside:avoid}
 </tbody></table>
 <ul>
 <li><strong>Separates:</strong> 517 of 517 correct. No same-species control was called separate, among 18 random halves and 10 geographic splits.</li>
-<li><strong>Does not separate:</strong> 37 calls, 19 of them correct. All 18 wrong calls are pairs of accepted species whose ITS sequences overlap: identical or nearly identical sequences across the two species. Sixteen are in Hebeloma, a genus whose revisers say ITS fails, and 2 in Laetiporus, one of which may be a misidentified record. They are all rated Weak.</li>
+<li><strong>Does not separate:</strong> 37 calls, 19 of them correct. All 18 wrong calls are pairs of accepted species whose ITS sequences overlap: identical or nearly identical sequences across the two species. Sixteen are in Hebeloma, a genus whose revisers say ITS fails, and 2 in Laetiporus, one of which may be a misidentified record. All were rated Weak under the overall rating, which has since been removed (§7).</li>
 <li><strong>Ambiguous:</strong> close species, mostly under 2% apart, are often Ambiguous. In the Russula albonigra complex, species 0.85–1.0% apart, with several fixed differences and a positive gap, are Ambiguous at the 1.5% cutoff.</li>
 </ul>
 <h3>Psilocybe</h3>
 <p>105 species pairs were built from 63 GenBank records linked to sect. Zapotecorum and its close ITS matches.</p>
 <ul>
 <li>No pair closer than 2.8% was called separate.</li>
-<li>All 23 <em>does not separate</em> calls were rated Weak.</li>
+<li>All 23 <em>does not separate</em> calls were rated Weak under that same rating.</li>
 <li>The holotypes of <em>P. ingeli</em> (OR147193) and <em>P. keralensis</em> (PQ315831) are identical over 584 compared positions.</li>
 </ul>
 <p>This agrees with Miller et al. (2024), who found ITS too invariable to tell members of the section apart.</p>
@@ -354,7 +356,7 @@ nav.toc li{break-inside:avoid}
 <li><strong>Names as filed.</strong> GenBank and iNaturalist names are used as filed, and misidentified records occur. Only sequences from name-bearing types tie a sequence to a name.</li>
 <li><strong>Thresholds are starting values.</strong> These settings are starting values tested on three genera plus Psilocybe:
 <ul>
-<li>the rating thresholds: 5 sequences, 80% coverage, 95% and 80% stability</li>
+<li>the thresholds of the checks: 5 sequences, 80% coverage, 95% and 80% stability</li>
 <li>the genus picture's 3-point and 10-neighbour settings</li>
 <li>the place-and-season settings: 3 clean reads, 3 sites, 1 km and 30 km site merging</li>
 <li>the 500 km used for “nearby”</li>
@@ -373,7 +375,7 @@ nav.toc li{break-inside:avoid}
 <li><strong>Settings:</strong> each export records its settings. The aligned FASTA is named as a centre-star alignment.</li>
 <li><strong>Sessions:</strong> a saved session (JSON) holds every sequence, group, exclusion, note and setting.</li>
 <li><strong>Code:</strong> the tool runs entirely in the browser. Its code is the page itself, and the test suite is in the site's repository (<code>npm run test:comparator</code>).</li>
-<li><strong>Citing:</strong> cite this page with the build string and access date, and report the settings, the accessions compared and the counts. The verdict and rating describe these sequences under these rules; they are not a species ruling.</li>
+<li><strong>Citing:</strong> cite this page with the build string and access date, and report the settings, the accessions compared and the counts. The verdict and checks describe these sequences under these rules; they are not a species ruling.</li>
 </ul>
 
 <h2 id="refs">13. References</h2>

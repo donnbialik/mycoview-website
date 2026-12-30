@@ -107,22 +107,22 @@ const tour = [
   <div class="mv-guide-note"><p><strong>Three things beginners misread.</strong> Rotating branches changes nothing: two tips side by side aren’t necessarily close relatives, so follow the branches back to where they join. The root shown is a display choice, not evidence of which group is oldest. And a quick tree is for exploring; a tree for publication needs more careful methods.<sup class="mv-ref"><a href="#sources">2</a></sup></p></div>
   <h3>Compare with the ITS Bin Comparator</h3>
   <ol class="mv-guide-steps">
-    <li><p>Open the <a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a>.</p></li>
+    <li><p>Open the <a href="/investigate/its-bin-comparator/">ITS Bin Comparator</a>. It is open by invitation for now. If you don’t have access, stop at the tree: your nearest named species and its support value are already useful, and you can send them with a <a href="/investigate/provisional-taxonomist/cases/">case suggestion</a>.</p></li>
     <li><p><strong>Add your code.</strong> Choose the iNaturalist search by exact provisional name, and type the code exactly as it appears on your observation. Its sequences come in as one group.</p></li>
     <li><p><strong>Add the neighbor from your tree.</strong> A named species: search GenBank by its name, with <strong>type material only</strong> turned on first (turn it off if nothing comes back). Another code: search iNaturalist by that code’s exact name. Something only on MycoMap or UNITE: export it there as FASTA and paste it in.</p></li>
     <li><p><strong>Check the list.</strong> Untick any sequence that doesn’t belong, such as the wrong genus, a very short read, or a duplicate of the same collection, and add a note saying why.</p></li>
     <li><p><strong>Choose your code and the neighbor</strong> as the two groups, and run the analysis.</p></li>
-    <li><p><strong>Read the quick takeaway.</strong> It judges the difference between the groups against the genus standard, when the genus has one.<sup class="mv-ref"><a href="#sources">3</a></sup></p></li>
+    <li><p><strong>Read the quick takeaway.</strong> It says whether ITS separates the two groups, using a fixed 1.5% cutoff and a count of consistent differences.<sup class="mv-ref"><a href="#sources">3</a></sup></p></li>
   </ol>
   <ul>
     <li>Compare against the <em>closest</em> neighbor on your tree. The Comparator’s alignment works best on closely related sequences.</li>
     <li>If the result is close to the cutoff, repeat with the second-nearest neighbor.</li>
-    <li>If the genus has no genus standard, the tool uses a fixed cutoff. Treat that result as a rougher guide.</li>
+    <li>The cutoff is the same for every genus, so treat it as a reference point. The genus picture shows how much ITS varies in your genus, but it doesn’t change the result.</li>
   </ul>
   <div style="overflow:auto"><table class="mv-guide-table mv-pt-table">
     <thead><tr><th>What you found</th><th>Outcome</th></tr></thead>
     <tbody>
-      <tr><td>Your code sits inside a named species, within that species’ normal variation</td><td><strong>Stop.</strong> It’s probably an existing name. Tell the iNaturalist curators: that’s a real fix.</td></tr>
+      <tr><td>Your code sits inside a named species, within that species’ normal variation</td><td><strong>Watch.</strong> It may be an existing name, but ITS alone can’t show that: in some genera, accepted species share the same ITS. Post the match and its distance as a comment, and ask someone who knows the group to check the specimen, the description or a second gene.</td></tr>
       <tr><td>The code’s sequences are messy or split into groups</td><td><strong>Keep going with help.</strong> Bring it to a club or an experienced collaborator.</td></tr>
       <tr><td>The code is tight and clearly separate from its neighbors</td><td><strong>Keep going.</strong> Note which section of the genus it sits in.</td></tr>
     </tbody>

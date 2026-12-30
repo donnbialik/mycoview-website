@@ -222,7 +222,7 @@ svg .cline{fill:none;stroke:var(--good);stroke-width:2}
     </div>
     <div class="opts" id="bOpts" style="margin:8px 0 10px">
       <span class="optlabel">Site boundary<button type="button" class="mv-i" data-help="boundary" aria-label="What does Site boundary mean?" aria-expanded="false" aria-controls="mv-pop">i</button></span>
-      <input type="file" id="bFile" accept=".kml,.kmz,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json" aria-describedby="bTxt">
+      <input type="file" id="bFile" aria-label="Site boundary file" accept=".kml,.kmz,.geojson,.json,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json" aria-describedby="bTxt">
       <span id="bShape"></span><span class="muted" id="bTxt">Optional for people or a project: only records inside it count. KML, KMZ or GeoJSON, read in your browser and not uploaded.</span>
       <button type="button" class="ghost hidden" id="bClear">Remove</button>
       <label class="inline hidden" id="bEdgeWrap">Records near the edge<button type="button" class="mv-i" data-help="edge" aria-label="What does Records near the edge mean?" aria-expanded="false" aria-controls="mv-pop">i</button> <select id="bEdge"><option value="keep" selected>count a record if its point is inside</option><option value="drop">leave it out if its accuracy reaches past the edge</option></select></label>

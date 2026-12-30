@@ -237,6 +237,8 @@ def main():
     rows = []
     for o in others:
         g = gbif(o['name'])
+        if g.get('kingdom') != 'Fungi':  # a plant or animal genus with the same name
+            g = {}
         o['ranks'] = [r or g.get(k, '') for r, k in zip(o['ranks'], RANKS)]
         genus, epithet = o['name'].split()[:2]
         out = [t['thesis'] for t in excluded if t['taxon'] in o['line'] or plain(t['thesis']) == o['name']]
