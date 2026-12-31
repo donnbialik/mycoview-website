@@ -33,6 +33,9 @@
 .nh-three{margin-top:26px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
 .nh-three article{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .nh-three img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;margin-bottom:8px}
+.nh-three .nh-twenty{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:3px;width:100%;min-height:0;overflow:hidden;aspect-ratio:4/3;margin-bottom:8px}
+.nh-three .nh-twenty>*{min-width:0;min-height:0;overflow:hidden}
+.nh-three .nh-twenty img{display:block;width:100%;height:100%;min-height:0;object-fit:cover;aspect-ratio:auto;margin:0}
 .nh-ask{background:var(--ink);color:#fff;padding:28px;justify-content:space-between}
 .nh-ask h3{font-weight:900;font-size:clamp(34px,4vw,48px);line-height:1.04}
 .nh-ask a:hover,.nh-black .nh-link:hover{color:#f5b79b}
@@ -77,5 +80,5 @@
  .nh-promise,.nh-two,.nh-three{grid-template-columns:minmax(0,1fr)}
  .nh-two{gap:18px}.nh-find{padding-block:44px}
  .nh-black .wrap,.nh-rust .wrap{padding-top:44px;padding-bottom:44px}
- .nh-three img,.nh-find img{aspect-ratio:16/10}.nh-start{gap:22px}
+ .nh-three img,.nh-find img{aspect-ratio:16/10}.nh-three .nh-twenty{aspect-ratio:5/4}.nh-three .nh-twenty img{aspect-ratio:auto}.nh-start{gap:22px}
 }

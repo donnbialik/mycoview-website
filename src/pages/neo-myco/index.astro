@@ -3,10 +3,14 @@ import Photo from '../../components/Photo.astro';
 import NeoMyco from '../../layouts/NeoMyco.astro';
 import NeoTerm from '../../components/NeoTerm.astro';
 import '../../styles/neo-home.css';
+import {species} from '../../data/rare20';
 import {basics,buttondownUsername,interests} from '../../data/neoMyco';
 // The Cleveland Four: Ohio type specimens at the University of Michigan (GBIF, checked 28 Dec 2026).
 // Re-check each line against iNaturalist, GenBank and GBIF before changing it.
 const steps=[['Find.','Photograph each find in place and post it to iNaturalist with habitat notes.'],['Voucher.','Dry and label the specimen so it stays linked to its observation.'],['Sequence.','Send tissue for an ITS DNA barcode, the standard first sequence for fungi.'],['Put it on the record.','Add the sequence to the observation and GenBank, where researchers can build on it.']];
+// The Rare 20 in list order, each with whichever of its two photos reads best at a small size.
+const secondPhoto=[4,10,13,16,17];
+const twenty=species.map((s)=>({name:s.name,src:`rare20-${s.name.toLowerCase().replace(/ /g,'-')}-${secondPhoto.includes(s.n)?2:1}.jpg`}));
 const signupOpen=buttondownUsername.trim()!=='';
 ---
 <NeoMyco title="NEO Myco: a new mushroom club for Northeast Ohio" description="A new mushroom club for Northeast Ohio, launching in 2027. We’re starting with four species discovered around Cleveland in the 1940s.">
@@ -36,11 +40,11 @@ const signupOpen=buttondownUsername.trim()!=='';
 <section class="wrap nh-block">
  <h2 class="nh-rule nh-mid">Three more questions for year one</h2>
  <div class="nh-three">
-  <article><Photo src="rare20-neoalbatrellus-caeruleoporus-1.jpg" alt="Cluster of powder-blue polypores on moss, showing pores and caps" loading="lazy" decoding="async" display={420} /><h3>Can we find the Rare 20?</h3><p>Twenty fungi with five or fewer iNaturalist records in Northeast Ohio. We’ll search with a plan through 2027, then see how our predictions held up.</p><a class="nh-link" href="/neo-myco/rare-20/">See the 20 species</a></article>
+  <article><a class="nh-twenty" href="/neo-myco/rare-20/" aria-label="Photos of all twenty species: see the Rare 20">{twenty.map((t)=><Photo src={t.src} alt="" title={t.name} loading="lazy" decoding="async" display={110} />)}</a><h3>Can we find the Rare 20?</h3><p>Twenty fungi with five or fewer iNaturalist records in Northeast Ohio. We’ll search with a plan through 2027, then see how our predictions held up.</p><a class="nh-link" href="/neo-myco/rare-20/">See the 20 species</a></article>
   <article id="hinckley"><Photo src="trichoglossum-oh01-hinckley-2023.jpg" alt="Black, club-shaped earthtongues standing in green moss at Hinckley Reservation" loading="lazy" decoding="async" display={420} /><h3>Would we find them again?</h3><p>A few black earthtongues turned up at Hinckley in 2023. For now this is a question on paper: what it would take to find out if they still grow there.</p><a class="nh-link" href="/neo-myco/conservation/">Read the Hinckley question</a></article>
   <article class="nh-ask"><h3>What would you ask?</h3><div><p>Our founding members will choose this one together. Sign up and tell us what you’d want to find out.</p><a class="nh-link" href="#join">Have a say</a></div></article>
  </div>
- <p class="nh-small">Blue polypore (<i>Neoalbatrellus caeruleoporus</i>) by <a href="https://www.inaturalist.org/observations/17176398">Garrett Taylor</a>, CC0. Earthtongues by MycoGeeky.</p>
+ <p class="nh-small">Rare 20 photos are credited with each species on <a href="/neo-myco/rare-20/#species">the Rare 20 page</a>. Earthtongues by MycoGeeky.</p>
 </section>
 
 <section class="nh-black" id="ohio"><div class="wrap nh-two" id="django">
