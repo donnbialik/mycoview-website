@@ -10,9 +10,9 @@ const steps=path.steps.map(s=>({...s,tool:tools.find(t=>t.id===s.toolId)})).filt
  <p class="mv-research-path-intro">{path.intro}</p>
  <ol data-many={steps.length>7?'':undefined}>
   {steps.map((s,i)=>{const live=Boolean(s.href||s.tool!.href);return <li class={live?'':'is-planned'}>
-   <a href={s.href||`#tool-${s.toolId}`} data-path-link={s.href&&s.href.startsWith('#path-')?s.href.slice(6):undefined}>
+   <a href={s.href||`#tool-${s.toolId}`} data-tool={s.tool?s.toolId:undefined} data-path-link={s.href&&s.href.startsWith('#path-')?s.href.slice(6):undefined}>
     <span class="mv-path-n" aria-hidden="true">{i+1}</span>
-    <span class="mv-path-text"><strong>{s.label}</strong><span class="mv-path-tool">{s.name||s.tool!.name}{!live&&' (planned)'}{s.tool&&s.tool.access==='invitation'&&' (by invitation)'}</span><span class="mv-path-q">{s.question}</span></span>
+    <span class="mv-path-text"><strong>{s.label}</strong><span class="mv-path-tool">{s.name||s.tool!.name}{!live&&' (planned)'}{s.tool&&s.tool.access==='invitation'&&' (by invitation)'}{live&&s.tool&&!s.href&&s.tool.access!=='invitation'&&s.tool.lifecycle==='experimental'&&<span class="mv-path-state"> (experimental)</span>}</span><span class="mv-path-q">{s.question}</span></span>
    </a>
   </li>})}
  </ol>

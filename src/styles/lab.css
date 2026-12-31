@@ -86,11 +86,11 @@ html[data-tier="lab"] .mv-investigate-designer { border-left: 4px solid var(--ds
 html[data-tier="lab"] .mv-case-feature { padding: clamp(18px, 2.4vw, 32px); box-sizing: border-box; }
 html[data-tier="lab"] :is(.mv-investigate-designer, .mv-case-feature) :where(h2, p, a, i, figcaption, span) { color: inherit !important; }
 html[data-tier="lab"] .mv-case-feature :is(figcaption, .mv-case-credit) { color: var(--ds-ink-muted) !important; }
-html[data-tier="lab"] .mv-research-path li a { background: var(--ds-ground) !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-line-subtle) !important; border-radius: var(--ds-radius-md) !important; }
-html[data-tier="lab"] .mv-research-path li a:is(:hover, :focus-visible) { border-color: var(--ds-ink) !important; }
-html[data-tier="lab"] .mv-research-path li a :where(strong, span) { color: inherit !important; }
+html[data-tier="lab"] .mv-research-path li > a { background: var(--ds-ground) !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-line-subtle) !important; border-radius: var(--ds-radius-md) !important; }
+html[data-tier="lab"] .mv-research-path li > a:is(:hover, :focus-visible) { border-color: var(--ds-ink) !important; }
+html[data-tier="lab"] .mv-research-path li > a :where(strong, span) { color: inherit !important; }
 html[data-tier="lab"] .mv-research-path .mv-path-q { color: var(--ds-ink-muted) !important; }
-html[data-tier="lab"] .mv-research-path li.is-planned a { border-style: dashed !important; }
+html[data-tier="lab"] .mv-research-path li.is-planned > a { border-style: dashed !important; }
 html[data-tier="lab"] :is(.mv-path-n, .mv-tool-step) { background: var(--ds-action) !important; color: var(--ds-action-ink) !important; }
 html[data-tier="lab"] .mv-research-path li.is-planned .mv-path-n, html[data-tier="lab"] .mv-tool-card[data-availability="planned"] .mv-tool-step { background: var(--ds-line-strong) !important; color: var(--ds-ground) !important; }
 html[data-tier="lab"] :is(.mv-tool-science, .mv-tool-unavailable) { color: var(--ds-ink-muted) !important; }
@@ -118,8 +118,8 @@ html[data-tier="lab"] .research-workflow-choice:is([aria-pressed="true"], [aria-
 html[data-tier="lab"] .story-card-logo { background: #FFFFFF !important; }
 html[data-tier="lab"] main :is(textarea, input[type="text"], input[type="search"], input[type="email"], select) { background: var(--ds-ground) !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-line-strong) !important; border-radius: var(--ds-radius-md) !important; }
 /* Numbered step badges keep their own contrast inside the path links. */
-html[data-tier="lab"] .mv-research-path li a .mv-path-n, html[data-tier="lab"] .mv-tool-card .mv-tool-step { background: var(--ds-action) !important; color: var(--ds-action-ink) !important; }
-html[data-tier="lab"] .mv-research-path li.is-planned a .mv-path-n { background: var(--ds-line-strong) !important; color: var(--ds-ground) !important; }
+html[data-tier="lab"] .mv-research-path li > a .mv-path-n, html[data-tier="lab"] .mv-tool-card .mv-tool-step { background: var(--ds-action) !important; color: var(--ds-action-ink) !important; }
+html[data-tier="lab"] .mv-research-path li.is-planned > a .mv-path-n { background: var(--ds-line-strong) !important; color: var(--ds-ground) !important; }
 /* Captions: plain text under the photo; the case-study hero caption sits on its photo's dark gradient, so it stays white. */
 html[data-tier="lab"] main figcaption { background: transparent !important; color: var(--ds-ink-muted) !important; font-family: var(--ds-font-body) !important; letter-spacing: 0 !important; }
 html[data-tier="lab"] main .mv-case-hero-photo figcaption { background: linear-gradient(transparent, rgba(0, 0, 0, .85)) !important; }
