@@ -296,40 +296,40 @@ const shots = [
   .mv-page-art--ladder { max-width: 420px; }
   #check > .mv-page-art, #observation > .mv-page-art { max-width: 480px; background: var(--ds-panel, #fff); border: 1px solid #D9CCB6; border-radius: 8px; padding: 10px 12px; box-sizing: border-box; }
   .mv-guide-steps li .mv-focus-more { margin-top: 4px; }
-  .mv-focus-core { font-size: 1.08rem; max-width: 700px; margin: 0 0 14px; }
+  .mv-focus-core { font-size: var(--ds-text-lg); max-width: 700px; margin: 0 0 14px; }
   .mv-focus-tiles { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 760px; }
   .mv-focus-tiles li { background: #F6F1E7; border: 1px solid #E0D3BC; border-radius: 8px; padding: 12px 14px; display: grid; gap: 2px; }
-  .mv-focus-tiles strong { font-size: 1.6rem; line-height: 1.15; }
-  .mv-focus-tiles span:last-child { font-size: .86rem; color: var(--ds-ink-muted, #2A1E10); }
+  .mv-focus-tiles strong { font-size: var(--ds-text-2xl); line-height: 1.15; }
+  .mv-focus-tiles span:last-child { font-size: var(--ds-text-sm); color: var(--ds-ink-muted, #2A1E10); }
   .mv-focus-tiles .mv-lens, .mv-focus-hero .mv-focus-rank--top { color: #fff !important; }
-  .mv-lens { justify-self: start; font: 700 .8rem var(--v5-mono, ui-monospace, monospace); background: var(--ds-ink, #1A120A); color: #fff; border-radius: 999px; padding: 2px 9px; }
-  .mv-focus-rule { font-size: 1.02rem; margin: 0 0 14px; }
+  .mv-lens { justify-self: start; font: 700 var(--ds-text-xs) var(--v5-mono, ui-monospace, monospace); background: var(--ds-ink, #1A120A); color: #fff; border-radius: 999px; padding: 2px 9px; }
+  .mv-focus-rule { font-size: var(--ds-text-md); margin: 0 0 14px; }
   .mv-focus-more { display: flex; flex-wrap: wrap; gap: 8px; }
-  .mv-focus-more button { font: inherit; font-size: .9rem; background: #fff; border: 1.5px solid var(--ds-line-strong, #1A120A); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .mv-focus-more button { font: inherit; font-size: var(--ds-text-sm); background: #fff; border: 1.5px solid var(--ds-line-strong, #1A120A); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
   .mv-focus-more button:hover, .mv-focus-more button:focus-visible { background: var(--ds-ink, #1A120A); color: #fff; }
   .mv-focus-dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); border: 1px solid var(--ds-line-strong, #1A120A); border-radius: 10px; padding: 22px 24px; background: #fff; color: var(--ds-ink, #1A120A); }
   .mv-focus-dialog::backdrop { background: rgba(26, 18, 10, .55); }
-  .mv-focus-dialog h4 { font-size: 1.1rem; margin: 0 0 8px; }
+  .mv-focus-dialog h4 { font-size: var(--ds-text-lg); margin: 0 0 8px; }
   .mv-focus-dialog h4 + p, .mv-focus-dialog .mv-focus-chart { margin-bottom: 14px; }
-  .mv-dialog-close { position: absolute; top: 10px; right: 12px; font-size: 1.5rem; line-height: 1; background: none; border: 0; cursor: pointer; padding: 4px 8px; }
+  .mv-dialog-close { position: absolute; top: 10px; right: 12px; font-size: var(--ds-text-xl); line-height: 1; background: none; border: 0; cursor: pointer; padding: 4px 8px; }
   @media (max-width: 560px) { .mv-focus-tiles { grid-template-columns: 1fr; } .mv-focus-tiles li { grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; } .mv-focus-tiles span:last-child { grid-column: 1 / -1; } }
-  .mv-focus-rank { display: inline-block; font: 600 .7rem var(--v5-mono, ui-monospace, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--ds-ink, #1A120A); background: #EFE6D6; border-radius: 4px; padding: 3px 8px; margin: 0 0 6px; }
+  .mv-focus-rank { display: inline-block; font: 600 var(--ds-text-xs) var(--v5-mono, ui-monospace, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--ds-ink, #1A120A); background: #EFE6D6; border-radius: 4px; padding: 3px 8px; margin: 0 0 6px; }
   .mv-focus-rank--top { background: var(--ds-data-far, #C02A22); color: #fff; }
   .mv-focus-hero { background: var(--ds-panel, #fff); border: 1px solid var(--ds-line-strong, #1A120A); border-left: 8px solid var(--ds-data-far, #C02A22); border-radius: 8px; padding: 22px 24px; margin: 18px 0 22px; }
-  .mv-focus-hero h3 { font-size: 1.45rem; margin: 0 0 6px; }
-  .mv-focus-hero h4 { font-size: 1rem; margin: 0 0 8px; }
+  .mv-focus-hero h3 { font-size: var(--ds-text-xl); margin: 0 0 6px; }
+  .mv-focus-hero h4 { font-size: var(--ds-text-md); margin: 0 0 8px; }
   .mv-focus-hero-head p { max-width: 760px; margin: 0; }
   .mv-focus-hero-body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
   .mv-focus-art { display: block; width: 100%; height: auto; }
   .mv-focus-art--wide { max-width: 760px; }
   .mv-focus-chart { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .mv-focus-chart .mv-focus-art--wide { min-width: 600px; }
-  .mv-focus-table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  .mv-focus-table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-sm); }
   .mv-focus-table th, .mv-focus-table td { text-align: left; vertical-align: top; padding: 7px 8px; border-top: 1px solid #E4DACB; }
-  .mv-focus-table thead th { border-top: 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  .mv-focus-table thead th { border-top: 0; font-size: var(--ds-text-xs); text-transform: uppercase; letter-spacing: .05em; }
   .mv-focus-table td strong { display: block; }
-  .mv-focus-table td span { display: block; font-size: .84rem; color: var(--ds-ink-muted, #2A1E10); }
-  .mv-focus-small { font-size: .84rem; margin-top: 8px; }
+  .mv-focus-table td span { display: block; font-size: var(--ds-text-sm); color: var(--ds-ink-muted, #2A1E10); }
+  .mv-focus-small { font-size: var(--ds-text-sm); margin-top: 8px; }
   .mv-focus-do { margin: 0; padding-left: 18px; }
   .mv-focus-do li { margin: 0 0 8px; }
   .mv-focus-lookup { margin-bottom: 10px; }
@@ -344,7 +344,7 @@ const shots = [
   .mv-focus-card { background: var(--ds-panel, #fff); border: 1px solid #D9CCB6; border-radius: 8px; padding: 16px 18px; }
   .mv-focus-card .mv-focus-art { max-width: 300px; margin: 0 auto 10px; }
   .mv-focus-card h3 { margin: 0 0 6px; }
-  .mv-focus-card p { margin: 0; font-size: .95rem; }
+  .mv-focus-card p { margin: 0; font-size: var(--ds-text-sm); }
   @media (max-width: 760px) {
     .mv-focus-hero { padding: 18px 16px; }
     .mv-focus-hero-body, .mv-focus-grid { grid-template-columns: 1fr; }
@@ -352,9 +352,9 @@ const shots = [
   .mv-photo-step > [data-step-photo]:empty { display: none; }
   .mv-step-photo { margin: 12px 0 0; min-width: 0; }
   .mv-shot-diagram { display: block; width: 100%; max-width: 460px; height: auto; margin: 14px 0 10px; }
-  .mv-focus-tip { font-size: .93rem; }
+  .mv-focus-tip { font-size: var(--ds-text-sm); }
   .mv-focus-key { color: var(--ds-data-match, #1F48C4); font-weight: 700; }
-  .mv-step-photo figcaption { margin-top: 6px; font-size: .85rem; overflow-wrap: anywhere; }
+  .mv-step-photo figcaption { margin-top: 6px; font-size: var(--ds-text-sm); overflow-wrap: anywhere; }
   .mv-step-photo figcaption:empty { display: none; }
   @media (min-width: 701px) {
     .mv-photo-step:has(.mv-step-photo) {

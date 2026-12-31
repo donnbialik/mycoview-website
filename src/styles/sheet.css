@@ -62,4 +62,13 @@
   .sheet-card { padding-left: 20px; padding-right: 20px; }
   .sheet-crop { aspect-ratio: auto; flex: 1 1 auto; min-height: 320px; }
 }
-@media (max-width: 480px) { .sheet { padding: 14px; gap: 14px; } }
+/* Phones: photo first, then the scale bar and colour card, then the labels. */
+@media (max-width: 480px) {
+  .sheet { padding: 14px; gap: 14px; }
+  .sheet-body { display: contents; }
+  .sheet .sheet-print { order: -1; margin-bottom: 14px; } /* room for the voucher slip, which hangs below the photo */
+  .sheet-ruler { flex: 1 1 0; }
+  .sheet-ruler-bar { flex-basis: 100%; }
+  .sheet-code { margin: 8px 10px; padding: 3px 8px; font-size: 14px; }
+  .sheet-cc svg { width: 116px; height: auto; }
+}

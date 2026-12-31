@@ -23,7 +23,7 @@ html[data-tier="lab"] .station-hero-aside { background: transparent !important; 
 html[data-tier="lab"] :is(.station-button, .mv-primary, .mv-case-start, main .button.primary, .mv-tool-open) {
   display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px;
   background: var(--ds-action) !important; color: var(--ds-action-ink) !important; border: 0 !important; border-radius: var(--ds-radius-md) !important;
-  font: 600 16px var(--ds-font-body); text-decoration: none; box-shadow: none !important; animation: none !important; }
+  font: 600 var(--ds-text-md) var(--ds-font-body); text-decoration: none; box-shadow: none !important; animation: none !important; }
 html[data-tier="lab"] :is(.station-button, .mv-primary, .mv-case-start, main .button.primary, .mv-tool-open):hover { filter: brightness(1.15); }
 html[data-tier="lab"] :is(main .button.outline, .mv-secondary, .mv-case-subtle-button, .mv-nav-back, .mv-wizard-back, .mv-nav-export button, .mv-nav-related button, .mv-wizard-export button, .mv-survey-feedback button, .mv-case-back, .mv-case-next) {
   background: transparent !important; color: var(--ds-ink) !important; border: 1.5px solid var(--ds-line-strong) !important; border-radius: var(--ds-radius-md) !important; }
@@ -31,7 +31,7 @@ html[data-tier="lab"] :is(.station-text-link, .text-link, .mv-inline-link) { col
 
 /* ---------- Section heads ---------- */
 html[data-tier="lab"] .station-section-head { border-bottom: 1px solid var(--ds-line-strong); }
-html[data-tier="lab"] .station-section-head h2 { font: 700 clamp(1.5rem, 2.4vw, 1.9rem)/1.15 var(--ds-font-display); font-stretch: 85%; text-transform: none; }
+html[data-tier="lab"] .station-section-head h2 { font: 700 var(--ds-text-title-sm)/1.15 var(--ds-font-display); font-stretch: 85%; text-transform: none; }
 
 /* ---------- Panels: flat, thin rule, small radius ---------- */
 html[data-tier="lab"] :is(.station-editorial-card, .station-link-grid a, .tool-card, .mv-tool-card, .resource-entry, .discipline-card, .mv-case-index-card, .mv-guide-card, .mv-guide-do > div, .mv-guide-ext a, .mv-guide-steps > li, .mv-guide-table, .fungal-field, .fungal-initiative, .survey-project-card, .story-card, .xp-panel, .mv-inat-band, .mv-study-workspace, .mv-case, .mv-nav, .mv-research-path, .curiosity-generator, .narrative-photo, .story-dialog-inner, .mv-case-info, .mv-case-callout, .mv-otd-note, .resource-group, .research-tool, .mv-pt-table, .feature) {
@@ -83,6 +83,7 @@ html[data-tier="lab"] .story-dialog::backdrop { background: rgba(10, 14, 30, .6)
 /* Investigate hub bands, research paths and tool cards. */
 html[data-tier="lab"] :is(.mv-investigate-designer, .mv-case-feature) { background: var(--ds-panel) !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-line-subtle) !important; border-radius: var(--ds-radius-lg) !important; }
 html[data-tier="lab"] .mv-investigate-designer { border-left: 4px solid var(--ds-line-strong) !important; }
+html[data-tier="lab"] .mv-case-feature { padding: clamp(18px, 2.4vw, 32px); box-sizing: border-box; }
 html[data-tier="lab"] :is(.mv-investigate-designer, .mv-case-feature) :where(h2, p, a, i, figcaption, span) { color: inherit !important; }
 html[data-tier="lab"] .mv-case-feature :is(figcaption, .mv-case-credit) { color: var(--ds-ink-muted) !important; }
 html[data-tier="lab"] .mv-research-path li a { background: var(--ds-ground) !important; color: var(--ds-ink) !important; border: 1px solid var(--ds-line-subtle) !important; border-radius: var(--ds-radius-md) !important; }
