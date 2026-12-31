@@ -58,7 +58,7 @@ Fonts are served from `public/fonts/` (`mycoview.css`). Don't load Google Fonts.
 
 ## NEO Myco
 
-NEO Myco keeps its own look: a palette from its black-and-white logo with a burnt-orange accent, set in Source Serif 4, IBM Plex Sans and IBM Plex Mono. Its styles are in `src/styles/neomyco.css` and `public/fonts/neomyco.css`. Don't mix it with the field or lab look.
+NEO Myco keeps its own look, taken from its logo: white, black and one rust accent (`#B8400F`), heavy Besley headings and IBM Plex Sans text, with the ink drawings of the Cleveland Four as its main pictures. IBM Plex Mono is only for codes and records. No small capital labels, section numbers, two-colour headlines or arrows. Its styles are in `src/styles/neomyco.css` (shared), `src/styles/neo-home.css` (home page) and `public/fonts/neomyco.css`. Don’t mix it with the field or lab look.
 
 ## Avoid
 
