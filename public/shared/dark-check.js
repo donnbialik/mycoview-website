@@ -1,4 +1,5 @@
-/* The logos are drawn in black. Some phone browsers and extensions darken pages by themselves, which hides them.
+/* The logos are drawn in black. Some extensions darken pages by themselves, which hides them.
+   (Safari's Adaptive Dark Mode cannot be seen from here; it recolours the SVG logos itself.)
    This looks at the background actually shown behind the header and marks the page, so the light logo can be used.
    It checks again for a few seconds because extensions act after the page loads. */
 (function () {
