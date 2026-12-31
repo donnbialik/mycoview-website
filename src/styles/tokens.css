@@ -75,6 +75,21 @@
   --ds-font-body: "Work Sans", system-ui, sans-serif;
   --ds-font-mono: "Courier Prime", "Courier New", monospace;
 
+  /* Text sizes: the only sizes site pages use. Pick by role, not by eye; don't add in-between values.
+     Fixed steps are for reading and labels, fluid steps (title-*, display, hero) for headings. */
+  --ds-text-xs: .8125rem;   /* 13px: captions, credits, small labels. Nothing smaller. */
+  --ds-text-sm: .9375rem;   /* 15px: secondary text, card text, forms */
+  --ds-text-md: 1rem;       /* 16px: body text, buttons */
+  --ds-text-lg: 1.125rem;   /* 18px: introductions */
+  --ds-text-xl: 1.375rem;   /* 22px: card titles */
+  --ds-text-2xl: 1.75rem;   /* 28px: large card titles, figures */
+  --ds-text-lead: clamp(1.125rem, 1.6vw, 1.375rem);
+  --ds-text-title-sm: clamp(1.5rem, 2.4vw, 2rem);
+  --ds-text-title-md: clamp(1.75rem, 3vw, 2.625rem);
+  --ds-text-title-lg: clamp(2.125rem, 4vw, 3.25rem);
+  --ds-text-display: clamp(2.625rem, 5vw, 4.5rem);
+  --ds-text-hero: clamp(3.75rem, 8vw, 6.75rem); /* homepage headline only */
+
   --ds-space-1: 4px; --ds-space-2: 8px; --ds-space-3: 12px; --ds-space-4: 16px;
   --ds-space-5: 24px; --ds-space-6: 32px; --ds-space-7: 48px; --ds-space-8: 72px;
   --ds-radius-md: 4px; --ds-radius-lg: 6px; --ds-radius-pill: 22px;

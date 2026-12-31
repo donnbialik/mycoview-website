@@ -29,8 +29,10 @@ import PathSwitch from '../../components/PathSwitch.astro';
 </div>
 </Base>
 <style is:global>
-.mv-open-projects ul{list-style:none;padding:0;margin:12px 0 18px;display:grid;gap:8px}
-.mv-open-projects li span{display:block;font-size:15px;opacity:.85}
+.mv-open-projects ul{list-style:none;padding:0;margin:20px 0 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 40px}
+.mv-open-projects li{padding:14px 0;border-top:1px solid var(--ds-line-subtle);line-height:1.45}
+.mv-open-projects li a{font-size:var(--ds-text-lg)}
+.mv-open-projects li span{display:block;margin-top:4px;font-size:var(--ds-text-sm);color:var(--ds-ink-muted)}
 /* More room for the portrait-format microscopy photograph without disrupting the three-card rhythm. */
 .station-page .station-editorial-grid .station-editorial-card > img {
   height: clamp(290px, 25vw, 370px);
