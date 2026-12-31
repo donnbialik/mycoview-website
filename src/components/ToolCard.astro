@@ -21,12 +21,12 @@ const validation:Record<ResearchTool['validation'],string>={
 <article class="tool-card mv-tool-card" id={`tool-${tool.id}`} data-availability={state}>
  <div class="ds-label">{steps.map(s=><span class="mv-tool-step" data-path={s.path}>{s.label}</span>)}{tool.category.charAt(0).toUpperCase()+tool.category.slice(1)}</div>
  <h3>{tool.name}</h3>
- <p>{tool.description}</p>
+ <p class="mv-tool-desc">{tool.description}</p>
  <div class="mv-tool-status-row" aria-label="Tool status">
   <span class="mv-tool-state" data-state={state}>{stateLabel}</span>
   {available&&<span class="mv-tool-state is-neutral">{maturity[tool.lifecycle]}</span>}
  </div>
- {tool.builtFor&&<p class="mv-tool-science"><strong>Built for:</strong> {tool.builtFor}</p>}
+ {tool.builtFor&&<p class="mv-tool-science mv-tool-for"><strong>Built for:</strong> {tool.builtFor}</p>}
  {usedIn.length>0&&<p class="mv-tool-science"><strong>Used in:</strong> {usedIn.map((p,i)=><>{i>0&&', '}<a href={`/investigate/projects/#${p.id}`}>{p.title}</a></>)}</p>}
  <p class="mv-tool-science"><strong>Scientific status:</strong> {validation[tool.validation]}.</p>
  {tool.limitations.length>0&&<details class="mv-tool-limits"><summary>What this tool cannot establish</summary><ul>{tool.limitations.map(limit=><li>{limit}</li>)}</ul></details>}
