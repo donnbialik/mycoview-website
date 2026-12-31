@@ -43,6 +43,7 @@ const jsonLd = isPrivate ? '' : pageJsonLd({ path: Astro.url.pathname, title, de
 import NewsletterForm from '../components/NewsletterForm.astro';
 import { contactEmail, donateUrl, inaturalistProfile, mycogeekyYouTube, mycoviewYouTube, podcastUrl, shopUrl } from '../data/site';
 import { assetVersion } from '../lib/asset-version';
+const darkCheck = `/shared/dark-check.js?v=${assetVersion('shared/dark-check.js')}`;
 const hotbarSrc = `/shared/hotbar.js?v=${assetVersion('shared/hotbar.js')}`;
 ---
 <!doctype html>
@@ -225,6 +226,7 @@ const hotbarSrc = `/shared/hotbar.js?v=${assetVersion('shared/hotbar.js')}`;
     });
   })();
   </script>
+<script is:inline src={darkCheck}></script>
 <Fragment set:html={'<!--/email_off-->'} />
 </body>
 </html>
