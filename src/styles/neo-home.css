@@ -27,6 +27,15 @@
 .nh-promise{margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 56px}
 .nh-promise h3{font-size:28px;margin-bottom:10px}
 .nh-promise p{font-size:18px}
+.nh-club{margin-top:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 56px;align-items:start}
+.nh-club h3{font-size:28px;margin-bottom:10px}
+.nh-club p{font-size:18px;margin-bottom:16px;max-width:62ch}
+.nh .nh-club-lead{font-size:21px;line-height:1.45}
+.nh-club dl{margin:0;border-bottom:1px solid var(--ink)}
+.nh-club dl div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 16px;align-items:baseline;padding:14px 0;border-top:1px solid var(--ink)}
+.nh-club dt{font:700 23px/1.2 'Besley',serif;color:var(--accent)}.nh-club dd{margin:0}
+.nh-club img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.nh-club figcaption{margin-top:12px;font-size:16px}
 .nh-sources{margin-top:24px;color:#4a4844}
 .nh details summary{min-height:44px;line-height:44px;font-weight:600;font-size:16px;cursor:pointer}
 .nh-sources p{font-size:15px;max-width:760px;margin-bottom:8px}
@@ -68,7 +77,7 @@
 .nh-rust .check{flex-direction:row;align-items:center;gap:10px;min-height:44px;font-weight:400}.nh-rust .check input{width:20px;height:20px;accent-color:var(--ink)}
 .nh-rust .nh-btn{align-self:flex-start;background:var(--ink)}.nh-rust .nh-btn:hover{background:#000}.nh-rust .nh-btn:disabled{opacity:.6;cursor:not-allowed}
 .nh-rust :is(a,input,button,summary):focus-visible,.nh-black a:focus-visible,.nh-ask a:focus-visible{outline:3px solid #fff;outline-offset:3px}
-@media(max-width:1000px) and (min-width:701px){.nh-four{gap:20px}.nh-four img{height:180px}.nh-ask{grid-column:auto}}
+@media(max-width:1000px) and (min-width:701px){.nh-club dl div{grid-template-columns:minmax(0,1fr)}.nh-four{gap:20px}.nh-four img{height:180px}.nh-ask{grid-column:auto}}
 @media(max-width:700px){
  .nh .wrap{padding-left:20px;padding-right:20px}
  .nh-hero{grid-template-columns:minmax(0,1fr)}.nh-hero .nh-actions{justify-content:flex-start}
@@ -77,7 +86,7 @@
  .nh-four{display:block;border-bottom:1px solid var(--ink)}
  .nh-four li{grid-template-columns:112px minmax(0,1fr);column-gap:18px;padding:20px 0;border-top:1px solid var(--ink)}
  .nh-four img{height:120px;grid-row:1/span 4;align-self:start}
- .nh-promise,.nh-two,.nh-three{grid-template-columns:minmax(0,1fr)}
+ .nh-promise,.nh-two,.nh-three,.nh-club,.nh-club dl div{grid-template-columns:minmax(0,1fr)}
  .nh-two{gap:18px}.nh-find{padding-block:44px}
  .nh-black .wrap,.nh-rust .wrap{padding-top:44px;padding-bottom:44px}
  .nh-three img,.nh-find img{aspect-ratio:16/10}.nh-three .nh-twenty{aspect-ratio:5/4}.nh-three .nh-twenty img{aspect-ratio:auto}.nh-start{gap:22px}
