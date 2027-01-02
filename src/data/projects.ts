@@ -180,13 +180,14 @@ export const projects: Project[] = [
     id: 'hinckley-survey',
     title: 'Hinckley Reservation fungal survey',
     kind: 'Park survey',
-    status: 'Ongoing. Permitted long-term survey.',
+    status: 'Ongoing. MycoGeeky’s permitted survey, started in 2026.',
     question: 'What fungi live at Hinckley Reservation, and what do repeat records show as its water conditions change?',
-    context: 'Lake drainage for dam repairs changed local water conditions at this Cleveland Metroparks reservation. Repeated records can reveal patterns; establishing their causes takes further evidence.',
-    home: ['iNaturalist project', 'https://www.inaturalist.org/projects/neo-myco-hinckley-reservation-fungal-biodiversity-survey'],
+    context: 'Lake drainage for dam repairs changed local water conditions at this Cleveland Metroparks reservation. Repeated records can reveal patterns; establishing their causes takes further evidence. The survey could become part of NEO Myco’s work if the park agrees.',
+    // By number, so renaming the project on iNaturalist can't break the link.
+    home: ['iNaturalist project', 'https://www.inaturalist.org/projects/318728'],
     tools: ['survey-report', 'coverage-check', 'plate-tagger', 'collection-check'],
     // No open call for field team members here for now (Dec 2026).
-    tasks: surveyTasks(318728, 'NEO Myco — Hinckley Reservation Fungal Biodiversity Survey', 'Follow Cleveland Metroparks’ rules.').filter(t => t.title !== 'Join the field team'),
+    tasks: surveyTasks(318728, 'MycoGeeky’s Hinckley Reservation Fungal Biodiversity Survey', 'Follow Cleveland Metroparks’ rules.').filter(t => t.title !== 'Join the field team'),
   },
 ];
 
