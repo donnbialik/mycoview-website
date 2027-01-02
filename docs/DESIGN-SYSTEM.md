@@ -38,11 +38,27 @@ Shared tool files are in `public/investigate/shared/`. The homepage has its own 
 | Text and controls | Work Sans | `--ds-font-body` |
 | Record data: numbers, codes, sequences | Courier Prime | `--ds-font-mono` |
 
+Text sizes are fixed steps in `src/styles/tokens.css`. Pick one by its role and don't write a size by hand:
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `--ds-text-xs` | 13px | Captions, credits, small labels. Nothing smaller. |
+| `--ds-text-sm` | 15px | Secondary text, card text, forms |
+| `--ds-text-md` | 16px | Body text, buttons |
+| `--ds-text-lg` | 18px | Introductions |
+| `--ds-text-xl` | 22px | Card titles |
+| `--ds-text-2xl` | 28px | Large card titles, figures |
+| `--ds-text-lead` | 18 to 22px | Opening paragraph |
+| `--ds-text-title-sm`, `-md`, `-lg` | 24 to 52px | Section and page headings |
+| `--ds-text-display`, `--ds-text-hero` | 42 to 108px | Largest page headings; hero is for the homepage only |
+
+Exceptions: the specimen sheet (its labels imitate printed objects), print styles, NEO Myco, the Explorer and the standalone tools, which still set their own sizes.
+
 Fonts are served from `public/fonts/` (`mycoview.css`). Don't load Google Fonts. Species names are italic; provisional codes are not.
 
 ## NEO Myco
 
-NEO Myco keeps its own look: a palette from its black-and-white logo with a burnt-orange accent, set in Source Serif 4, IBM Plex Sans and IBM Plex Mono. Its styles are in `src/styles/neomyco.css` and `public/fonts/neomyco.css`. Don't mix it with the field or lab look.
+NEO Myco keeps its own look, taken from its logo: white, black and one rust accent (`#B8400F`), heavy Besley headings and IBM Plex Sans text, with the ink drawings of the Cleveland Four as its main pictures. IBM Plex Mono is only for codes and records. No small capital labels, section numbers, two-colour headlines or arrows. Its styles are in `src/styles/neomyco.css` (shared), `src/styles/neo-home.css` (home page) and `public/fonts/neomyco.css`. Don’t mix it with the field or lab look.
 
 ## Avoid
 

@@ -17,7 +17,7 @@ import PathSwitch from '../../components/PathSwitch.astro';
     <Photo src="learning-man-1.jpg" alt="A naturalist closely documenting fungi with field equipment" loading="eager" decoding="async" />
   </section>
   <section class="station-content mv-open-projects" aria-labelledby="open-projects-title"><div class="station-section-head"><h2 id="open-projects-title">Open projects</h2></div><p>Real questions, broken into tasks you can finish, from a first identification to sequence work.</p><ul>{projects.map(p=><li><a href={`/investigate/projects/#${p.id}`}><strong>{p.title}</strong></a> <span>{p.kind} · {p.status}</span></li>)}</ul><a class="station-button" href="/investigate/projects/">See every project and task</a></section>
-  <section class="station-content" aria-labelledby="station-questions"><div class="station-section-head"><h2 id="station-questions">Start with a question</h2></div><div class="station-editorial-grid">
+  <section class="station-content" aria-labelledby="station-questions"><div class="station-section-head"><h2 id="station-questions">Start with a question</h2></div><div class="station-editorial-grid mv-question-grid">
     <a class="station-editorial-card" href="/investigate/learn/"><Photo src="mycogeeky-microscopy-research.jpeg" alt="MycoGeeky working at a microscope and laptop during fungal research" loading="lazy" decoding="async" class="mv-investigate-practice-photo" /><span class="station-card-body"><strong>What does fungal research actually look like?</strong><span>Explore six research disciplines and how ordinary observations become lasting evidence.</span><b>Explore the guide</b></span></a>
     <a class="station-editorial-card" href="/investigate/resources/"><Photo src="fungal-microscopy-reference-slides.jpeg" alt="Labeled fungal microscopy reference preparations organized in a slide case" loading="lazy" decoding="async" /><span class="station-card-body"><strong>Where do we find the original evidence?</strong><span>Sequence databases, herbarium records, literature, and tools to evaluate a claim.</span><b>Browse resources</b></span></a>
     <a class="station-editorial-card" href="/investigate/#workbench"><Photo src="mycology-research-workbench.jpeg" alt="Mycology research workstation with microscopes and protected work enclosure" loading="lazy" decoding="async" /><span class="station-card-body"><strong>What can we test ourselves?</strong><span>Workbenches for molecular, ecological, and field questions. Tool maturity and scientific validation are labeled separately.</span><b>Inspect tools</b></span></a>
@@ -25,12 +25,61 @@ import PathSwitch from '../../components/PathSwitch.astro';
   <section class="station-content mv-investigate-designer"><div><h2>What would it take to find out?</h2><p>Bring your question to the Research Navigator. Choose among five research areas and fifteen guided frameworks, understand why methods fit, and find practical next steps without AI.</p></div><a class="station-button mv-discovery-invite" href="/investigate/research-navigator/">Explore research pathways</a></section>
   <section class="station-content mv-case-feature"><div class="mv-case-feature-copy"><h2>The case of the wandering devil's fingers</h2><p>A published study in Ukraine used iNaturalist records to reveal a surprising <i>Clathrus archeri</i> occurrence. Explore what the researchers found—and why a newly documented locality is not automatically proof of recent migration.</p><a class="station-button mv-discovery-invite" href="/investigate/case-studies/clathrus-archeri/">Explore the guided case study</a><a class="station-text-link" href="/investigate/case-studies/">Browse research case studies</a></div><figure><Photo src="clathrus-archeri-marcandella.jpg" display={700} alt="Distinctive red Clathrus archeri fungus" loading="lazy"/><figcaption>Illustrative image: Matteo Marcandella, <a href="https://commons.wikimedia.org/wiki/File:Clathrus_archeri_100906693.jpg">CC BY 4.0</a></figcaption></figure></section>
   <section class="station-content station-data" id="field-data"><div class="station-section-head"><h2>From the field</h2></div><div class="station-data-grid"><div><h2>Crane Hollow Fungal Diversity Survey</h2><p>What can repeated observations tell us about the fungi of a particular place? Explore the live project summary, then follow the original observations to evaluate the evidence yourself.</p><a class="station-text-link" href="/investigate/learn/#surveys">How field surveys work</a></div><SurveyDashboard client:visible /></div></section>
-  <section class="station-content" id="workbench"><div class="station-section-head"><h2>Research Workbench</h2></div><p class="station-tool-intro">Explore the tools we are building to investigate fungal ecology, molecular evidence, and field observations. Availability, software maturity, and independent scientific validation are different questions, and each tool should make those distinctions clear.</p><BuiltOnINat tone="plain" context="many investigations here" /><p class="station-tool-intro mv-api-note">The tools read iNaturalist’s public data in your browser and pace their bulk requests to about one a second, in line with iNaturalist’s API guidance, slowing down further if iNaturalist asks. Tools that can write (the Plate Tagger and the Collection Check) only ever write to your own observations, with your own token, after you preview and confirm. <a href="/investigate/observations-to-decisions/">See how a park survey turns observations into evidence a land manager can use</a></p><PathSwitch/><div class="station-tool-grid">{activeTools.map(tool=><ToolCard tool={tool}/>)}</div><p class="station-footnote">These tools are experimental or planned; none should be treated as a validated species-identification service.</p><SupportBlock compact />{retiredTools.length>0&&<p class="station-footnote">Retired: {retiredTools.map(t=>t.name).join(', ')} (an early prototype, archived and no longer available).</p>}</section>
+  <section class="station-content" id="workbench"><div class="station-section-head"><h2>Research Workbench</h2></div><p class="mv-wb-status"><strong>These tools are experimental or planned.</strong> None should be treated as a validated species-identification service.</p><details class="mv-wb-about" open><summary>About these tools and your data</summary><p class="station-tool-intro">Explore the tools we are building to investigate fungal ecology, molecular evidence, and field observations. Availability, software maturity, and independent scientific validation are different questions, and each tool should make those distinctions clear.</p><BuiltOnINat tone="plain" context="many investigations here" /><p class="station-tool-intro mv-api-note">The tools read iNaturalist’s public data in your browser and pace their bulk requests to about one a second, in line with iNaturalist’s API guidance, slowing down further if iNaturalist asks. Tools that can write (the Plate Tagger and the Collection Check) only ever write to your own observations, with your own token, after you preview and confirm. <a href="/investigate/observations-to-decisions/">See how a park survey turns observations into evidence a land manager can use</a></p></details><PathSwitch/><div class="station-tool-grid" id="mv-all-tools">{activeTools.map(tool=><ToolCard tool={tool}/>)}</div><SupportBlock compact />{retiredTools.length>0&&<p class="station-footnote">Retired: {retiredTools.map(t=>t.name).join(', ')} (an early prototype, archived and no longer available).</p>}</section>
+<script is:inline>
+/* Workbench layout. Card order always follows the chosen path's steps. On phones the Workbench moves up under the
+   introduction, and steps and cards become rows that open in place. Without JavaScript every card shows in full. */
+(function(){
+ var wb=document.getElementById('workbench'), grid=document.getElementById('mv-all-tools'), box=wb.querySelector('.mv-path-switch'), about=wb.querySelector('.mv-wb-about');
+ var hero=wb.parentNode.querySelector('.station-hero'), home=document.createComment('workbench'); wb.parentNode.insertBefore(home,wb);
+ var phone=window.matchMedia('(max-width: 700px)');
+ var cards=[].slice.call(grid.querySelectorAll('.mv-tool-card'));
+ var steps=[].slice.call(box.querySelectorAll('.mv-research-path a[href^="#tool-"]'));
+ function cardFor(a){ return document.getElementById(a.getAttribute('href').slice(1)); }
+ function order(path){
+  var rank=new Map(); if(path!=='all')[].forEach.call(box.querySelectorAll('.mv-research-path[data-path="'+path+'"] li a'),function(a,i){ var step=a.getAttribute('data-tool'); if(step&&!rank.has(step))rank.set(step,i); });
+  cards.slice().sort(function(a,b){ var x=rank.has(a.id.slice(5))?rank.get(a.id.slice(5)):99, y=rank.has(b.id.slice(5))?rank.get(b.id.slice(5)):99; return x-y||cards.indexOf(a)-cards.indexOf(b); }).forEach(function(c){grid.appendChild(c);});
+ }
+ function setCard(c,open){ c.classList.toggle('is-open',open); c.querySelector('.mv-row-toggle').setAttribute('aria-expanded',open); }
+ function setStep(a,open){
+  var li=a.parentNode, panel=li.querySelector('.mv-step-panel');
+  if(open&&!panel){ panel=document.createElement('div'); panel.className='mv-step-panel mv-tool-card'; panel.id='panel-'+a.id;
+   [].forEach.call(cardFor(a).children,function(el){ if(!el.matches('h3,.ds-label'))panel.appendChild(el.cloneNode(true)); });
+   li.appendChild(panel); a.setAttribute('aria-controls',panel.id); }
+  if(panel)panel.hidden=!open; a.setAttribute('aria-expanded',open);
+ }
+ function layout(){
+  var on=phone.matches; document.documentElement.classList.toggle('mv-wb-rows',on);
+  if(on)hero.after(wb); else home.after(wb);
+  about.open=!on;
+  cards.forEach(function(c){ var h=c.querySelector('h3'), link=c.querySelector('.mv-tool-open'), b=h.querySelector('.mv-row-toggle');
+   if(on&&!b){ b=document.createElement('button'); b.type='button'; b.className='mv-row-toggle'; b.textContent=h.textContent; h.textContent=''; h.appendChild(b); b.setAttribute('aria-expanded','false'); b.addEventListener('click',function(){setCard(c,!c.classList.contains('is-open'));}); if(link)c.querySelector('.mv-tool-desc').after(link); }
+   if(!on&&b){ h.textContent=b.textContent; c.classList.remove('is-open'); if(link)c.appendChild(link); } });
+  steps.forEach(function(a,i){ a.id=a.id||'step-'+i; if(on){ a.setAttribute('role','button'); a.setAttribute('aria-expanded','false'); }
+   else { a.removeAttribute('role'); a.removeAttribute('aria-expanded'); a.removeAttribute('aria-controls'); var p=a.parentNode.querySelector('.mv-step-panel'); if(p)p.remove(); } });
+ }
+ steps.forEach(function(a){
+  a.addEventListener('click',function(e){ if(!phone.matches)return; e.preventDefault(); e.stopPropagation(); setStep(a,a.getAttribute('aria-expanded')!=='true'); });
+  a.addEventListener('keydown',function(e){ if(phone.matches&&e.key===' '){ e.preventDefault(); a.click(); } });
+ });
+ /* Links from other pages point at one card (#tool-...). On phones, show the full list with that card open. */
+ function fromHash(){
+  if(!phone.matches)return; var id=location.hash.slice(1), c=/^tool-/.test(id)&&document.getElementById(id);
+  if(c){ document.dispatchEvent(new CustomEvent('mv:show-path',{detail:'all'})); setCard(c,true); c.scrollIntoView(); }
+  else if(id==='workbench')wb.scrollIntoView();
+ }
+ document.addEventListener('mv:path',function(e){order(e.detail);});
+ layout(); order(box.dataset.activePath); fromHash();
+ phone.addEventListener('change',layout); window.addEventListener('hashchange',fromHash);
+})();
+</script>
 </div>
 </Base>
 <style is:global>
-.mv-open-projects ul{list-style:none;padding:0;margin:12px 0 18px;display:grid;gap:8px}
-.mv-open-projects li span{display:block;font-size:15px;opacity:.85}
+.mv-open-projects ul{list-style:none;padding:0;margin:20px 0 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 40px}
+.mv-open-projects li{padding:14px 0;border-top:1px solid var(--ds-line-subtle);line-height:1.45}
+.mv-open-projects li a{font-size:var(--ds-text-lg)}
+.mv-open-projects li span{display:block;margin-top:4px;font-size:var(--ds-text-sm);color:var(--ds-ink-muted)}
 /* More room for the portrait-format microscopy photograph without disrupting the three-card rhythm. */
 .station-page .station-editorial-grid .station-editorial-card > img {
   height: clamp(290px, 25vw, 370px);
@@ -47,5 +96,57 @@ import PathSwitch from '../../components/PathSwitch.astro';
   .station-page .station-editorial-grid .station-editorial-card > img.mv-investigate-practice-photo {
     object-position: 50% 30%;
   }
+}
+
+/* Workbench */
+.mv-wb-status{margin:0 0 14px}
+.mv-wb-about summary{display:none}
+.mv-path-ask,.mv-path-tabs .mv-path-all,.mv-path-state{display:none}
+@media (max-width: 700px) {
+  .mv-wb-rows .mv-wb-about{margin:0 0 20px;font-size:var(--ds-text-sm)}
+  .mv-wb-rows .mv-wb-about summary{display:list-item;min-height:44px;line-height:44px;font-weight:600;cursor:pointer}
+  .mv-path-ask{display:block;margin:0 0 8px;font:700 var(--ds-text-xl)/1.2 var(--ds-font-display);font-stretch:85%}
+  html[data-tier="lab"] .mv-path-tabs:not([hidden]){display:grid;grid-template-columns:1.25fr 1.1fr .8fr;gap:6px;margin:0 0 14px;padding:0;border:0;background:none}
+  .mv-path-tabs button{min-height:52px;padding:6px 4px;line-height:1.2}
+  .mv-path-tabs .mv-path-all,.mv-path-state{display:inline}
+  html[data-tier="lab"].mv-wb-rows .mv-research-path{margin:0;padding:0;border:0 !important;border-radius:0 !important;background:none !important}
+  .mv-wb-rows .mv-research-path > :is(.ds-label,h3){display:none}
+  .mv-wb-rows .mv-research-path ol{display:block;border-top:1px solid var(--ds-line-strong)}
+  .mv-wb-rows .mv-research-path li{border-bottom:1px solid var(--ds-line-subtle)}
+  html[data-tier="lab"].mv-wb-rows .mv-research-path li > a{height:auto;padding:12px 28px 12px 0;border:0 !important;border-radius:0 !important;background:none !important;position:relative}
+  .mv-wb-rows .mv-path-text strong{font-size:var(--ds-text-md)}
+  .mv-wb-rows .mv-path-tool{text-transform:none;letter-spacing:0;font-family:var(--ds-font-body);font-size:var(--ds-text-sm)}
+  .mv-wb-rows .mv-path-q{font-size:var(--ds-text-sm)}
+  /* Chevron: points down on a closed row, up on an open one. */
+  .mv-wb-rows .mv-research-path a[role="button"]::after,.mv-wb-rows .mv-row-toggle::before{content:"";position:absolute;right:6px;top:20px;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .mv-wb-rows [aria-expanded="true"]:is(.mv-research-path a)::after,.mv-wb-rows .mv-row-toggle[aria-expanded="true"]::before{transform:translateY(4px) rotate(225deg)}
+  html[data-tier="lab"].mv-wb-rows .mv-step-panel{gap:10px;padding:2px 0 20px 34px !important;border:0 !important;background:none !important;font-size:var(--ds-text-sm)}
+  .mv-wb-rows .mv-step-panel[hidden]{display:none}
+  .mv-wb-rows .mv-step-panel p{margin:0}
+  /* The full list appears under "All tools" only. */
+  .mv-wb-rows:not([data-active-path="all"]) #mv-all-tools{display:none}
+  .mv-wb-rows #mv-all-tools{display:block;border-top:1px solid var(--ds-line-strong)}
+  html[data-tier="lab"].mv-wb-rows #mv-all-tools .mv-tool-card{display:flex;gap:4px;padding:12px 0 !important;border:0 !important;border-bottom:1px solid var(--ds-line-subtle) !important;border-radius:0 !important;background:none !important;position:relative}
+  .mv-wb-rows #mv-all-tools .mv-tool-card.is-open{gap:10px;padding-bottom:20px !important}
+  .mv-wb-rows #mv-all-tools .mv-tool-card :is(h3,p){margin:0}
+  .mv-wb-rows #mv-all-tools .mv-tool-card:not(.is-open) > :not(h3,.mv-tool-for,.mv-tool-status-row){display:none}
+  .mv-wb-rows .mv-tool-card:not(.is-open) .mv-tool-for{padding-right:28px;font-size:var(--ds-text-sm)}
+  .mv-wb-rows #mv-all-tools .mv-tool-card:not(.is-open) .mv-tool-for strong{display:none}
+  /* Closed rows: status as plain words; "Available" goes without saying. */
+  .mv-wb-rows #mv-all-tools .mv-tool-card:not(.is-open) .mv-tool-status-row{order:3;margin:0;gap:0 10px}
+  html[data-tier="lab"].mv-wb-rows #mv-all-tools .mv-tool-card:not(.is-open) .mv-tool-state{padding:0;border:0 !important;background:none !important;font-weight:600}
+  .mv-wb-rows #mv-all-tools .mv-tool-card:not(.is-open) .mv-tool-state[data-state="available"]{display:none}
+  .mv-wb-rows .mv-row-toggle{display:block;width:100%;padding:0 28px 0 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .mv-wb-rows #mv-all-tools .mv-tool-card:not(.is-open) .mv-row-toggle::after{content:"";position:absolute;inset:0}
+  .mv-wb-rows .mv-tool-open{align-self:flex-start;margin:6px 0}
+  html[data-tier="lab"] .mv-investigate-designer{padding:18px}
+  .mv-case-feature-copy .station-button{margin-bottom:12px}
+  /* Start with a question: photo beside the text. */
+  .station-page .mv-question-grid{gap:0;border-top:1px solid var(--ds-line-subtle)}
+  html[data-tier="lab"] .station-page .mv-question-grid .station-editorial-card{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;padding:12px 0;border:0 !important;border-bottom:1px solid var(--ds-line-subtle) !important;border-radius:0 !important;background:none !important}
+  .station-page .station-editorial-grid.mv-question-grid .station-editorial-card > img{width:104px;height:104px;border-radius:var(--ds-radius-md)}
+  .mv-question-grid .station-card-body{padding:0;min-height:0;gap:6px}
+  .mv-question-grid .station-card-body strong{font-size:var(--ds-text-lg)}
+  .mv-question-grid .station-card-body > span{display:none}
 }
 </style>

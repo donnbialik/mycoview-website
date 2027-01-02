@@ -17,12 +17,10 @@ export const interests: [tag: string, label: string][] = [
 
 // "The basics". Use 'To be announced' for anything not settled yet.
 export const basics: [label: string, value: string][] = [
-  ['Organizer', 'MycoGeeky, founder. More organizers to be announced.'],
-  ['Area', 'Northeast Ohio. Counties and parks to be announced.'],
-  ['First events', '2027. Dates to be announced.'],
-  ['How often', 'To be announced.'],
-  ['Cost', 'To be announced.'],
-  ['NAMA', 'We plan to affiliate with the North American Mycological Association (NAMA).'],
-  ['Collecting', 'Only where collecting is permitted, following each site’s rules.'],
-  ['Shared resources', 'Planned: field documentation, specimen preservation, microscopy and DNA sequencing, as capacity and permissions allow. What membership supports and how resources are allocated: to be announced.'],
+  ['Where', 'Northeast Ohio. Counties and parks to be announced.'],
+  ['When', 'First events in 2027. Dates to be announced.'],
+  ['Cost', 'Members pay dues. Non-members pay for events. Amounts to be announced.'],
+  ['Collecting', 'Only where it’s permitted, following each site’s rules.'],
+  ['Who', 'Founded by MycoGeeky. We plan to affiliate with the North American Mycological Association (NAMA).'],
+  ['Resources', 'Planned: field documentation, specimen preservation, microscopy and DNA sequencing, as capacity and permissions allow.'],
 ];
